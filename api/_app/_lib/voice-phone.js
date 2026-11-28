@@ -36,6 +36,9 @@ function normalizePhone(raw, callerPhone = null) {
   // International callers (Spain +34, Panama +507, etc.) giving their number without
   // a + prefix should not have +55 prepended — they fall through to use caller_phone.
   const callerIsBrazilian = !callerPhone || callerPhone.startsWith('+55');
+  if (callerIsBrazilian && digits.length === 12 && digits[0] === '0' && digits[2] !== '0') {
+    return `+55${digits.slice(1)}`;                                                    // trunk 0 + DDD + 9-digit mobile
+  }
   if (callerIsBrazilian) {
     // Brazilian DDDs are 2 digits, second digit is never 0 (e.g. 11, 21, 31…99).
     const looksLikeBrDdd = digits.length >= 2 && digits[1] !== '0';

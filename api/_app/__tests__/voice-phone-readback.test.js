@@ -136,3 +136,25 @@ describe('prompt and tool definition', () => {
     expect(tool.parameters.required).not.toContain('confirmed');
   });
 });
+
+describe('a phone the server cannot read is never swapped for the caller ID', () => {
+  // 28/11/2026, scripted call: the caller said "onze, nove nove nove zero zero,
+  // dois um dois um" and the read-back said the line's own caller ID instead.
+  it.each([['99900-2121'], ['onze nove nove nove zero zero dois um dois um']])(
+    'unreadable %s is refused: the AI must ask again', async (phone) => {
+      const r = await executeToolCall('create_reservation', { ...details, customer_phone: phone }, ctx({}));
+      expect(r.error).toBe('invalid_phone');
+      expect(r.read_back).toBeUndefined();
+      expect(toolHandlers.createReservation).not.toHaveBeenCalled();
+    });
+
+  it('no phone at all falls back to the caller ID, and the read-back says so', async () => {
+    const r = await executeToolCall('create_reservation', { ...details, customer_phone: '' }, ctx({}));
+    expect(r.read_back).toContain('onze… cinco, zero, dois, oito… três, nove, um, oito');
+  });
+
+  it('a trunk 0 before the DDD is understood', () => {
+    const { normalizePhone } = require('../_lib/voice-phone');
+    expect(normalizePhone('011 99900 2121', '+551150283918')).toBe('+5511999002121');
+  });
+});
