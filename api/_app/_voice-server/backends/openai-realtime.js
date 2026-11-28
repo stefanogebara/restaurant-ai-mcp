@@ -157,7 +157,7 @@ class OpenAIRealtimeBackend extends BaseBackend {
       {
         type: 'function',
         name: 'create_reservation',
-        description: 'Create a new reservation after confirming all details with the customer.',
+        description: 'Book a table. The first call does not book: it returns read_back, the exact details that will be saved. Read it to the caller; only after they say yes, call again with the same details and confirmed: true.',
         parameters: {
           type: 'object',
           properties: {
@@ -167,7 +167,8 @@ class OpenAIRealtimeBackend extends BaseBackend {
             date: { type: 'string', description: 'Date in YYYY-MM-DD format' },
             time: { type: 'string', description: 'Time in HH:MM format' },
             party_size: { type: 'number', description: 'Number of guests' },
-            special_requests: { type: 'string', description: 'Special requests (optional)' }
+            special_requests: { type: 'string', description: 'Special requests (optional)' },
+            confirmed: { type: 'boolean', description: 'true only after the caller said yes to the read_back of these same details' }
           },
           required: ['customer_name', 'customer_phone', 'date', 'time', 'party_size']
         }
