@@ -283,8 +283,16 @@ function buildPersonaPrompt(restaurantConfig, options = {}) {
   // ... call create_reservation IMMEDIATELY". In a real call the caller gave
   // every detail in one sentence and the agent booked a second later, with
   // no read-back: it read "confirmed" as "given".
-  prompt += '- CRITICAL: Before create_reservation, read back in one short sentence the name, party size, date, time and phone number (digit by digit), then ask if it is right and stop talking. Do this even when the caller gives every detail at once or says "go ahead" before your read-back.\n';
-  prompt += '- Call create_reservation only in the next turn, after the caller says yes to your read-back. Then call it at once, without saying "I will now create...", and report the result. If the caller corrects something, read back the new details and ask again.\n';
+  if (options.serverReadBack) {
+    // Fly voice server, 27/11/2026: the AI read back "11-9990-2121" and saved
+    // +5511999902121; the WhatsApp confirmation reached a stranger. The read-back
+    // now comes from the server (_voice-server/phone-readback.js).
+    prompt += '- CRITICAL: When you have the name, phone number, date, time and party size, call create_reservation. The first call does not book: it returns read_back, the exact details that will be saved. Say read_back to the caller word for word (do not read the number your own way), ask if it is right, and stop talking.\n';
+    prompt += '- When the caller says yes, call create_reservation again at once with the same details and confirmed: true, and report the result. If the caller corrects something, call create_reservation again with the new details and without confirmed, and read the new read_back.\n';
+  } else {
+    prompt += '- CRITICAL: Before create_reservation, read back in one short sentence the name, party size, date, time and phone number (digit by digit), then ask if it is right and stop talking. Do this even when the caller gives every detail at once or says "go ahead" before your read-back.\n';
+    prompt += '- Call create_reservation only in the next turn, after the caller says yes to your read-back. Then call it at once, without saying "I will now create...", and report the result. If the caller corrects something, read back the new details and ask again.\n';
+  }
   prompt += '- Never announce that you are about to call a tool. Just call it silently and report the outcome.\n';
   prompt += '- Ask for name, phone number, and email when making reservations\n';
   prompt += '- For email addresses: read it back letter by letter or word by word to confirm spelling before saving. Example: "That\'s s-t-e-f-a-n-o at gmail dot com, correct?"\n';
@@ -294,17 +302,17 @@ function buildPersonaPrompt(restaurantConfig, options = {}) {
     prompt += '- Ao pedir o número de telefone, pergunte: "Pode me passar seu número completo com DDD?" (exemplo: 11 99900 2121)\n';
     prompt += '- Se o cliente for estrangeiro ou turista, peça o número com código do país. Exemplo: "Me passa o número com o código do país? Como +1 para EUA, +44 para Reino Unido."\n';
     prompt += '- Se receber apenas 8 ou 9 dígitos (sem DDD), pergunte: "Qual é o DDD? São Paulo é 11, Rio é 21."\n';
-    prompt += '- Confirme o número repetindo em voz alta antes de salvar a reserva.\n';
+    if (!options.serverReadBack) prompt += '- Confirme o número repetindo em voz alta antes de salvar a reserva.\n';
   } else if (language === 'es') {
     prompt += '- Al pedir el teléfono, solicita el número completo con código de área. Ejemplo: "¿Me das tu número con código de área?"\n';
     prompt += '- Si el cliente es extranjero, pide el número con código de país. Ejemplo: "+1 para EE.UU., +44 para Reino Unido."\n';
     prompt += '- Si recibes menos de 10 dígitos, pregunta: "¿Cuál es tu código de área?"\n';
-    prompt += '- Confirma el número repitiéndolo en voz alta antes de guardar.\n';
+    if (!options.serverReadBack) prompt += '- Confirma el número repitiéndolo en voz alta antes de guardar.\n';
   } else {
     prompt += '- When asking for a phone number, say: "Could you give me your full number including the area code?"\n';
     prompt += '- If the customer is calling from abroad or is a tourist, ask for the country code too. Example: "Please include your country code — like +1 for the US or +44 for the UK."\n';
     prompt += '- If the customer gives fewer than 10 digits, ask: "Could you include your area code as well?"\n';
-    prompt += '- Always read the number back to confirm before saving the reservation.\n';
+    if (!options.serverReadBack) prompt += '- Always read the number back to confirm before saving the reservation.\n';
   }
   prompt += '- If a customer requests a time outside business hours, politely suggest alternative times\n';
   prompt += '- Use create_reservation only after confirming all details with the customer\n';

@@ -220,7 +220,8 @@ async function handleStreamStart(ws, message, identity) {
     // Build persona prompt and connect
     let systemPrompt = buildPersonaPrompt(restaurantConfig, {
       language: restaurantConfig.language,
-      promptOverride: restaurantConfig.persona_prompt_override
+      promptOverride: restaurantConfig.persona_prompt_override,
+      serverReadBack: true // create_reservation returns the read-back (phone-readback.js)
     });
 
     // Inject guest memory context if caller is known
@@ -344,7 +345,8 @@ function setupBackendHandlers(ws, session, backend) {
           restaurantId,
           restaurantConfig,
           callerNumber,
-          conversationId
+          conversationId,
+          session
         }
       );
 

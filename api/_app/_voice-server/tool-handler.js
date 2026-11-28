@@ -13,6 +13,7 @@ const { createSecureLogger } = require('../_lib/secure-logger');
 const toolHandlers = require('../_lib/tool-handlers');
 const { trackUsage } = require('../_lib/usage-tracking');
 const { normalizePhone } = require('../_lib/voice-phone');
+const { gateReservation } = require('./phone-readback');
 
 const logger = createSecureLogger('VoiceToolHandler');
 
@@ -62,20 +63,23 @@ async function executeToolCall(toolName, args, context) {
       }
 
       case 'create_reservation': {
-        result = await toolHandlers.createReservation(
-          restaurantId,
-          restaurantConfig,
-          {
-            date: args.date,
-            time: args.time,
-            party_size: args.party_size,
-            customer_name: args.customer_name,
-            // Same rule as the ElevenLabs webhook: E.164, else the caller ID.
-            customer_phone: normalizePhone(args.customer_phone, callerNumber) || callerNumber || args.customer_phone,
-            customer_email: args.customer_email,
-            special_requests: args.special_requests
-          }
-        );
+        const booking = {
+          date: args.date,
+          time: args.time,
+          party_size: args.party_size,
+          customer_name: args.customer_name,
+          // Same rule as the ElevenLabs webhook: E.164, else the caller ID.
+          customer_phone: normalizePhone(args.customer_phone, callerNumber) || callerNumber || args.customer_phone,
+          customer_email: args.customer_email,
+          special_requests: args.special_requests
+        };
+        // The caller confirms the read-back of what will be SAVED (phone-readback.js).
+        if (context.session) {
+          const hold = gateReservation(context.session, booking, args.confirmed,
+            restaurantConfig?.agent_language || restaurantConfig?.language);
+          if (hold) { result = hold; break; }
+        }
+        result = await toolHandlers.createReservation(restaurantId, restaurantConfig, booking);
 
         // Track usage for metered billing on successful reservation
         if (result.success && restaurantId) {
