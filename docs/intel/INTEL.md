@@ -11,6 +11,19 @@
 
 ## Em aberto — precisa de decisão do Stefano
 
+### [DISCUTIR 10/15] O widget de voz público roda sem a proteção que já existe no dashboard — e a ElevenLabs acabou de nomear o toggle que falta
+**Data:** 2026-11-09 · **Fonte:** [ElevenLabs changelog](https://elevenlabs.io/docs/changelog/2026/11/9) · **Eixos:** P2 A1 D2 E3 L2
+
+**O que é:** o changelog de 09/11 traz dois itens independentes. (1) Scribe v3/v3 Live são modelos de Speech-to-Text standalone (27% menos erros no FLEURS/102 idiomas; 44% menor WER semântico/73 idiomas) — endpoints de transcrição separados, não parte do agente conversacional. (2) `auth.enable_auth` (default `false`) é um campo novo no objeto Speech Engine que, quando `true`, exige signed URL ou token para abrir qualquer conversa; sem ele, qualquer chamador que tenha o `agent_id` abre conversa direto contra a API da ElevenLabs.
+
+**Por que toca este projeto:** Scribe v3 é inerte aqui — confirmado por grep que o repo não chama Speech-to-Text da ElevenLabs em lugar nenhum (a transcrição de WhatsApp usa Whisper da OpenAI em `api/_app/_lib/whatsapp-interactions.js`). `auth.enable_auth` é o item real: o repo tem **dois padrões de acesso ao mesmo agente lado a lado**. Um protegido — `api/_app/elevenlabs-signed-url.js` exige JWT e resolve o `agent_id` do restaurante antes de pedir signed URL, usado por `useVoiceAgent.ts` com `useSignedUrl=true` no dashboard/voice-settings. Outro aberto — `client/src/components/demo/DemoVoiceAgent.tsx`, `client/src/landing/components/VoiceWidgetSection.tsx` e `client/src/pages/LiveAIDemo.tsx` embarcam `<elevenlabs-convai agent-id=...>` direto com `VITE_ELEVENLABS_AGENT_ID` — uma env var única e global, literalmente no bundle JS do cliente, sem signed URL e sem o `checkAndApplyRateLimit` que protege os outros endpoints. Quem extrair esse `agent_id` do bundle abre conversas ilimitadas faturadas na conta do Seatable — mesma classe de exposição de custo do incidente de US$375 de março/2026 (lá foi invocação de cron; aqui seria minuto de voz).
+
+**O que a fonte não prova:** não explica o que `enable_auth` bloqueia tecnicamente além do signed URL (ex.: se já há rate-limit por IP/agent_id independente do toggle), não dá número de abuso real, e não documenta se o `convai-widget-embed.js` já sabe buscar signed URL nativamente ou se isso exige reescrever os três componentes públicos à mão.
+
+**A pergunta:** vale ligar `auth.enable_auth` no `agent_id` público de demo/landing — aceitando a fricção extra de uma chamada de rede por signed URL antes do clique no orbe — mesmo colidindo de frente com a aposta explícita da Fase 12A ("kill conversion friction", "kill demo data wall")? Ou o risco (custo de voz ilimitado faturado no Seatable, mesma classe do incidente de março) já justifica essa fricção específica, diferente da fricção de dados que a Fase 12A mirava matar?
+
+---
+
 ### [DISCUTIR 10/15] Nenhum dos 5 clientes Stripe do repo fixa `apiVersion` — e a Stripe acabou de tornar isso mais arriscado
 **Data:** 2026-09-30 (breaking) e 2026-10-28 (preview) · **Fontes:** [Stripe Changelog — Endive](https://docs.stripe.com/changelog/endive) · [preview 28/10](https://docs.stripe.com/changelog/endive/2026-10-28/financial-addresses-v2-api-shape-updates) · **Eixos:** P3 A2 D1 E3 L1
 
@@ -397,6 +410,36 @@ Promovidos em 2026-08-24, os quatro com âncora verificada:
 
 ## Radar
 
+- `2026-12-07` **OpenTable anuncia aquisição proposta da me&u** (Austrália, 6.000+ locais,
+  1M+ pedidos/semana autodeclarados) — mais uma consolidação reserva+voz, mesma classe de
+  Resy+Toast/Square+OpenTable/DoorDash+SevenRooms já catalogadas, agora fora dos EUA.
+  O agente de voz da me&u roteia chamada VIP pra humano e resolve 70-80% das chamadas
+  (autodeclarado, sem amostra); toca de raspão o known_gap de zero handoff na voz do Seatable
+  (`whatsapp-transbordo-humano` só cobre WhatsApp, desligado por falta de calibração). Valor
+  (US$450mi) vem de post no LinkedIn do fundador, não de release oficial; fechamento previsto
+  1S2027, sem presença no Brasil. [Unite.AI](https://www.unite.ai/opentable-agrees-to-acquire-me-and-u-for-voice-ai-and-venue-software/) · 7/15
+- `2026-12-07` **Abrasel: só 21% dos restaurantes [SP ou Brasil — fontes divergem] têm plano
+  pro fim da escala 6x1** (44h→42h, vigência 16/12/2026; N=2.049, 18-25/11), com alta de até
+  20% no custo de pessoal estimada. O Seatable já tem staffing-forecast (Fase 8,
+  `api/_app/staffing-forecast.js` + `staffingService.js` + `StaffingForecastWidget.tsx`,
+  confirmados no repo), mas `calculateStaffing()` recomenda headcount por volume de cobertura,
+  não modela limite legal de horas nem reestruturação de turno — o problema real que a lei cria.
+  Vender a feature como "resolve seu 6x1" capturaria demanda que ela não entrega; o ângulo honesto
+  é GTM oportunista, não solução regulatória. Fonte bloqueada por anti-bot em 4 tentativas; só
+  confirmada via busca agregada. [Band](https://www.band.com.br/economia/21-dos-bares-e-restaurantes-de-sp-tem-plano-para-o-fim-da-escala-6x1-diz-abrasel) · 7/15
+- `2026-12-07` **Twilio Media Streams agora envia DTMF pra dentro da chamada** (changelog
+  oficial, complementa o recebimento, GA desde 2024) — mesma primitiva Media Streams que
+  `api/_app/_voice-server/ws-server.js` consome, mas sem caso de uso no produto: Seatable só
+  recebe chamada de reserva, não navega IVR de terceiro, e não tem transferência de chamada
+  pra humano (`api/_app/_services/whatsapp/handoff.js` é só WhatsApp, desligado por padrão;
+  `voice-forward.js` é gravação de OTP, não transferência).
+  [Twilio](https://www.twilio.com/en-us/changelog/media-streams-now-supports-sending-dtmf-tones-to-a-call) · 5/15
+- `2026-12-07` **Dapta (Dapti) levanta US$6mi seed** vendendo agendamento automático de
+  reunião pra PME de serviço nos EUA/América Latina em espanhol (inbound, não outbound frio).
+  O que ele automatiza — responder lead e marcar reunião sem humano — já existe na Olímpia
+  (`prospect-agenda.js`/`prospect-booking.js`/`prospect-demo.js`); o gap real do projeto
+  (`prospect-close.js`, julgamento de venda fechada) continua sem precedente técnico público
+  em nenhuma fonte sobre Dapta. [Dapta](https://dapta.ai/blog-posts/dapta-raises-6m-seed-round/) · 5/15
 - `2026-11-30` **Supabase CLI v3.0.0** — local-by-default, consentimento obrigatório pra mutar
   projeto hospedado, `[inbucket]` renomeado pra `[local_smtp]`. Confirmado por grep: o repo não usa
   o binário `supabase` em nenhum workflow/script (`scripts/apply-migration.js` fala `pg` direto);

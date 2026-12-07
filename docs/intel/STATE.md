@@ -19,6 +19,18 @@
 > #286, #350 e #370 devem ser fechadas sem merge** — cada uma já recomendou
 > isso para a seguinte, e ficou sem ninguém para executar. Reescrito a cada
 > `/intel`. Fonte: o git e o GitHub, não o config.
+>
+> **Checagem de 2026-12-07, sem reescrita — o git não andou.** `git log
+> 10b3c630..origin/main` devolve zero commits: nove dias sem nenhum push em
+> `main`. A lista de PRs abertos também não mudou, com uma adição: `#380`
+> (`fix(voz-fly): número ilegível não vira mais o número de quem ligou`,
+> aberta 28/11, não-draft, mergeable) segue sem conflito, standalone, não é
+> PR de intel. A arqueologia acima permanece a leitura corrente — esta
+> passada processou só o lado de mercado (ver `INTEL.md`/`BACKLOG.md`) sobre
+> a base de `intel/2026-11-30` (PR #381), em vez de redigitar STATE.md do
+> zero contra o `main` congelado. A recomendação da linha acima — fechar
+> `#214`/`#218`/`#286`/`#350`/`#370` sem merge — segue de pé e agora com um
+> PR extra na mesma situação: esta própria rodada, antes de mesclada.
 
 ## O parágrafo
 
