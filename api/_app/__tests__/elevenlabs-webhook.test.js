@@ -47,6 +47,14 @@ const mockFrom = jest.fn(() => mockChain);
 const mockSchemaFrom = jest.fn(() => mockChain);
 const mockSchema = jest.fn(() => ({ from: mockSchemaFrom }));
 
+// The server read-back (phone-readback.js) is tested on its own below and in
+// voice-phone-readback.test.js. The booking tests here start after the caller
+// said yes, so by default the gate lets the call through.
+jest.mock('../_lib/phone-readback', () => {
+  const actual = jest.requireActual('../_lib/phone-readback');
+  return { ...actual, gateReservationStored: jest.fn(async () => null) };
+});
+
 jest.mock('../_lib/supabase', () => ({
   supabaseAdmin: {
     from: mockFrom,
@@ -1744,5 +1752,87 @@ describe('Field name aliases', () => {
       expect.any(Object),
       expect.objectContaining({ customer_phone: '+5511999887766' })
     );
+  });
+});
+
+describe('create_reservation — server read-back (09/12/2026)', () => {
+  // 27/11/2026: a misheard number was saved and the WhatsApp confirmation went
+  // to a stranger. Every voice engine now books only after a yes to the read-back
+  // the SERVER builds from the values it will save.
+  const phoneReadback = require('../_lib/phone-readback');
+  const readBackStore = require('../_lib/readback-store');
+  const actual = jest.requireActual('../_lib/phone-readback');
+  const body = {
+    action: 'create_reservation', restaurant_id: RESTAURANT_A.id, date: '2026-04-10', time: '19:00',
+    party_size: 2, customer_name: 'Marcos Teste', customer_phone: '11 99900 2121',
+  };
+  const call = async (extra = {}) => {
+    const res = mockRes();
+    await handler(authenticatedReq({ body: { ...body, ...extra } }), res);
+    return res.json.mock.calls[0][0];
+  };
+
+  beforeEach(() => {
+    mockGetRestaurantById.mockResolvedValue(RESTAURANT_A);
+    readBackStore._reset(null); // memory store
+    phoneReadback.gateReservationStored.mockImplementation(actual.gateReservationStored);
+  });
+  afterEach(() => phoneReadback.gateReservationStored.mockImplementation(async () => null));
+
+  test('the first call does not book: it returns the read-back of the saved phone', async () => {
+    const r = await call();
+    expect(mockCreateReservation).not.toHaveBeenCalled();
+    expect(r.needs_confirmation).toBe(true);
+    expect(r.read_back).toContain('Marcos Teste');
+    expect(r.read_back).toMatch(/nove, nove, nove, zero, zero|nine, nine, nine, zero, zero/);
+  });
+
+  test('confirmed: true books only after that read-back, and only once', async () => {
+    await call();
+    const r = await call({ confirmed: true });
+    expect(r.success).toBe(true);
+    expect(mockCreateReservation).toHaveBeenCalledTimes(1);
+    expect(mockCreateReservation.mock.calls[0][2].customer_phone).toBe('+5511999002121');
+    mockCreateReservation.mockClear();
+    const again = await call({ confirmed: true });
+    expect(again.needs_confirmation).toBe(true);
+    expect(mockCreateReservation).not.toHaveBeenCalled();
+  });
+
+  test('confirmed: true without a read-back first, or with other details, does not book', async () => {
+    expect((await call({ confirmed: true })).needs_confirmation).toBe(true);
+    readBackStore._reset(null);
+    await call();
+    const r = await call({ customer_phone: '11 99990 2121', confirmed: true });
+    expect(r.needs_confirmation).toBe(true);
+    expect(mockCreateReservation).not.toHaveBeenCalled();
+  });
+
+  test('an unreadable or wrong-length number is refused, never swapped for the caller ID', async () => {
+    expect((await call({ customer_phone: '99900-2121' })).error).toBe('invalid_phone');
+    expect((await call({ customer_phone: '11 9990 2121' })).error).toBe('invalid_phone');
+    expect(mockCreateReservation).not.toHaveBeenCalled();
+  });
+
+  test('if Redis fails on the confirmed call, the booking goes ahead (fail open)', async () => {
+    readBackStore._reset({ set: jest.fn(async () => { throw new Error('down'); }), del: jest.fn(async () => { throw new Error('down'); }) });
+    const r = await call({ confirmed: true });
+    expect(r.success).toBe(true);
+  });
+});
+
+describe('ElevenLabs agent definition', () => {
+  test('create_reservation takes confirmed, and its description asks for the read-back', () => {
+    const { buildToolDefinitions } = require('../_services/elevenlabsAgentService');
+    const tool = buildToolDefinitions('https://seatable.one', 'r1', 's').find((t) => t.name === 'create_reservation');
+    expect(tool.api_schema.request_body_schema.properties.confirmed.type).toBe('boolean');
+    expect(tool.description).toContain('read_back');
+  });
+
+  test('the voice prompt synced to the agents uses the server read-back rule', () => {
+    const { buildPersonaPrompt } = require('../_lib/persona-prompt-builder');
+    const p = buildPersonaPrompt({ restaurant_name: 'X', agent_language: 'pt-BR' }, { channel: 'voice' });
+    expect(p).toContain('confirmed: true');
+    expect(p).not.toContain('Before create_reservation, read back');
   });
 });

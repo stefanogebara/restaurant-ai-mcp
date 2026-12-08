@@ -13,7 +13,7 @@ const { createSecureLogger } = require('../_lib/secure-logger');
 const toolHandlers = require('../_lib/tool-handlers');
 const { trackUsage } = require('../_lib/usage-tracking');
 const { normalizePhone } = require('../_lib/voice-phone');
-const { gateReservation } = require('./phone-readback');
+const { gateReservation } = require('../_lib/phone-readback');
 
 const logger = createSecureLogger('VoiceToolHandler');
 

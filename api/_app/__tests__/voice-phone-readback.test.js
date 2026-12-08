@@ -12,7 +12,7 @@ jest.mock('../_lib/usage-tracking', () => ({ trackUsage: jest.fn() }));
 
 const toolHandlers = require('../_lib/tool-handlers');
 const { executeToolCall } = require('../_voice-server/tool-handler');
-const { spellPhone, brazilianPhoneProblem } = require('../_voice-server/phone-readback');
+const { spellPhone, brazilianPhoneProblem } = require('../_lib/phone-readback');
 
 const details = { customer_name: 'Marcos Teste', customer_phone: '11 99900 2121', date: '2026-11-28', time: '20:00', party_size: 2 };
 const ctx = (session) => ({ restaurantId: 'r1', restaurantConfig: { language: 'pt-BR' }, callerNumber: '+551150283918', conversationId: 'c1', session });
