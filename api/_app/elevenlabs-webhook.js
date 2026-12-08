@@ -23,6 +23,8 @@ const conversationLogger = require('./_services/conversationLogger');
 const { setWebhookCors, handlePreflight } = require('./_lib/cors');
 const { trackUsage } = require('./_lib/usage-tracking');
 const { normalizePhone } = require('./_lib/voice-phone');
+const { gateReservationStored } = require('./_lib/phone-readback');
+const readBackStore = require('./_lib/readback-store');
 
 // WhatsApp routing (session lookup in main routing logic)
 const { supabaseAdmin } = require('./_lib/supabase');
@@ -588,6 +590,20 @@ async function handleCreateReservation(req, res) {
     logger.warn('[Interceptor] Blocked create_reservation: missing date or time');
     return res.status(200).json({ success: false, error: msg, message: msg });
   }
+
+  // Server read-back (same rule as the Fly voice server, _lib/phone-readback.js).
+  // 27/11/2026: a misheard number was saved and the WhatsApp confirmation reached
+  // a stranger. The caller must say yes to the details the server WILL SAVE.
+  if (String(rawPhone).trim() && !normalizePhone(rawPhone, req.caller_phone)) {
+    logger.warn('[Interceptor] Blocked create_reservation: unreadable phone', { digits: String(rawPhone).replace(/\D/g, '').length });
+    return res.status(200).json({ success: false, error: 'invalid_phone',
+      message: 'Not booked. The phone number could not be read. Ask the caller to say the full number again, with the area code, and pass it as digits.' });
+  }
+  const hold = await gateReservationStored(readBackStore, restaurant.id,
+    { customer_name, customer_phone, date, time, party_size },
+    data.confirmed === true || data.confirmed === 'true',
+    restaurant.agent_language || restaurant.language);
+  if (hold) return res.status(200).json(hold);
 
   try {
     const bookingArgs = [restaurant.id, restaurant, {

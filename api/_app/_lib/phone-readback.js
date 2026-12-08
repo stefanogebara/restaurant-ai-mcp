@@ -87,26 +87,15 @@ const READ_BACK = {
 const signature = (b) => [String(b.customer_name || '').trim().toLowerCase(), b.customer_phone, b.date,
   String(b.time || '').slice(0, 5), Number(b.party_size)].join('|');
 
-/**
- * Decide whether create_reservation may book now. Returns null to book, or the
- * tool result to send the AI instead. `booking` holds the values that will be saved.
- */
-function gateReservation(session, booking, confirmed, language) {
-  const problem = brazilianPhoneProblem(booking.customer_phone);
-  if (problem) {
-    return {
-      success: false, error: 'invalid_phone',
-      message: `Not booked. The phone number is not valid: ${problem}. Ask the caller to say the full number again, with the DDD, slowly.`,
-    };
-  }
-  const sig = signature(booking);
-  if (confirmed === true && session.pendingReadBack === sig) {
-    session.pendingReadBack = null;
-    return null;
-  }
-  session.pendingReadBack = sig;
-  const l = lang(language);
-  const readBack = READ_BACK[l]({
+function invalidPhoneResult(problem) {
+  return {
+    success: false, error: 'invalid_phone',
+    message: `Not booked. The phone number is not valid: ${problem}. Ask the caller to say the full number again, with the DDD, slowly.`,
+  };
+}
+
+function readBackResult(booking, language) {
+  const readBack = READ_BACK[lang(language)]({
     name: String(booking.customer_name || '').trim(), party: Number(booking.party_size),
     date: spokenDate(booking.date, language), time: String(booking.time || '').slice(0, 5),
     phone: spellPhone(booking.customer_phone, language),
@@ -120,4 +109,36 @@ function gateReservation(session, booking, confirmed, language) {
   };
 }
 
-module.exports = { spellPhone, brazilianPhoneProblem, gateReservation };
+/**
+ * Fly voice server: decide whether create_reservation may book now, keeping the
+ * pending read-back on the call session. Returns null to book, or the tool result
+ * to send the AI instead. `booking` holds the values that will be saved.
+ */
+function gateReservation(session, booking, confirmed, language) {
+  const problem = brazilianPhoneProblem(booking.customer_phone);
+  if (problem) return invalidPhoneResult(problem);
+  const sig = signature(booking);
+  if (confirmed === true && session.pendingReadBack === sig) {
+    session.pendingReadBack = null;
+    return null;
+  }
+  session.pendingReadBack = sig;
+  return readBackResult(booking, language);
+}
+
+/**
+ * ElevenLabs webhook: each tool call is its own HTTP request, and a
+ * restaurant's own agent sends no conversation ID. The read-back given is kept
+ * in a store (readback-store.js) under the restaurant + the exact details, so
+ * confirmed: true books only details that were read back in the last minutes.
+ */
+async function gateReservationStored(store, restaurantId, booking, confirmed, language) {
+  const problem = brazilianPhoneProblem(booking.customer_phone);
+  if (problem) return invalidPhoneResult(problem);
+  const sig = `${restaurantId}|${signature(booking)}`;
+  if (confirmed === true && await store.take(sig)) return null;
+  await store.remember(sig);
+  return readBackResult(booking, language);
+}
+
+module.exports = { spellPhone, brazilianPhoneProblem, gateReservation, gateReservationStored };

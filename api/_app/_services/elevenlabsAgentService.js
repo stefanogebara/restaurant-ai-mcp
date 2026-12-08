@@ -677,7 +677,7 @@ function buildToolDefinitions(baseUrl, restaurantId, webhookSecret) {
     },
     {
       type: 'webhook', name: 'create_reservation',
-      description: 'Create a new reservation after confirming all details with the customer.',
+      description: 'Book a table. The first call does not book: it returns read_back, the exact details that will be saved. Read it to the caller; only after they say yes, call again with the same details and confirmed: true.',
       api_schema: {
         url: `${baseUrl}/api/elevenlabs-webhook?action=create_reservation${rp}`, method: 'POST',
         content_type: 'application/json', request_headers: authHeaders,
@@ -689,6 +689,7 @@ function buildToolDefinitions(baseUrl, restaurantId, webhookSecret) {
           time: { type: 'string', description: 'Time HH:MM' },
           party_size: { type: 'number', description: 'Number of guests' },
           special_requests: { type: 'string', description: 'Special requests (optional)' },
+          confirmed: { type: 'boolean', description: 'true only after the caller said yes to the read_back of these same details' },
         }, required: ['customer_name', 'customer_phone', 'date', 'time', 'party_size'] },
       },
     },

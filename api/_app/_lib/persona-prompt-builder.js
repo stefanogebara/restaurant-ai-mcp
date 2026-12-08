@@ -95,6 +95,9 @@ function voiceDateSection() {
 }
 
 function buildPersonaPrompt(restaurantConfig, options = {}) {
+  // The server builds the booking read-back on every voice engine (Fly and
+  // ElevenLabs webhook): _lib/phone-readback.js. 09/12/2026.
+  const serverReadBack = Boolean(options.serverReadBack || options.channel === 'voice');
   if (!restaurantConfig) {
     logger.error('buildPersonaPrompt called without restaurantConfig');
     throw new Error('restaurantConfig is required');
@@ -250,7 +253,9 @@ function buildPersonaPrompt(restaurantConfig, options = {}) {
   prompt += 'Available tools:\n';
   prompt += '- get_current_datetime: Exact current date and time at the restaurant, if you need the minute.\n';
   prompt += '- check_availability: Check if a table is available for a date, time, and party size. Call it before you say whether a time is available.\n';
-  prompt += '- create_reservation: Book a table. Only after you read back the details and the caller said yes to that read-back.\n';
+  prompt += serverReadBack
+    ? '- create_reservation: Book a table. The first call returns read_back; book with confirmed: true only after the caller says yes to it.\n'
+    : '- create_reservation: Book a table. Only after you read back the details and the caller said yes to that read-back.\n';
   prompt += '- lookup_reservation: Find an existing booking. Needs the complete confirmation code from the receipt AND the phone number used for the booking. A name alone is never enough.\n';
   prompt += '- modify_reservation and cancel_reservation: Changes and cancellations are not done by phone. Tell the guest to use the customer portal link from the receipt or to contact the restaurant.\n';
   prompt += '- get_wait_time: Get estimated wait time for walk-in customers.\n\n';
@@ -283,10 +288,10 @@ function buildPersonaPrompt(restaurantConfig, options = {}) {
   // ... call create_reservation IMMEDIATELY". In a real call the caller gave
   // every detail in one sentence and the agent booked a second later, with
   // no read-back: it read "confirmed" as "given".
-  if (options.serverReadBack) {
+  if (serverReadBack) {
     // Fly voice server, 27/11/2026: the AI read back "11-9990-2121" and saved
     // +5511999902121; the WhatsApp confirmation reached a stranger. The read-back
-    // now comes from the server (_voice-server/phone-readback.js).
+    // now comes from the server (_lib/phone-readback.js).
     prompt += '- CRITICAL: When you have the name, phone number, date, time and party size, call create_reservation. The first call does not book: it returns read_back, the exact details that will be saved. Say read_back to the caller word for word (do not read the number your own way), ask if it is right, and stop talking.\n';
     prompt += '- When the caller says yes, call create_reservation again at once with the same details and confirmed: true, and report the result. If the caller corrects something, call create_reservation again with the new details and without confirmed, and read the new read_back.\n';
   } else {
@@ -302,17 +307,17 @@ function buildPersonaPrompt(restaurantConfig, options = {}) {
     prompt += '- Ao pedir o número de telefone, pergunte: "Pode me passar seu número completo com DDD?" (exemplo: 11 99900 2121)\n';
     prompt += '- Se o cliente for estrangeiro ou turista, peça o número com código do país. Exemplo: "Me passa o número com o código do país? Como +1 para EUA, +44 para Reino Unido."\n';
     prompt += '- Se receber apenas 8 ou 9 dígitos (sem DDD), pergunte: "Qual é o DDD? São Paulo é 11, Rio é 21."\n';
-    if (!options.serverReadBack) prompt += '- Confirme o número repetindo em voz alta antes de salvar a reserva.\n';
+    if (!serverReadBack) prompt += '- Confirme o número repetindo em voz alta antes de salvar a reserva.\n';
   } else if (language === 'es') {
     prompt += '- Al pedir el teléfono, solicita el número completo con código de área. Ejemplo: "¿Me das tu número con código de área?"\n';
     prompt += '- Si el cliente es extranjero, pide el número con código de país. Ejemplo: "+1 para EE.UU., +44 para Reino Unido."\n';
     prompt += '- Si recibes menos de 10 dígitos, pregunta: "¿Cuál es tu código de área?"\n';
-    if (!options.serverReadBack) prompt += '- Confirma el número repitiéndolo en voz alta antes de guardar.\n';
+    if (!serverReadBack) prompt += '- Confirma el número repitiéndolo en voz alta antes de guardar.\n';
   } else {
     prompt += '- When asking for a phone number, say: "Could you give me your full number including the area code?"\n';
     prompt += '- If the customer is calling from abroad or is a tourist, ask for the country code too. Example: "Please include your country code — like +1 for the US or +44 for the UK."\n';
     prompt += '- If the customer gives fewer than 10 digits, ask: "Could you include your area code as well?"\n';
-    if (!options.serverReadBack) prompt += '- Always read the number back to confirm before saving the reservation.\n';
+    if (!serverReadBack) prompt += '- Always read the number back to confirm before saving the reservation.\n';
   }
   prompt += '- If a customer requests a time outside business hours, politely suggest alternative times\n';
   prompt += '- Use create_reservation only after confirming all details with the customer\n';
