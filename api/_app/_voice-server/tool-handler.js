@@ -63,13 +63,30 @@ async function executeToolCall(toolName, args, context) {
       }
 
       case 'create_reservation': {
+        // 28/11/2026: an unreadable spoken number ("99900-2121", words) was
+        // silently swapped for the caller ID. The caller ID is used only when
+        // the AI gives no number at all.
+        const spokenPhone = String(args.customer_phone || '').trim();
+        const normalizedPhone = normalizePhone(spokenPhone, callerNumber);
+        logger.info('create_reservation phone', {
+          spokenDigits: spokenPhone.replace(/\D/g, '').length,
+          readable: Boolean(normalizedPhone),
+          usesCallerId: !spokenPhone,
+        });
+        if (spokenPhone && !normalizedPhone && context.session) {
+          result = {
+            success: false, error: 'invalid_phone',
+            message: 'Not booked. The phone number could not be read. Ask the caller to say the full number again, with the DDD (area code), and pass it as digits, for example "11 91234 5678".',
+          };
+          break;
+        }
         const booking = {
           date: args.date,
           time: args.time,
           party_size: args.party_size,
           customer_name: args.customer_name,
           // Same rule as the ElevenLabs webhook: E.164, else the caller ID.
-          customer_phone: normalizePhone(args.customer_phone, callerNumber) || callerNumber || args.customer_phone,
+          customer_phone: normalizedPhone || callerNumber || args.customer_phone,
           customer_email: args.customer_email,
           special_requests: args.special_requests
         };
