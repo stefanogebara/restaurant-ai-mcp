@@ -11,70 +11,27 @@
 
 ## Em aberto — precisa de decisão do Stefano
 
-### [DISCUTIR 10/15] O widget de voz público roda sem a proteção que já existe no dashboard — e a ElevenLabs acabou de nomear o toggle que falta
-**Data:** 2026-11-09 · **Fonte:** [ElevenLabs changelog](https://elevenlabs.io/docs/changelog/2026/11/9) · **Eixos:** P2 A1 D2 E3 L2
+### [DISCUTIR 9/15] SevenRooms Voice AI roda sobre ElevenLabs — corrige o Radar de 16/11
+**Data:** 2026-12-14 (case 2026-10-29, ficha vendor 2026-07-21) · **Fonte:** [ElevenLabs](https://elevenlabs.io/blog/sevenrooms) · [SevenRooms case](https://sevenrooms.com/tools-resources/success-stories/bella-venezia-voice-ai/) · **Eixos:** P3 A1 D2 E1 L2
 
-**O que é:** o changelog de 09/11 traz dois itens independentes. (1) Scribe v3/v3 Live são modelos de Speech-to-Text standalone (27% menos erros no FLEURS/102 idiomas; 44% menor WER semântico/73 idiomas) — endpoints de transcrição separados, não parte do agente conversacional. (2) `auth.enable_auth` (default `false`) é um campo novo no objeto Speech Engine que, quando `true`, exige signed URL ou token para abrir qualquer conversa; sem ele, qualquer chamador que tenha o `agent_id` abre conversa direto contra a API da ElevenLabs.
+**O que é:** a ElevenLabs publica case study próprio ("ElevenAgents powers SevenRooms Voice AI") confirmando que o Voice AI da SevenRooms (DoorDash) roda sobre a plataforma ElevenAgents — o mesmo fornecedor de voz do Seatable. Um case novo (Bella Venezia + Fish House Steak & Grill, 2026-10-29) mede 3.047 chamadas e 937 reservas em 5 meses, número distinto e adicional ao cliente Casper Hospitality (3.800/850) do Radar de 16/11. A alegação agregada — 400k+ chamadas, 600+ restaurantes, +25% em reservas — é autodeclarada pela SevenRooms via blog da ElevenLabs, sem amostra nem metodologia publicada.
 
-**Por que toca este projeto:** Scribe v3 é inerte aqui — confirmado por grep que o repo não chama Speech-to-Text da ElevenLabs em lugar nenhum (a transcrição de WhatsApp usa Whisper da OpenAI em `api/_app/_lib/whatsapp-interactions.js`). `auth.enable_auth` é o item real: o repo tem **dois padrões de acesso ao mesmo agente lado a lado**. Um protegido — `api/_app/elevenlabs-signed-url.js` exige JWT e resolve o `agent_id` do restaurante antes de pedir signed URL, usado por `useVoiceAgent.ts` com `useSignedUrl=true` no dashboard/voice-settings. Outro aberto — `client/src/components/demo/DemoVoiceAgent.tsx`, `client/src/landing/components/VoiceWidgetSection.tsx` e `client/src/pages/LiveAIDemo.tsx` embarcam `<elevenlabs-convai agent-id=...>` direto com `VITE_ELEVENLABS_AGENT_ID` — uma env var única e global, literalmente no bundle JS do cliente, sem signed URL e sem o `checkAndApplyRateLimit` que protege os outros endpoints. Quem extrair esse `agent_id` do bundle abre conversas ilimitadas faturadas na conta do Seatable — mesma classe de exposição de custo do incidente de US$375 de março/2026 (lá foi invocação de cron; aqui seria minuto de voz).
+**Por que toca este projeto:** a entrada de 2026-11-16 em `seen.jsonl` (REGISTRAR 5/15, nota "não usa ElevenLabs") leu só `sevenrooms.com/platform/VoiceAI/`, que omite o fornecedor por decisão de marketing — ausência de menção foi mal-interpretada como confirmação de arquitetura própria. Corrigido: é ElevenLabs. Isso toca diretamente `api/_app/_services/elevenlabsAgentService.js` e `api/_app/twilio-voice-connect.js` (nossa dependência do mesmo vendor) e reforça com um segundo data point de mercado o `known_gap`/pergunta aberta desde 24/08 sobre o teto de concorrência do workspace ElevenLabs, já promovido a `BACKLOG.md#elevenlabs-queueing` — o maior concorrente de reserva por voz (DoorDash/SevenRooms) satura a mesma infra em escala 100x maior que qualquer cliente nosso.
 
-**O que a fonte não prova:** não explica o que `enable_auth` bloqueia tecnicamente além do signed URL (ex.: se já há rate-limit por IP/agent_id independente do toggle), não dá número de abuso real, e não documenta se o `convai-widget-embed.js` já sabe buscar signed URL nativamente ou se isso exige reescrever os três componentes públicos à mão.
+**O que a fonte não prova:** todos os números de negócio (chamadas, reservas, +25%) são autodeclarados por uma das duas partes comerciais, sem auditoria externa nem benchmark de latência/barge-in.
 
-**A pergunta:** vale ligar `auth.enable_auth` no `agent_id` público de demo/landing — aceitando a fricção extra de uma chamada de rede por signed URL antes do clique no orbe — mesmo colidindo de frente com a aposta explícita da Fase 12A ("kill conversion friction", "kill demo data wall")? Ou o risco (custo de voz ilimitado faturado no Seatable, mesma classe do incidente de março) já justifica essa fricção específica, diferente da fricção de dados que a Fase 12A mirava matar?
-
----
-
-### [DISCUTIR 10/15] Nenhum dos 5 clientes Stripe do repo fixa `apiVersion` — e a Stripe acabou de tornar isso mais arriscado
-**Data:** 2026-09-30 (breaking) e 2026-10-28 (preview) · **Fontes:** [Stripe Changelog — Endive](https://docs.stripe.com/changelog/endive) · [preview 28/10](https://docs.stripe.com/changelog/endive/2026-10-28/financial-addresses-v2-api-shape-updates) · **Eixos:** P3 A2 D1 E3 L1
-
-**O que é:** o release "Endive" da Stripe (30/09, breaking) adiciona o status `rejected` às capabilities — mas só em **Accounts v2** (eventos `v2.core.account.*`; antes disso v2 devolvia `restricted`/`restricted_other`); troca `reason` de `accounts.reject()` de string livre para um enum sem o valor `fraud` (agora `fraud_payment_method_casher`/`tester`/`no_intent_to_fulfill`/`other`); e padroniza `sepa_debit_payments.creditor_id`. O preview de 28/10 (não obrigatório) acrescenta requisitos alternativos em Accounts v2, componentes embutidos (Reporting Chart, compra de hardware Terminal) e remove/renomeia campos em Financial Addresses v2 (produto Money Management/Treasury), inclusive `last4` de conta bancária.
-
-**Por que toca este projeto:** o Seatable construiu entre 18-20/11 (#356→#364, ver `STATE.md`) o ciclo de vida completo do depósito de reserva via Stripe Connect. Lendo o código de verdade: `api/_app/_lib/stripe-connect-account.js`, `api/_app/stripe-connect-onboarding.js` e `api/_app/stripe-connect-webhook.js` usam vocabulário de Accounts **v1** (`controller: { stripe_dashboard: ... }`, `capabilities?.transfers`, `charges_enabled`) — o `rejected` desta changelog é escopado a v2 e não bate nesse código; `grep` não acha `accounts.reject()` nem `sepa_debit_payments`/`last4` em lugar nenhum do repo. **Nenhuma das três mudanças breaking atinge um caminho de código real hoje.** O que sobra, e é achado genuíno confirmado por grep: **nenhum dos 5 lugares** onde o repo instancia `new Stripe(...)` (`stripe-connect-account.js`, `reservation-deposits.js`, `create-checkout-session.js`, `customer-portal.js`, `verify-session.js`) fixa `apiVersion` explicitamente — toda a integração depende do default configurado no Workbench da conta Stripe, não do código.
-
-**O que a fonte não prova:** não confirma que o default de API version avança sozinho sem ação humana no Workbench — é inferência da doc genérica de upgrade da Stripe, não afirmação da própria changelog Endive. Também não há exemplo de payload real de `account.updated`/`capability.updated` nos moldes v1 que o Seatable recebe hoje.
-
-**A pergunta:** vale fixar `apiVersion` explicitamente nos 5 clientes Stripe do repo agora — antes do próximo upgrade manual de versão no Workbench — ou aceitar o risco de que um upgrade futuro (feito por qualquer motivo, inclusive para pegar uma feature não-breaking) migre silenciosamente todos os caminhos de Connect/checkout/portal/depósito ao mesmo tempo, sem que nenhum arquivo deste repo precise mudar para isso acontecer?
+**A pergunta:** vale abrir contato com a ElevenLabs sobre tier/SLA do nosso workspace agora que sabemos que um comprador do porte do DoorDash também depende da mesma infra em escala nacional, ou isso é prematuro sem termos batido no teto nós mesmos?
 
 ---
 
-### [DISCUTIR 10/15] A Yelp trocou de motor de voz para o modelo mais novo da OpenAI — e isso não é o mesmo mecanismo do item já aberto sobre convergência de protocolo
-**Data:** 2026-09-10 · **Fontes:** [OpenAI — Introducing GPT-Live-1](https://openai.com/index/introducing-gpt-live-1-in-the-api/) · [cobertura PPC Land](https://ppc.land/yelp-and-hatch-put-openais-gpt-live-1-into-voice-ai-after-1-million-calls/) · **Eixos:** P3 A2 D2 E1 L2
+### [DISCUTIR 8/15] Twilio lança botões de Pix/Boleto/Payment Link no WhatsApp
+**Data:** 2026-12-08 · **Fonte:** [Twilio Changelog](https://www.twilio.com/en-us/changelog/whatsapp-pix-boletos-and-pay-links) · **Eixos:** P2 A1 D2 E1 L2
 
-**O que é:** GPT-Live-1 é um modelo real da OpenAI (anúncio oficial, não nome de release da Yelp): processa áudio de entrada e saída num único modelo full-duplex, substituindo a cadeia STT→LLM→TTS, com detecção nativa de turno e capacidade de delegar raciocínio/tool-calls a um modelo de texto de backend. US$0,05/min só pela camada de voz. A OpenAI cita +30pp no Full Duplex Bench vs GPT-Realtime-2.1 (benchmark próprio, não auditado) e nomeia a Yelp Host (já catalogado aqui, US$199-249/mês) como cliente com 1M+ chamadas processadas, CTO falando em melhora de turn-taking sem números.
+**O que é:** a partir de 08/12/2026, `twilio/pay` ganhou Boleto e Payment Links, e o tipo de mensagem `whatsapp/card` ganhou ações interativas de Pix, Payment Link e Boleto dentro da própria conversa. A nota não detalha endpoint nem payload; documentação complementar da Meta (Payment Request CTA / Boleto, não citada pelo scout) deixa claro que o comerciante ainda precisa de um PSP próprio que gere o código de Pix/Boleto e confirme o pagamento — Twilio formata o botão na mensagem, não vira acquirer. A documentação da própria Twilio restringe Pix a remetentes no Brasil.
 
-**Por que toca este projeto, e por que é item distinto do `[DISCUTIR 10/15]` sobre convergência ElevenLabs/OpenAI:** aquele item é sobre dois FORNECEDORES falando o mesmo protocolo entre si; este é sobre um CONCORRENTE validando em produção (>1M chamadas) que trocar de modelo dentro do ecossistema OpenAI é operacionalmente viável. Confirmado no repo: `api/_app/_voice-server/backends/` tem só dois arquivos — `base-backend.js` (abstrato) e `openai-realtime.js` (concreto, hardcoda `server_vad`, `threshold: 0.5`) — porque o motor ElevenLabs **não passa pelo nosso `ws-server.js`**: `api/_app/twilio-voice-connect.js:300` (`buildElevenLabsTwiml`) registra a chamada direto na API da ElevenLabs, que devolve TwiML próprio. O motor OpenAI é código nosso; o motor ElevenLabs é caixa-preta do fornecedor — a divergência do `known_gap` central de voz continua validada e intacta.
+**Por que toca este projeto:** o Seatable cobra depósito de reserva 100% via Stripe Connect com `capture_method: 'manual'` (`api/_app/create-deposit-intent.js`), que por construção exclui Pix — known_gap já registrado. O adapter Twilio do WhatsApp (`api/_app/_lib/channels/twilio-adapter.js`) só envia texto puro hoje, sem suporte a `whatsapp/card`. O botão da Twilio é promissor para a aposta nº1 revisada ("o loop começa num canal que os americanos não têm — o WhatsApp"), mas fica atrás de duas peças que não existem no repo nem na operação: suporte a mensagem interativa no adapter e um PSP brasileiro de Pix conectado atrás do botão. `grep -rin "pix" api/_app/` confirma zero ocorrência fora do deck comercial da Olímpia.
 
-**O que a fonte não prova:** nem a doc da OpenAI nem a cobertura confirmam se GPT-Live-1 é consumível pelo mesmo endpoint `wss://api.openai.com/v1/realtime?model=...` que `openai-realtime.js` já usa, ou se exige integração nova (a doc aponta para um guia distinto do Realtime API clássico). Números da Yelp são autodeclarados sem metodologia.
-
-**A pergunta:** dado que `openai-realtime.js` acabou de passar por uma migração forçada em 24/11 (fim do beta shape, ver atualização no item de convergência de protocolo abaixo) e o `known_gap` de instrumentação de latência/barge-in continua zero — vale um spike de 2h para descobrir se GPT-Live-1 é acessível pelo mesmo endpoint (troca de constante) ou exige integração nova, aproveitando a janela pós-migração para medir turn-taking pela primeira vez, ou é melhor esperar o modelo estabilizar depois de três trocas de nome em 13 meses (`gpt-4o-realtime-preview` → `gpt-realtime` → `gpt-live-1`)?
-
----
-
-### [DISCUTIR 9/15] Twilio Conversation Relay chega a GA com turn detection, failover e reconfiguração — arquitetura alternativa ao pipeline de voz próprio
-**Data:** 2026-10-28 a 2026-11-18 · **Fontes:** [Smart Turn Detection GA, 13/11](https://www.twilio.com/en-us/changelog/general-availability--smart-turn-detection-for-conversationrelay) · [failover STT/TTS, 18/11](https://www.twilio.com/en-us/changelog/conversation-relay-now-supports-speech-to-text-and-text-to-speec) · [config dinâmica, 28/10](https://www.twilio.com/en-us/changelog/conversation-relay--dynamic-configuration--application-reconnect) · **Eixos:** P2 A2 D2 E1 L2
-**Eleva o Radar de 2026-11-23** (score 5/15, só a primeira das três mudanças, mesma conclusão de repo_anchor) — as duas atualizações seguintes e uma leitura mais funda do repo mudam o score de REGISTRAR para DISCUTIR; a linha antiga do Radar fica como está (histórico), esta é a versão completa.
-
-**O que é:** `<ConversationRelay>` é um TwiML noun diferente de `<Connect><Stream>` (Media Streams) — a própria Twilio administra STT, TTS e detecção de turno, e o cliente só recebe eventos e fala com um webhook de LLM via WebSocket. Em três releases a Twilio levou Smart Turn Detection (modelo semântico que substitui timers de silêncio fixos) a GA; adicionou failover automático e independente de STT/TTS via `<Failover>` (uma troca por canal por chamada, sem a app perceber); e permite reconfiguração mid-call (idioma, provider, voz) mais reconexão de WebSocket com buffer de até 500 eventos, incluindo TTS ElevenLabs v3/v4 Turbo plugável dentro do próprio ConversationRelay.
-
-**Por que toca este projeto:** ataca direto os dois `known_gaps` centrais de voz — zero instrumentação de latência/barge-in no pipeline atual, e VAD hardcoded igual pra todo restaurante em `api/_app/_voice-server/backends/openai-realtime.js`. Confirmado por grep: zero ocorrência de `ConversationRelay` no repo — o Seatable usa Media Streams puro (`api/_app/_voice-server/ws-server.js`), produto diferente. ConversationRelay terceirizaria turn-detection e failover para a Twilio (já é `platform_dep` nossa), mas é uma arquitetura diferente da atual.
-
-**O que a fonte não prova:** as três fontes são changelog da própria Twilio — zero benchmark de latência ou acurácia de turn-detection, zero taxa de falso-positivo do failover, zero comparação contra ElevenLabs Conversational AI ou OpenAI Realtime (os dois backends que o Seatable usa hoje).
-
-**A pergunta:** vale abrir um spike formal — um número de teste em `<ConversationRelay>` com webhook mínimo de LLM — para medir turn-taking e barge-in contra o pipeline próprio (`ws-server.js`) antes de decidir se compensa abandonar Media Streams + ElevenLabs/OpenAI Realtime direto? Isso mataria o `known_gap` de zero instrumentação, mas também a flexibilidade de trocar motor de voz por restaurante (`voice_engine`) e aprofundaria o lock-in em Twilio.
-
----
-
-### [DISCUTIR 9/15] A Hostie fechou a lacuna de pedido/takeout que o repo já tinha nomeado — e ainda não fechou a de evento privado
-**Data:** 2026-11-06 · **Fonte:** [Fast Casual](https://www.fastcasual.com/news/hostie-adds-takeout-ordering-to-ai-powered-restaurant-concierge/) · **Eixos:** P2 A2 D2 E1 L2
-**Item relacionado, arquivado por idade:** `[DISCUTIR 8/15] Flipdish: dez mil pedidos por telefone confirmam o gap de takeout` (2026-09-16, arquivado em 2026-10-19 sem decisão — ver "Arquivo"). Este item retoma a mesma pergunta não respondida, agora com um concorrente já catalogado (não a Flipdish) fechando parte da lacuna, e com `api/_app/square.js` ainda descartando o catálogo.
-
-**O que é:** a Hostie (concorrente já rastreado, Série A US$12M) adicionou pedido de takeout "sem comissão" ao seu inbox unificado: sincroniza cardápio/disponibilidade, conduz a conversa inteira (dúvida de cardápio, modificação, upsell, confirmação) e empurra o pedido concluído para o PDV do restaurante (Toast, Olo, Square) para a cozinha processar. "Sem comissão" é copy de modelo de negócio (não cobra por cima da taxa do PDV), não detalhe de como cobram então. Não há confirmação se a Hostie processa pagamento diretamente ou só orquestra até o PDV assumir a transação.
-
-**Por que toca este projeto:** `api/_app/_voice-server/tool-handler.js` tem 8 tools, todas de reserva — zero de pedido/takeout, o mesmo buraco que `api/_app/square.js` aprofunda ao descartar o catálogo do Square em vez de gravar como tabela consultável. O spike `tool-evento-privado` (`BACKLOG.md`, PROTOTIPAR 11/15, ainda aberto) cobre "zero de evento" com backend pago já pronto (`api/_app/events.js` + `api/_app/event-checkout.js`); esta notícia é sobre o gap vizinho, "zero de pedido", que segue sem spike — a Hostie fechou esse, não o de evento.
-
-**O que a fonte não prova:** números são autodeclarados pela própria Hostie via trade press ("mais de US$200k em pedidos", "70% de taxa de conclusão", "18k+ itens"), sem amostra, sem baseline, sem confirmação de quantos restaurantes.
-
-**A pergunta:** a Hostie fechar takeout (não evento) muda a prioridade relativa entre rodar agora o spike `tool-evento-privado` (6h, backend já pronto, só falta a tool do agente) e abrir uma frente nova de takeout (que exige primeiro uma tabela de menu — hoje inexistente, `api/_app/square.js` descarta o catálogo que busca)? Ou seja: fechar a lacuna que a Hostie AINDA TEM (evento, continua em handoff segundo esta fonte) antes que ela também a feche, ou a lacuna que ela ACABOU de fechar (takeout), que exige mais trabalho de fundação e está mais distante da stack atual?
+**A pergunta:** vale abrir uma investigação de ~1 dia (sem código) para descobrir quem seria o PSP de Pix por trás do botão da Twilio — e se esse caminho cobre o modelo Stripe Connect do Seatable ou exige trocar de processador — antes de decidir se este é o ataque certo ao known_gap de Pix, ou isso só volta a importar quando o Stefano decidir priorizar adquirência brasileira de verdade (tema que já está em aberto desde o DISCUTIR 8/15 de 2026-09-01 e o REGISTRAR de Stripe+EBANX de 2026-11-02)?
 
 ---
 
@@ -96,6 +53,8 @@
 **Atualização 2026-11-02 — o toggle que a mitigação planejada dependia some, mas só para agentes em modo Realtime.** O changelog da ElevenLabs em 26/10 (confirmado na fonte) registra dois fatos ligados: (1) trocar um agente para **Realtime voice mode** no dashboard agora seleciona **Eleven Realtime v1 Max** por padrão, não mais v1 Mini (default desde 19/10); (2) texto literal: *"Realtime agents always run tool calls in parallel, so the Parallel tool calling toggle is removed"*. Isto não responde a pergunta original (ainda sem confirmação de primeira mão de que o cliente de `openai-realtime.js` fala com o Eleven Realtime v1 só trocando endpoint/config — o spike de meio dia continua de pé); mas acrescenta uma trava concreta que **toca `BACKLOG.md#elevenlabs-parallel-tool-calls`** diretamente. Aquele spike propõe setar `enable_parallel_tool_calls: false` como mitigação — as 8 tools em `api/_voice-server/tool-handler.js` são sequenciais (`check_availability` → `create_reservation`), e paralelismo é risco, não ganho. Essa mitigação só vale enquanto o agente roda no modelo conversacional padrão de produção (`eleven_flash_v2_5`, configurado em `api/elevenlabs-agent-create.js:128,245`), não em Realtime voice mode. Se o spike de convergência de protocolo desta seção algum dia levar a adotar Realtime voice mode, o toggle que desligaria paralelismo **deixa de existir** para esse agente — paralelismo passa a ser mandatório. Os dois caminhos desta seção (adotar Realtime voice mode vs. manter a mitigação de parallel tool calls) ficam mutuamente exclusivos a partir de agora, e isso devia entrar como condição de parada explícita no spike de `BACKLOG.md#elevenlabs-parallel-tool-calls` se a convergência de protocolo avançar.
 
 **Atualização 2026-11-30 — a pergunta original não foi respondida por escolha, foi decidida pela OpenAI, e a ElevenLabs destrava mais uma peça do mesmo mecanismo no meio do caminho.** Duas coisas aconteceram nesta janela de quase três meses sem `/intel` revisado (ver `STATE.md`), nenhuma delas um spike nosso: (1) em **24/11** a OpenAI desligou a forma beta da Realtime API (`OpenAI-Beta: realtime=v1`, `gpt-4o-realtime-preview`) sem aviso prévio registrado em changelog consultado por este pipeline — toda chamada real passou a falhar com `beta_api_shape_disabled`, e a correção (#373, confirmada agora por grep em `api/_app/_voice-server/backends/openai-realtime.js:19`) migrou **forçadamente** para `gpt-realtime` GA, `session.update` em formato GA sem cabeçalho beta, e transcrição `gpt-4o-transcribe` no lugar de `whisper-1` — o `server_vad` hardcoded (linha 107) continua idêntico, só o modelo por baixo mudou. Isso fecha a metade "Realtime" do item `DISCUTIR 10/15` sobre `whisper-1` (ver aquele item — só o caminho REST do WhatsApp continua em `whisper-1` agora). (2) Em **02/11**, antes da migração forçada, a ElevenLabs publicou `conversation_config.turn.noisy_environment_detection` (Enterprise-only, default `false`) e mudou o mecanismo de commit do VAD: `input_audio_buffer.commit` agora transcreve só a fala desde o último commit, `clear` descarta o buffer, e `speech_started`/`speech_stopped` disparam uma vez por turno committed, não a cada pausa — mais uma peça de turn-taking divergente do lado ElevenLabs, enquanto o lado OpenAI segue com `server_vad` fixo desde agosto. **O que isso muda na pergunta original:** a convergência de protocolo (Eleven Realtime v1 falando o mesmo WebSocket do OpenAI Realtime) continua sem teste de primeira mão — ninguém rodou o spike de meio dia. Mas agora há um fato novo e mais urgente: o backend OpenAI já teve uma migração **não-opcional** de modelo em produção sem nenhuma instrumentação de latência/barge-in captando o antes/depois (o `known_gap` central permanece intacto — zero métrica nos dois motores), e a próxima dessas trocas forçadas (a OpenAI já anuncia `gpt-realtime-2.1` como sucessor, deprecação do atual em 20/01/2027) vai acontecer do mesmo jeito: sem aviso dentro deste pipeline, e sem como medir se piorou ou melhorou. **A pergunta, atualizada:** dado que a OpenAI já demonstrou que troca o formato da API sob o produto sem este `/intel` pegar a tempo, vale abrir agora a instrumentação mínima de latência/barge-in nos dois backends — antes da próxima migração forçada, não depois dela de novo?
+
+**Atualização 2026-12-14 — promovido a PROTOTIPAR: o prazo da próxima migração forçada não é mais abstrato, são 37 dias.** Reaberta a tabela oficial de deprecações da OpenAI (`developers.openai.com/api/docs/deprecations`): `gpt-realtime`/`gpt-4o-realtime` — o modelo para o qual `openai-realtime.js:19` migrou forçadamente em 24/11 (#373) — desliga em **2027-01-20** (aviso original de 20/07), substituto `gpt-realtime-2.1`. Um modelo-irmão, `gpt-realtime-2`, foi anunciado deprecado em 01/12 (desligamento 01/06/2027), mas não se aplica — o repo roda `gpt-realtime` puro, não a variante `-2`. A troca de modelo é, pelas evidências disponíveis (doc oficial + busca na comunidade), majoritariamente substituição de string em `session.update`, sem diferença de payload documentada — e já existe guarda de teste (`api/_app/__tests__/openai-realtime-backend.test.js`) para travar a mudança. Isto funde-se a este item (mesmo mecanismo: OpenAI trocando contrato de API sob o produto sem aviso dentro deste pipeline) e é promovido a `BACKLOG.md#openai-realtime-model-sunset` como spike de 4h com prazo fixo — ver `BACKLOG.md` e o ponteiro em "Fila de trabalho". **Pergunta concreta, com prazo:** `gpt-realtime` desliga em 20/01/2027 — 37 dias a partir de hoje — vale priorizar o spike de troca para `gpt-realtime-2.1` ainda esta semana (e aproveitar as 3 ligações de teste do spike como primeira medição real de latência/barge-in, o `known_gap` que nenhum dos dois motores de voz tem hoje), ou esperar e arriscar outro `beta_api_shape_disabled` em produção como em 24/11?
 
 ---
 
@@ -341,9 +300,19 @@ leitura literal já registrada de que o Seatable (assistente de um negócio espe
 qualifica como "AI Provider", embora quem classifique seja a Meta. Score mantido em 10 — sétima
 semana seguida sem rate card oficial, e sem mudança na pergunta de negócio já aberta.
 
+**Absorvido em 2026-12-14 — oitava rodada sem rate card oficial, e desta vez a imprensa nem repete o número.** A TNH1 (17/11, cobertura genérica sobre custo de atendimento) afirma que a cobrança por mensagem de serviço está em vigor desde outubro, mas **não cita nenhum valor, rate card ou fonte primária** — nem repete a extrapolação R$0,035/mensagem que as cinco fontes anteriores (HelenaCRM/Canaltech, Claryflow, NGP, Centralize Pro, Forbes) já tinham trazido entre 01/09 e 06/11. Os únicos números do artigo são estatísticas de adoção do WhatsApp no Brasil (148 milhões de usuários, 99% dos smartphones, pesquisas Opinion Box/Sebrae), sem relação com o preço da cobrança. Reaberta a doc-mãe da Meta hoje (`developers.facebook.com/documentation/business-messaging/whatsapp/pricing/non-template-messages`): texto idêntico ao lido em 23/11 — segue sem rate card BRL renderizado, a única cifra na página continua sendo a de referência em USD (0,68¢/mensagem de utility/authentication), sem data de "last updated". Checagem de código confirma que nada mudou desde a última passada: `api/_app/_lib/channels/meta-adapter.js` ainda descarta todo webhook de status sem campo `messages` (linhas 72 e 196), e `grep` por `pricing_category|general_purpose_ai|AI_BOT` em `api/` segue em zero ocorrências. **Score mantido em 10 — oitava semana seguida sem rate card oficial, e a pergunta de negócio não mudou.** Fonte: [TNH1](https://www.tnh1.com.br/noticia/nid/whatsapp-mais-caro-nova-cobranca-da-meta-coloca-eficiencia-do-atendimento-a-prova-9758/).
+
 ---
 
 ## Fila de trabalho
+
+Promovido em 2026-12-14:
+
+- [PROTOTIPAR 13/15] `gpt-realtime` desliga em 2027-01-20, repo roda nele hoje → `BACKLOG.md#openai-realtime-model-sunset`
+  · âncora: `api/_app/_voice-server/backends/openai-realtime.js:19` (modelo) e `~107` (VAD), `api/_app/__tests__/openai-realtime-backend.test.js`
+  · funde e substitui o `[DISCUTIR 10/15]` "ElevenLabs diz que o protocolo dela e o da OpenAI
+    Realtime agora são o mesmo" (atualização 2026-11-30 já citava `gpt-realtime-2.1`/20/01/2027,
+    sem prazo calculado) — 37 dias a partir de hoje até o desligamento
 
 Promovido em 2026-10-12:
 
@@ -410,6 +379,38 @@ Promovidos em 2026-08-24, os quatro com âncora verificada:
 
 ## Radar
 
+- `2026-12-14` **Loman AI vira módulo de voz dentro de Toast e OpenTable** — startup de voz
+  seed-stage (US$3,5M, ago/2025) instalada via Toast Partner Integrations (pedido direto no
+  POS/KDS) e, desde dez/2025, integrada à OpenTable para reserva por voz (fazer/alterar/
+  confirmar/cancelar). Zero operação no Brasil; mais um data point do padrão já catalogado
+  (Resy+Toast/Square+OpenTable/Presto+Toast/Toast Answering Agent). Números de adoção
+  autodeclarados pela própria Loman, sem auditoria. [Toast support](https://support.toasttab.com/en/article/Get-Started-With-the-LomanAI-Integration) · [OpenTable (dez/2025)](https://www.restaurantdive.com/press-release/20251203-loman-ai-announces-integration-with-opentable-enabling-full-voice-ai-power-1/) · 6/15
+- `2026-12-14` **Twilio WhatsApp Direct Send ganha suporte a mídia** — mecanismo é da própria
+  Meta (`direct_send:true` em template Utility pula aprovação prévia, revisão acontece depois
+  do envio); agora aceita imagem/PDF/vídeo nesse fluxo, ainda em beta público. Repo não anexa
+  mídia a lembrete/confirmação hoje (`send-reminders.js`, `campaignService.js` são só texto);
+  `booking-qr.js` já gera QR de check-in e seria o candidato óbvio a um spike futuro.
+  [Twilio](https://www.twilio.com/en-us/changelog/whatsapp-direct-send-media) · 7/15
+- `2026-12-14` **ElevenLabs — changelog de 07/12, três mudanças operacionais sem ponto de
+  contato no Seatable** — timeout de MCP tool discovery cai para ~30s; conversas texto/
+  WhatsApp/SMS passam a ser recusadas na entrada (não no meio) por `payment_issue`/
+  `quota_exceeded`; `response_timeout_secs` novo em function tools de `/realtime/
+  client_secrets`. Grep confirma: o agente do Seatable usa webhook tools (não MCP), não
+  roteia WhatsApp/SMS pela ElevenLabs, e não usa esse endpoint — nenhum arquivo mudaria.
+  [ElevenLabs](https://elevenlabs.io/docs/changelog/2026/12/7) · 5/15
+- `2026-12-14` **ElevenLabs aposenta `gpt-4o` na Índia por `gpt-6-luna` sem opt-in** (mesma
+  entrada de 07/12) — e troca Realtime Max Índia/Singapura para Gemini 3.5 Flash. Mesmo
+  padrão do spike fechado `BACKLOG.md#elevenlabs-payload-snapshot` (troca de default do
+  fornecedor sem aviso), mas instância concreta (região/modelo) não bate com o agente do
+  Seatable (`gpt-4o-mini`, Brasil) — não reabre o spike, só confirma o padrão.
+  [ElevenLabs](https://elevenlabs.io/docs/changelog/2026/12/7) · 6/15
+- `2026-12-14` **Incidente de segurança na Latitude.sh (fornecedor bare-metal da Fly.io)** —
+  Latitude.sh suspendeu VM/API/painel por incidente sob investigação forense; Fly confirma
+  hosts bare-metal no ar (inclusive os seus) e zero impacto confirmado em cliente ou região.
+  Nenhuma fonte nomeia regiões afetadas nem mapeia `cdg` (região real do `seatable-voice`,
+  não `fra1`) a hosts Latitude.sh. Item distinto do DISCUTIR 8/15 de 01/09 sobre latência/
+  rede da Fly (este é sobre segurança de subfornecedor, não geografia).
+  [Fly.io](https://fly.io/changelog/latitude-sh-security-incident) · 5/15
 - `2026-12-07` **OpenTable anuncia aquisição proposta da me&u** (Austrália, 6.000+ locais,
   1M+ pedidos/semana autodeclarados) — mais uma consolidação reserva+voz, mesma classe de
   Resy+Toast/Square+OpenTable/DoorDash+SevenRooms já catalogadas, agora fora dos EUA.
@@ -822,6 +823,89 @@ Promovidos em 2026-08-24, os quatro com âncora verificada:
 
 ## Arquivo
 
+### [ARQUIVADO 2026-12-14] Cinco itens entre 09-10 e 11-18 — envelheceram sem decisão (26 a 95 dias em aberto)
+
+Nenhum dos cinco recebeu resposta do Stefano nem atualização desde que entraram em "Em aberto" — mesma regra de manutenção das rodadas anteriores (mais de 21 dias sem decisão). Conteúdo original preservado abaixo, sem reavaliação de score — arquivado por idade, não por descarte de mérito.
+
+<details>
+<summary>[DISCUTIR 10/15] O widget de voz público roda sem a proteção que já existe no dashboard — e a ElevenLabs acabou de nomear o toggle que falta — 2026-11-09</summary>
+
+**Fonte:** [ElevenLabs changelog](https://elevenlabs.io/docs/changelog/2026/11/9) · **Eixos:** P2 A1 D2 E3 L2
+
+**O que é:** o changelog de 09/11 traz dois itens independentes. (1) Scribe v3/v3 Live são modelos de Speech-to-Text standalone (27% menos erros no FLEURS/102 idiomas; 44% menor WER semântico/73 idiomas) — endpoints de transcrição separados, não parte do agente conversacional. (2) `auth.enable_auth` (default `false`) é um campo novo no objeto Speech Engine que, quando `true`, exige signed URL ou token para abrir qualquer conversa; sem ele, qualquer chamador que tenha o `agent_id` abre conversa direto contra a API da ElevenLabs.
+
+**Por que toca este projeto:** Scribe v3 é inerte aqui — confirmado por grep que o repo não chama Speech-to-Text da ElevenLabs em lugar nenhum (a transcrição de WhatsApp usa Whisper da OpenAI em `api/_app/_lib/whatsapp-interactions.js`). `auth.enable_auth` é o item real: o repo tem **dois padrões de acesso ao mesmo agente lado a lado**. Um protegido — `api/_app/elevenlabs-signed-url.js` exige JWT e resolve o `agent_id` do restaurante antes de pedir signed URL, usado por `useVoiceAgent.ts` com `useSignedUrl=true` no dashboard/voice-settings. Outro aberto — `client/src/components/demo/DemoVoiceAgent.tsx`, `client/src/landing/components/VoiceWidgetSection.tsx` e `client/src/pages/LiveAIDemo.tsx` embarcam `<elevenlabs-convai agent-id=...>` direto com `VITE_ELEVENLABS_AGENT_ID` — uma env var única e global, literalmente no bundle JS do cliente, sem signed URL e sem o `checkAndApplyRateLimit` que protege os outros endpoints. Quem extrair esse `agent_id` do bundle abre conversas ilimitadas faturadas na conta do Seatable — mesma classe de exposição de custo do incidente de US$375 de março/2026 (lá foi invocação de cron; aqui seria minuto de voz).
+
+**O que a fonte não prova:** não explica o que `enable_auth` bloqueia tecnicamente além do signed URL (ex.: se já há rate-limit por IP/agent_id independente do toggle), não dá número de abuso real, e não documenta se o `convai-widget-embed.js` já sabe buscar signed URL nativamente ou se isso exige reescrever os três componentes públicos à mão.
+
+**A pergunta:** vale ligar `auth.enable_auth` no `agent_id` público de demo/landing — aceitando a fricção extra de uma chamada de rede por signed URL antes do clique no orbe — mesmo colidindo de frente com a aposta explícita da Fase 12A ("kill conversion friction", "kill demo data wall")? Ou o risco (custo de voz ilimitado faturado no Seatable, mesma classe do incidente de março) já justifica essa fricção específica, diferente da fricção de dados que a Fase 12A mirava matar?
+
+</details>
+
+<details>
+<summary>[DISCUTIR 10/15] Nenhum dos 5 clientes Stripe do repo fixa `apiVersion` — e a Stripe acabou de tornar isso mais arriscado — 2026-09-30/2026-10-28</summary>
+
+**Fontes:** [Stripe Changelog — Endive](https://docs.stripe.com/changelog/endive) · [preview 28/10](https://docs.stripe.com/changelog/endive/2026-10-28/financial-addresses-v2-api-shape-updates) · **Eixos:** P3 A2 D1 E3 L1
+
+**O que é:** o release "Endive" da Stripe (30/09, breaking) adiciona o status `rejected` às capabilities — mas só em **Accounts v2** (eventos `v2.core.account.*`; antes disso v2 devolvia `restricted`/`restricted_other`); troca `reason` de `accounts.reject()` de string livre para um enum sem o valor `fraud` (agora `fraud_payment_method_casher`/`tester`/`no_intent_to_fulfill`/`other`); e padroniza `sepa_debit_payments.creditor_id`. O preview de 28/10 (não obrigatório) acrescenta requisitos alternativos em Accounts v2, componentes embutidos (Reporting Chart, compra de hardware Terminal) e remove/renomeia campos em Financial Addresses v2 (produto Money Management/Treasury), inclusive `last4` de conta bancária.
+
+**Por que toca este projeto:** o Seatable construiu entre 18-20/11 (#356→#364, ver `STATE.md`) o ciclo de vida completo do depósito de reserva via Stripe Connect. Lendo o código de verdade: `api/_app/_lib/stripe-connect-account.js`, `api/_app/stripe-connect-onboarding.js` e `api/_app/stripe-connect-webhook.js` usam vocabulário de Accounts **v1** (`controller: { stripe_dashboard: ... }`, `capabilities?.transfers`, `charges_enabled`) — o `rejected` desta changelog é escopado a v2 e não bate nesse código; `grep` não acha `accounts.reject()` nem `sepa_debit_payments`/`last4` em lugar nenhum do repo. **Nenhuma das três mudanças breaking atinge um caminho de código real hoje.** O que sobra, e é achado genuíno confirmado por grep: **nenhum dos 5 lugares** onde o repo instancia `new Stripe(...)` (`stripe-connect-account.js`, `reservation-deposits.js`, `create-checkout-session.js`, `customer-portal.js`, `verify-session.js`) fixa `apiVersion` explicitamente — toda a integração depende do default configurado no Workbench da conta Stripe, não do código.
+
+**O que a fonte não prova:** não confirma que o default de API version avança sozinho sem ação humana no Workbench — é inferência da doc genérica de upgrade da Stripe, não afirmação da própria changelog Endive. Também não há exemplo de payload real de `account.updated`/`capability.updated` nos moldes v1 que o Seatable recebe hoje.
+
+**A pergunta:** vale fixar `apiVersion` explicitamente nos 5 clientes Stripe do repo agora — antes do próximo upgrade manual de versão no Workbench — ou aceitar o risco de que um upgrade futuro (feito por qualquer motivo, inclusive para pegar uma feature não-breaking) migre silenciosamente todos os caminhos de Connect/checkout/portal/depósito ao mesmo tempo, sem que nenhum arquivo deste repo precise mudar para isso acontecer?
+
+</details>
+
+<details>
+<summary>[DISCUTIR 10/15] A Yelp trocou de motor de voz para o modelo mais novo da OpenAI — e isso não é o mesmo mecanismo do item sobre convergência de protocolo — 2026-09-10</summary>
+
+**Fontes:** [OpenAI — Introducing GPT-Live-1](https://openai.com/index/introducing-gpt-live-1-in-the-api/) · [cobertura PPC Land](https://ppc.land/yelp-and-hatch-put-openais-gpt-live-1-into-voice-ai-after-1-million-calls/) · **Eixos:** P3 A2 D2 E1 L2
+
+**O que é:** GPT-Live-1 é um modelo real da OpenAI (anúncio oficial, não nome de release da Yelp): processa áudio de entrada e saída num único modelo full-duplex, substituindo a cadeia STT→LLM→TTS, com detecção nativa de turno e capacidade de delegar raciocínio/tool-calls a um modelo de texto de backend. US$0,05/min só pela camada de voz. A OpenAI cita +30pp no Full Duplex Bench vs GPT-Realtime-2.1 (benchmark próprio, não auditado) e nomeia a Yelp Host (já catalogado aqui, US$199-249/mês) como cliente com 1M+ chamadas processadas, CTO falando em melhora de turn-taking sem números.
+
+**Por que toca este projeto, e por que é item distinto do item sobre convergência ElevenLabs/OpenAI:** aquele item é sobre dois FORNECEDORES falando o mesmo protocolo entre si; este é sobre um CONCORRENTE validando em produção (>1M chamadas) que trocar de modelo dentro do ecossistema OpenAI é operacionalmente viável. Confirmado no repo: `api/_app/_voice-server/backends/` tem só dois arquivos — `base-backend.js` (abstrato) e `openai-realtime.js` (concreto, hardcoda `server_vad`, `threshold: 0.5`) — porque o motor ElevenLabs **não passa pelo nosso `ws-server.js`**: `api/_app/twilio-voice-connect.js:300` (`buildElevenLabsTwiml`) registra a chamada direto na API da ElevenLabs, que devolve TwiML próprio. O motor OpenAI é código nosso; o motor ElevenLabs é caixa-preta do fornecedor — a divergência do `known_gap` central de voz continua validada e intacta.
+
+**O que a fonte não prova:** nem a doc da OpenAI nem a cobertura confirmam se GPT-Live-1 é consumível pelo mesmo endpoint `wss://api.openai.com/v1/realtime?model=...` que `openai-realtime.js` já usa, ou se exige integração nova (a doc aponta para um guia distinto do Realtime API clássico). Números da Yelp são autodeclarados sem metodologia.
+
+**A pergunta:** dado que `openai-realtime.js` acabou de passar por uma migração forçada em 24/11 (fim do beta shape) e o `known_gap` de instrumentação de latência/barge-in continua zero — vale um spike de 2h para descobrir se GPT-Live-1 é acessível pelo mesmo endpoint (troca de constante) ou exige integração nova, aproveitando a janela pós-migração para medir turn-taking pela primeira vez, ou é melhor esperar o modelo estabilizar depois de três trocas de nome em 13 meses (`gpt-4o-realtime-preview` → `gpt-realtime` → `gpt-live-1`)?
+
+</details>
+
+<details>
+<summary>[DISCUTIR 9/15] Twilio Conversation Relay chega a GA com turn detection, failover e reconfiguração — arquitetura alternativa ao pipeline de voz próprio — 2026-10-28 a 2026-11-18</summary>
+
+**Fontes:** [Smart Turn Detection GA, 13/11](https://www.twilio.com/en-us/changelog/general-availability--smart-turn-detection-for-conversationrelay) · [failover STT/TTS, 18/11](https://www.twilio.com/en-us/changelog/conversation-relay-now-supports-speech-to-text-and-text-to-speec) · [config dinâmica, 28/10](https://www.twilio.com/en-us/changelog/conversation-relay--dynamic-configuration--application-reconnect) · **Eixos:** P2 A2 D2 E1 L2
+**Eleva o Radar de 2026-11-23** (score 5/15, só a primeira das três mudanças, mesma conclusão de repo_anchor) — as duas atualizações seguintes e uma leitura mais funda do repo mudam o score de REGISTRAR para DISCUTIR; a linha antiga do Radar fica como está (histórico), esta é a versão completa.
+
+**O que é:** `<ConversationRelay>` é um TwiML noun diferente de `<Connect><Stream>` (Media Streams) — a própria Twilio administra STT, TTS e detecção de turno, e o cliente só recebe eventos e fala com um webhook de LLM via WebSocket. Em três releases a Twilio levou Smart Turn Detection (modelo semântico que substitui timers de silêncio fixos) a GA; adicionou failover automático e independente de STT/TTS via `<Failover>` (uma troca por canal por chamada, sem a app perceber); e permite reconfiguração mid-call (idioma, provider, voz) mais reconexão de WebSocket com buffer de até 500 eventos, incluindo TTS ElevenLabs v3/v4 Turbo plugável dentro do próprio ConversationRelay.
+
+**Por que toca este projeto:** ataca direto os dois `known_gaps` centrais de voz — zero instrumentação de latência/barge-in no pipeline atual, e VAD hardcoded igual pra todo restaurante em `api/_app/_voice-server/backends/openai-realtime.js`. Confirmado por grep: zero ocorrência de `ConversationRelay` no repo — o Seatable usa Media Streams puro (`api/_app/_voice-server/ws-server.js`), produto diferente. ConversationRelay terceirizaria turn-detection e failover para a Twilio (já é `platform_dep` nossa), mas é uma arquitetura diferente da atual.
+
+**O que a fonte não prova:** as três fontes são changelog da própria Twilio — zero benchmark de latência ou acurácia de turn-detection, zero taxa de falso-positivo do failover, zero comparação contra ElevenLabs Conversational AI ou OpenAI Realtime (os dois backends que o Seatable usa hoje).
+
+**A pergunta:** vale abrir um spike formal — um número de teste em `<ConversationRelay>` com webhook mínimo de LLM — para medir turn-taking e barge-in contra o pipeline próprio (`ws-server.js`) antes de decidir se compensa abandonar Media Streams + ElevenLabs/OpenAI Realtime direto? Isso mataria o `known_gap` de zero instrumentação, mas também a flexibilidade de trocar motor de voz por restaurante (`voice_engine`) e aprofundaria o lock-in em Twilio.
+
+</details>
+
+<details>
+<summary>[DISCUTIR 9/15] A Hostie fechou a lacuna de pedido/takeout que o repo já tinha nomeado — e ainda não fechou a de evento privado — 2026-11-06</summary>
+
+**Fonte:** [Fast Casual](https://www.fastcasual.com/news/hostie-adds-takeout-ordering-to-ai-powered-restaurant-concierge/) · **Eixos:** P2 A2 D2 E1 L2
+**Item relacionado, arquivado por idade:** `[DISCUTIR 8/15] Flipdish: dez mil pedidos por telefone confirmam o gap de takeout` (2026-09-16, arquivado em 2026-10-19 sem decisão). Este item retoma a mesma pergunta não respondida, agora com um concorrente já catalogado (não a Flipdish) fechando parte da lacuna, e com `api/_app/square.js` ainda descartando o catálogo.
+
+**O que é:** a Hostie (concorrente já rastreado, Série A US$12M) adicionou pedido de takeout "sem comissão" ao seu inbox unificado: sincroniza cardápio/disponibilidade, conduz a conversa inteira (dúvida de cardápio, modificação, upsell, confirmação) e empurra o pedido concluído para o PDV do restaurante (Toast, Olo, Square) para a cozinha processar. "Sem comissão" é copy de modelo de negócio (não cobra por cima da taxa do PDV), não detalhe de como cobram então. Não há confirmação se a Hostie processa pagamento diretamente ou só orquestra até o PDV assumir a transação.
+
+**Por que toca este projeto:** `api/_app/_voice-server/tool-handler.js` tem 8 tools, todas de reserva — zero de pedido/takeout, o mesmo buraco que `api/_app/square.js` aprofunda ao descartar o catálogo do Square em vez de gravar como tabela consultável. O spike `tool-evento-privado` (`BACKLOG.md`, PROTOTIPAR 11/15, ainda aberto) cobre "zero de evento" com backend pago já pronto (`api/_app/events.js` + `api/_app/event-checkout.js`); esta notícia é sobre o gap vizinho, "zero de pedido", que segue sem spike — a Hostie fechou esse, não o de evento.
+
+**O que a fonte não prova:** números são autodeclarados pela própria Hostie via trade press ("mais de US$200k em pedidos", "70% de taxa de conclusão", "18k+ itens"), sem amostra, sem baseline, sem confirmação de quantos restaurantes.
+
+**A pergunta:** a Hostie fechar takeout (não evento) muda a prioridade relativa entre rodar agora o spike `tool-evento-privado` (6h, backend já pronto, só falta a tool do agente) e abrir uma frente nova de takeout (que exige primeiro uma tabela de menu — hoje inexistente, `api/_app/square.js` descarta o catálogo que busca)? Ou seja: fechar a lacuna que a Hostie AINDA TEM (evento, continua em handoff segundo esta fonte) antes que ela também a feche, ou a lacuna que ela ACABOU de fechar (takeout), que exige mais trabalho de fundação e está mais distante da stack atual?
+
+</details>
+
+---
+
 ### [ARQUIVADO 2026-11-23] Cinco itens entre 13/07 e 28/10 — envelheceram sem decisão (26 a 133 dias em aberto)
 
 Nenhum recebeu resposta do Stefano nem atualização nos últimos 21 dias — mesma regra de manutenção aplicada nas rodadas anteriores. Conteúdo original preservado abaixo, sem reavaliação de score — arquivado por idade, não por descarte de mérito.
@@ -1097,6 +1181,28 @@ o restaurante) nem responde a pergunta (b): `VALID_SOURCES` em `api/external-boo
 continua sem `tagme`. Score mantido em 11 — é o mesmo movimento estrutural (iFood comprando/
 capitalizando toda a camada operacional do independente) ganhando mais uma cidade, não um fato
 técnico novo.
+
+**Absorvido em 2026-12-14 — o mesmo evento de 10/06 tem uma segunda camada: não é só o app do
+iFood, é a própria Busca do Google rodando em cima de Tagme + Get In.** Um candidato recapeado em
+01/12 descreve "Reserva de Mesa" dentro do **Modo IA da Busca Google**: o usuário descreve o
+pedido em linguagem natural, o Modo IA consulta disponibilidade em tempo real com **Tagme e Get
+In** e fecha a reserva na própria página de resultados, sem abrir app nenhum. A fonte primária
+aberta confirma que é o **mesmo evento de 10/06/2026** já em `seen.jsonl`
+(`google-for-brasil-2026`, nota presumia que a atualização de 10/12 acima, via Mobile Time, já
+cobria o mesmo fato — **não cobre**: o Mobile Time descreve reserva dentro do **app do próprio
+iFood** (home do app), zero menção a Google/Busca/Modo IA. São dois produtos distintos
+consumindo a mesma infraestrutura (Tagme + Get In) na mesma janela. O texto do Google dizia em
+10/06 "será lançada nas próximas semanas" — era anúncio, não feature geral já ligada, e nenhuma
+fonte confirma se hoje (12/2026) é geral no Brasil ou segue piloto em SP. **Por que isso move a
+pergunta (b), não só confirma:** antes a pergunta era se o Seatable vira leitor do Tagme para o
+restaurante que já usa Tagme via app do iFood; agora o ponto de entrada nem precisa de app — é a
+própria busca do Google, o primeiro lugar onde qualquer cliente de restaurante aparece, reserva
+fechada direto na página de resultados, sem WhatsApp, sem telefone, sem o site do restaurante.
+Achado de repo: `api/_app/external-booking-webhook.js:44` já tem `'google'` em `VALID_SOURCES`
+(herança não documentada) mas **não tem `'tagme'` nem `'get_in'`** — se uma reserva nascida no
+Modo IA chegasse ao Seatable por webhook hoje, o código aceitaria a origem `'google'` sem saber
+que a disponibilidade real foi decidida pelo Tagme, não pelo restaurante. Score mantido em 11.
+Fontes: [Estado de Minas, 10/06 (recapeado 01/12)](https://www.em.com.br/tecnologia/2026/06/7438034-google-lanca-ia-que-encontra-e-reserva-a-mesa-perfeita-para-voce.html).
 
 </details>
 
@@ -1872,6 +1978,30 @@ categoria, não diferencial de ninguém — vale abrir uma primeira ferramenta d
 `manager-agent.js` (ex.: campanha de reengajamento sobre `customer_ltv`) com aprovação
 explícita no chat, ou o Manager AI do Seatable segue deliberadamente só-leitura por mais um
 ciclo?
+
+**Atualização 2026-12-14 — terceiro e quarto setores convergem: rede de fidelidade e um segundo
+agregador.** Em 12 dias (05–17/11) mais dois setores entraram no mesmo padrão. **Bilt
+Neighborhood OS** (10/11, [newsroom.biltrewards.com](https://newsroom.biltrewards.com/introducing-bilt-neighborhood-os),
+fonte primária) conecta reserva/POS/pagamento/CRM que o negócio já usa (parceiros: OpenTable,
+Grubhub, Adyen, Shift4, Verifone, Clover/Fiserv) e roda "Bilt AI Agents" por cima para reserva,
+atendimento e marketing — reivindica 2M+ "ações reais" em 29 mil negócios em 30 dias, 91% sem
+intervenção humana, sem metodologia publicada nem auditoria. A **Uber Eats**, no seu primeiro
+evento de merchant ("Delivered", 17/11, via [NRN](https://www.nrn.com/restaurant-technology/uber-eats-partners-with-owner-to-offer-ai-generated-websites) —
+a newsroom oficial da Uber checada não reflete ainda o anúncio), lançou o "Merchant Assistant"
+(chat de IA para análise de vendas/promoções) e uma parceria NOVA com a Owner.com para sites
+gerados por IA grátis — distinta da rodada Série D de US$240M da Owner.com, já registrada como
+item aberto separado (31/08). Um quarto logo, a **Gett** ("First Party Everywhere", 05/11, +40
+mil restaurantes — não confundir com a Gett de ride-hailing israelense), é mecanismo diferente:
+rede de roteamento de pedido para canal próprio via assistente de IA/TV/social, sem o "propõe→
+aprova→executa" — não funde aqui, encosta em `BACKLOG.md#ucp-catalogo-legivel` como segunda
+confirmação daquela tese. Com quatro categorias de player tendo embarcado no mesmo mecanismo em
+~3 meses, `manager-agent.js` segue com `MANAGER_TOOLS` de uma ferramenta só, de leitura
+(`compare_periods`); o branch `tool_use` existe (linhas 581/612/726) mas sem tool de escrita,
+aprovação, ou claim-linter equivalente ao da Olímpia. **Pergunta atualizada:** com quatro
+setores diferentes convergindo no mesmo padrão em três meses, abrir a primeira ferramenta de
+escrita (ex.: campanha de reengajamento sobre `customer_ltv`, com aprovação explícita no chat)
+deixou de ser aposta e virou alcançar o piso da categoria — vale priorizar isso no próximo
+ciclo, ou o Manager AI do Seatable segue deliberadamente só-leitura?
 
 </details>
 

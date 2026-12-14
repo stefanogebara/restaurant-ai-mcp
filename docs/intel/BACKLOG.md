@@ -5,6 +5,25 @@ têm âncora verificada. Estado do repositório em `STATE.md`.
 
 ---
 
+### openai-realtime-model-sunset — gpt-realtime desliga em 2027-01-20, repo roda nele hoje
+**Origem:** INTEL 2026-09-10 (DISCUTIR 10/15), atualizado 2026-11-30, fundido e promovido em 2026-12-14 · **Veredito:** PROTOTIPAR 13/15 (P3 A3 D2 E2 L3)
+**Fonte:** [OpenAI, deprecações](https://developers.openai.com/api/docs/deprecations)
+
+**Hipótese:** se trocarmos `OPENAI_REALTIME_MODEL` de `gpt-realtime` para `gpt-realtime-2.1` em `openai-realtime.js` e validarmos com chamadas reais, a migração é segura antes do desligamento de 20/01/2027 (37 dias a partir de 14/12/2026) sem quebrar turn-taking, transcrição ou tool-calling.
+
+**Spike (4h):** trocar a constante; rodar `api/_app/__tests__/openai-realtime-backend.test.js`; fazer 3 ligações reais de teste (silêncio inicial, interrupção/barge-in, reserva completa via tool call) comparando com o comportamento atual; registrar manualmente timestamp de início/fim de resposta nessas 3 chamadas — é a primeira medição real de latência que o `known_gap` de instrumentação pede.
+
+**Medir:** as 3 ligações completam sem erro de sessão/tool-call; nenhuma regressão perceptível em barge-in ou transcrição frente ao `gpt-realtime` atual.
+
+**Parar se:** `session.update` com `gpt-realtime-2.1` devolver erro de shape ou tool-calling falhar em qualquer uma das 3 chamadas — abrir isso com antecedência, não esperar o desligamento, e avaliar mover restaurantes desse backend para ElevenLabs como fallback temporário.
+
+**Toca:** `api/_app/_voice-server/backends/openai-realtime.js` (linha 19 `OPENAI_REALTIME_MODEL`, linha ~107 `turn_detection`), `api/_app/__tests__/openai-realtime-backend.test.js`
+**Status:** aberto
+
+**Contexto:** fundido do item `[DISCUTIR 10/15]` "ElevenLabs diz que o protocolo dela e o da OpenAI Realtime agora são o mesmo" em `INTEL.md` — a atualização de 2026-11-30 já citava `gpt-realtime-2.1` e a deprecação de 20/01/2027, mas sem o prazo calculado contra a data de hoje. `openai-realtime.js:19` migrou forçadamente de `gpt-4o-realtime-preview` para `gpt-realtime` em 24/11/2026 (#373, quando a OpenAI desligou a forma beta sem aviso) — é exatamente esse modelo, recém-adotado, que agora tem data de desligamento confirmada.
+
+---
+
 ### elevenlabs-on-openrouter — Consolidar TTS avulso na chave que já pagamos
 **Origem:** INTEL 2026-10-12 · **Veredito:** PROTOTIPAR 11/15 (P3 A3 D2 E2 L1)
 **Fonte:** [OpenRouter, 07/10](https://openrouter.ai/blog/announcements/elevenlabs-on-openrouter/)
