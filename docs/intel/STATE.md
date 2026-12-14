@@ -31,6 +31,22 @@
 > zero contra o `main` congelado. A recomendação da linha acima — fechar
 > `#214`/`#218`/`#286`/`#350`/`#370` sem merge — segue de pé e agora com um
 > PR extra na mesma situação: esta própria rodada, antes de mesclada.
+>
+> **Checagem de 2026-12-14 — o git andou pouco, a cadeia represada cresceu
+> mais uma vez.** `git log 10b3c630..origin/main` agora devolve **dois**
+> commits: `#380` (mergeado em 08/12, era o standalone "mergeable" citado
+> acima) e `#383` (`fix(voz-elevenlabs): a leitura de volta vem do servidor
+> também nos agentes ElevenLabs`, 08/12) — ver detalhe em "O que shipou".
+> Nenhum PR novo fora de intel foi aberto na janela. A fila de PRs abertos é
+> a mesma de 07/12, **mais a própria PR #382** (`intel/2026-12-07`), que
+> também não foi revisada: a cadeia represada passa de seis para **sete**
+> rodadas (`#214`, `#218`, `#286`, `#350`, `#370`, `#381`, `#382`). Esta
+> rodada (branch `intel/2026-12-14`) continua sobre `intel/2026-12-07`, não
+> sobre a `main` congelada — mesma lógica das rodadas anteriores. `#169`,
+> `#165`, `#140` seguem sem nenhuma mudança de estado (`updated_at`
+> idêntico ao da checagem de 30/11); `#90` segue `mergeable: true`,
+> `clean`, 110 dias aberta sem ninguém mesclar. Dependabot `#198`/`#206`/
+> `#216`/`#369` seguem abertos, sem mudança.
 
 ## O parágrafo
 
@@ -204,28 +220,48 @@ confirmação em duas chamadas).
   terceiro**. Agora `create_reservation` devolve `read_back` (valores que
   serão salvos, telefone dígito a dígito) numa primeira chamada; só reserva
   numa segunda chamada com `confirmed: true` e os mesmos valores.
+- **O mesmo buraco, mais dois lados fechados** (#380, #383, 08/12 — única
+  coisa que o `main` ganhou nesta janela) — o #379 cobriu o portão de
+  "ler de volta antes de salvar", mas uma ligação de teste em 28/11 achou a
+  segunda metade do bug: número ilegível (sem DDD, por extenso, com zero de
+  tronco) fazia o servidor Fly trocar em silêncio pelo número de **quem
+  ligou** — risco de reserva e confirmação indo para o número da própria
+  linha do restaurante. `tool-handler.js` passa a responder `invalid_phone`
+  e pedir de novo com DDD em vez de substituir (#380, `voice-phone.js` ganha
+  leitura de zero de tronco, 4 testes novos). Três dias depois, o mesmo
+  padrão apareceu no canal que o #379/#380 não cobriam: os 22 agentes
+  ElevenLabs próprios (mais a linha compartilhada) ainda reservavam com a
+  leitura de volta da própria IA, sem o portão do Fly (#383) —
+  `elevenlabs-webhook.js` agora exige `read_back` + `confirmed: true` nos
+  últimos 15 minutos para os mesmos dados antes de `create_reservation`,
+  guardado em `_lib/readback-store.js` (novo, Redis Upstash com fallback em
+  memória, chave por SHA-256 de restaurante+dados — o agente próprio não
+  manda ID de conversa). Falha do Redis na chamada confirmada abre a reserva
+  mesmo assim, com aviso (falha aberta, registrado, não escondido). Com isso
+  os três canais de voz (Fly/Realtime, ElevenLabs, e o #379 original) agora
+  passam pelo mesmo portão de confirmação — o vazamento de 27/11 tinha três
+  pernas e as três estão fechadas.
 
 ## O que está em voo
 
-- **A cadeia de intel represada — achado central desta rodada, não
-  resolvido por ela.** `#214`, `#218`, `#286`, `#350`, `#370` seguem
-  abertas, draft, sem merge. Recomendação mantida e agora urgente: fechar
-  as cinco sem merge quando esta rodada for revisada — ela herda e supera
-  todas.
+- **A cadeia de intel represada — achado central há três rodadas, piorando
+  em vez de se resolver.** `#214`, `#218`, `#286`, `#350`, `#370`, `#381` e
+  agora `#382` seguem abertas, draft, sem merge — sete rodadas. Cada uma já
+  recomendou fechar as anteriores sem merge quando a seguinte fosse
+  revisada; nenhuma foi revisada ainda. Esta rodada (`intel/2026-12-14`) é
+  a oitava da cadeia.
 - **PR #169** (`codex/phone-tenant-safety`, draft, "do not merge") — segue
   aberta; pode já estar resolvida por correções de telefone/tenant desta
   janela (#219, shared-voice-binding) — não verificado por nenhuma rodada
   desde setembro, vale conferir antes de represar de novo.
 - **PR #165** (`codex/platform-insights-redesign`, draft, `dirty`), **PR
-  #140** (herói fotográfico em React, 85+ dias aberto) — sem mudança de
-  estado detectada.
-- **PR #90** (`claude/e2e-racha-quebra-listagem`, não-draft) — candidata a
-  merge rápido há várias rodadas seguidas, sem bloqueio declarado.
-- **PR #380** (`claude/voz-telefone-ilegível`, aberta 28/11, não-draft) —
-  mais recente, fora desta janela de análise de conteúdo.
-- **Dependabot:** `#198`, `#206`, `#216`, `#369` seguem abertos sem merge;
-  vários outros da mesma fila foram fechados sem merge ao longo do
-  caminho (superados por bumps mais novos).
+  #140** (herói fotográfico em React, 100+ dias aberto) — sem mudança de
+  estado detectada (`updated_at` idêntico ao de 30/11).
+- **PR #90** (`claude/e2e-racha-quebra-listagem`, não-draft) — `mergeable:
+  true`, `clean`, candidata a merge rápido há **cinco rodadas seguidas**
+  (desde 26/10), 110 dias aberta, sem bloqueio declarado.
+- **Dependabot:** `#198`, `#206`, `#216`, `#369` seguem abertos sem merge,
+  sem mudança de estado nesta janela.
 - **Eval do Manager AI** (20 casos, PR #99) e **G5 — onboarding em
   conversa** seguem intocados desde setembro.
 - **"Legacy-link cutover checks" do #359** — corpo do PR cita isso como
@@ -313,6 +349,7 @@ routes.js` (ponto único de roteamento de toda a API agora).
    deliberada (campanhas migram para o Manager AI?) ou corte que precisa
    de rota alternativa? Sem registro em `settled`/`known_gaps`.
 2. O "legacy-link cutover" do #359, sem PR/issue correspondente.
-3. **A cadeia de intel represada em si** — fechar #214/#218/#286/#350/#370
-   sem merge é a recomendação de nove rodadas seguidas; falta alguém
+3. **A cadeia de intel represada em si, agora com sete PRs** — fechar
+   #214/#218/#286/#350/#370/#381/#382 sem merge é a recomendação de dez
+   rodadas seguidas; falta alguém
    confirmar e executar.
