@@ -18,8 +18,10 @@ jest.mock('../_lib/rate-limit', () => ({ checkAndApplyRateLimit: jest.fn().mockR
 jest.mock('../_lib/redis-client', () => ({ createRedisClient: jest.fn().mockReturnValue(null) }));
 jest.mock('../_lib/test-mode', () => ({
   verifiedTestPhone: jest.fn(),
+  noteTestRestaurant: jest.fn(),
   placeholderPhone: jest.requireActual('../_lib/test-mode').placeholderPhone,
 }));
+jest.mock('../_lib/whatsapp-sender', () => ({ sendWhatsAppMessage: jest.fn(), sendTemplateMessage: jest.fn() }));
 jest.mock('../_lib/whatsapp-sessions', () => ({
   getOrCreateSession: jest.fn(),
   setSessionRestaurant: jest.fn(),
@@ -60,8 +62,9 @@ jest.mock('../_lib/supabase', () => ({
   },
 }));
 
+const { sendWhatsAppMessage } = require('../_lib/whatsapp-sender');
 const { checkAndApplyRateLimit } = require('../_lib/rate-limit');
-const { verifiedTestPhone, placeholderPhone } = require('../_lib/test-mode');
+const { verifiedTestPhone, placeholderPhone, noteTestRestaurant } = require('../_lib/test-mode');
 const { getOrCreateSession, setSessionRestaurant } = require('../_lib/whatsapp-sessions');
 const { processWithAI } = require('../_services/whatsapp/conversation');
 const { bookingExternalId } = require('../_services/whatsapp/booking-intent');
@@ -118,6 +121,21 @@ test('validates method, message and message_id', async () => {
   expect(processWithAI).not.toHaveBeenCalled();
 });
 
+test('seeds the test-restaurant cache with the resolved id, only for an is_demo row, and only after the lookup succeeded', async () => {
+  await chamar();
+  expect(noteTestRestaurant).toHaveBeenCalledWith(RID);
+  noteTestRestaurant.mockClear();
+  global.__linha = null; // unknown / real restaurant: the lookup finds no demo row
+  expect((await chamar()).statusCode).toBe(404);
+  expect(noteTestRestaurant).not.toHaveBeenCalled();
+});
+
+test('a row that is not is_demo = true never seeds the cache', async () => {
+  global.__linha = { ...global.__linha, is_demo: false };
+  await chamar();
+  expect(noteTestRestaurant).not.toHaveBeenCalled();
+});
+
 test('uses the placeholder phone when no phone is verified', async () => {
   const res = await chamar();
   expect(res.statusCode).toBe(200);
@@ -159,12 +177,13 @@ test('returns the booking the engine created for this message, with the notice f
   expect(mockQuery.reservationEq).toEqual(expect.arrayContaining([['reservations', 'restaurant_id', RID]]));
 });
 
-test('no notice with a verified phone, none without a booking, and the language follows the restaurant', async () => {
+test('the notice is always set with a booking (placeholder or verified phone), null without one, and the language follows the restaurant', async () => {
   const ctx = { providerName: 'web', receiver: RECEIVER, messageId: MSG };
   expect((await chamar()).body).toEqual({ reply: 'Reservado!', booking: null, test_mode_notice: null });
   processWithAI.mockImplementation(async () => { global.__reservas.set(bookingExternalId(ctx, RID), RESERVA); return 'ok'; });
   verifiedTestPhone.mockResolvedValue('+5511987654321');
-  expect((await chamar()).body.test_mode_notice).toBeNull();
+  expect((await chamar()).body.test_mode_notice).toBe('Em produção, a confirmação iria para o WhatsApp do cliente.');
+  expect(sendWhatsAppMessage).not.toHaveBeenCalled();
   verifiedTestPhone.mockResolvedValue(null);
   global.__reservas.clear();
   global.__linha.agent_language = 'es';

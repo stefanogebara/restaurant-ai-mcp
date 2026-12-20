@@ -14,9 +14,13 @@ const { supabaseAdmin } = require('./_lib/supabase');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { createSecureLogger } = require('./_lib/secure-logger');
+const { withinDailyLimit } = require('./_lib/demo-daily-limit');
 const { buildPersonaPrompt, buildFirstMessage } = require('./_lib/persona-prompt-builder');
 
 const logger = createSecureLogger('DemoVoiceSession');
+
+// Each call costs money once the feature is on: 10 per token per day.
+const DAILY_LIMIT = 10;
 
 module.exports = async function handler(req, res) {
   setInternalCors(req, res);
@@ -58,6 +62,14 @@ module.exports = async function handler(req, res) {
 
   if (!config) {
     return res.status(404).json({ error: 'Demo not found' });
+  }
+
+  // After the token proved to be a valid test restaurant, before the paid call.
+  if (!(await withinDailyLimit('voice', token, DAILY_LIMIT))) {
+    return res.status(429).json({
+      error: 'Too Many Requests',
+      message: 'Daily voice test limit reached for this demo.',
+    });
   }
 
   try {

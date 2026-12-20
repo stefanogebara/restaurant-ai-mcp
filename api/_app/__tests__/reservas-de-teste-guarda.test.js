@@ -116,3 +116,26 @@ describe('trackUsage e restaurante de teste', () => {
     expect(unhandled).not.toHaveBeenCalled();
   });
 });
+
+describe('noteTestRestaurant + trackUsage (módulo test-mode real)', () => {
+  test('depois de noteTestRestaurant, trackUsage não grava nada, sem consulta ao banco', async () => {
+    jest.resetModules();
+    jest.dontMock('../_lib/test-mode');
+    const rpc = jest.fn().mockResolvedValue({ error: null });
+    const from = jest.fn();
+    jest.doMock('../_lib/supabase', () => ({ supabaseAdmin: { rpc, from, schema: from } }));
+    jest.doMock('../_lib/secure-logger', () => ({
+      createSecureLogger: () => ({ warn: jest.fn(), info: jest.fn(), error: jest.fn() }),
+    }));
+    const { noteTestRestaurant, peekTestRestaurant } = require('../_lib/test-mode');
+    const { trackUsage } = require('../_lib/usage-tracking');
+    noteTestRestaurant('x');
+    expect(peekTestRestaurant('x')).toBe(true);
+    await trackUsage('x', 'whatsapp_reservation');
+    expect(rpc).not.toHaveBeenCalled();
+    expect(from).not.toHaveBeenCalled();
+    // um restaurante que ninguém semeou continua sendo cobrado
+    trackUsage('y', 'whatsapp_reservation');
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+});

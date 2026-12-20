@@ -33,7 +33,7 @@ const { createSecureLogger } = require('./_lib/secure-logger');
 const { sendConfirmationVoiceNote } = require('./_services/whatsapp/voice-note-trigger');
 const { isSharedToolAuth, readSharedContext, identifySharedRestaurant, resolveSharedRestaurant } = require('./_lib/shared-voice-binding');
 const { isTestAgentAuth, resolveTestRestaurant } = require('./_lib/voice-test-agent');
-const { guestEmailAllowed } = require('./_lib/test-mode');
+const { guestEmailAllowed, guestEmailDecision, noteTestRestaurant } = require('./_lib/test-mode');
 const { ACTIONS: GUEST_ACTIONS, guestIdentity, guestProof, runGuestAction } = require('./_lib/shared-voice-guest');
 
 const logger = createSecureLogger('ElevenLabs');
@@ -165,6 +165,8 @@ module.exports = async (req, res) => {
       logger.error('Test agent restaurant lookup failed');
       return res.status(503).json({ error: 'Restaurant configuration unavailable' });
     }
+    // The row was loaded with is_demo = true; only then is it seeded as a test restaurant.
+    if (restaurant.is_demo === true) noteTestRestaurant(restaurant.id);
     const claimedIds = [req.query?.restaurant_id, req.query?.restaurantId, req.body?.restaurant_id, req.body?.restaurantId];
     if (claimedIds.some(id => id !== undefined && id !== restaurant.id)) {
       return res.status(403).json({ error: 'Restaurant scope mismatch' });
@@ -708,9 +710,13 @@ async function handleCreateReservation(req, res) {
         // cap: an un-awaited send dies when the function freezes after replying.
         const { sendReservationConfirmationEmail } = require('./_lib/email');
         let emailAllowed = true;
-        if (customer_email && !(await guestEmailAllowed(restaurant.id))) {
-          logger.info('Test mode: guest send suppressed');
-          emailAllowed = false;
+        if (customer_email) {
+          const emailGate = await guestEmailDecision(restaurant.id);
+          if (!emailGate.allowed) {
+            if (emailGate.reason === 'test_mode') logger.info('Test mode: guest send suppressed');
+            else logger.warn('Send skipped: test-mode check failed');
+            emailAllowed = false;
+          }
         }
         if (customer_email && emailAllowed) {
           let emailTimer;

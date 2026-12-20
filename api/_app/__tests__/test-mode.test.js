@@ -22,7 +22,7 @@ jest.mock('../_lib/secure-logger', () => ({
 }));
 
 const {
-  isTestRestaurant, peekTestRestaurant, samePhone, guestSendAllowed, guestEmailAllowed, guestEmailDecision,
+  isTestRestaurant, peekTestRestaurant, noteTestRestaurant, samePhone, guestSendAllowed, guestEmailAllowed, guestEmailDecision,
   placeholderPhone, _resetCache,
 } = require('../_lib/test-mode');
 
@@ -166,4 +166,34 @@ test('guestEmailDecision tells a test restaurant from a failed check', async () 
   mockResult = { data: null, error: { message: 'down' } };
   expect(await guestEmailDecision('r1')).toEqual({ allowed: false, reason: 'unknown' });
   expect(await guestEmailDecision('')).toEqual({ allowed: false, reason: 'unknown' });
+});
+
+describe('noteTestRestaurant', () => {
+  afterEach(() => jest.useRealTimers());
+
+  test('seeds the cache as a test restaurant, with no database read', async () => {
+    noteTestRestaurant('x');
+    expect(peekTestRestaurant('x')).toBe(true);
+    expect(await isTestRestaurant('x')).toBe(true);
+    expect(mockSelect).not.toHaveBeenCalled();
+  });
+
+  test('the entry expires after the normal 60 s', () => {
+    jest.useFakeTimers();
+    noteTestRestaurant('x');
+    jest.advanceTimersByTime(59 * 1000);
+    expect(peekTestRestaurant('x')).toBe(true);
+    jest.advanceTimersByTime(2 * 1000);
+    expect(peekTestRestaurant('x')).toBeUndefined();
+  });
+
+  test('ignores a missing or non-string id', () => {
+    noteTestRestaurant(undefined);
+    noteTestRestaurant(null);
+    noteTestRestaurant(123);
+    noteTestRestaurant('');
+    expect(peekTestRestaurant('undefined')).toBeUndefined();
+    expect(peekTestRestaurant('123')).toBeUndefined();
+    expect(peekTestRestaurant('')).toBeUndefined();
+  });
 });

@@ -130,9 +130,17 @@ function peekTestRestaurant(restaurantId) {
   return undefined;
 }
 
+// Seeds the cache: the caller already holds a row loaded with is_demo = true.
+// Callers must check that themselves; this only keeps usage tracking (and any
+// other peek) from a cold-cache lookup on a restaurant we already know.
+function noteTestRestaurant(restaurantId) {
+  if (!restaurantId || typeof restaurantId !== 'string') return;
+  cache.set(restaurantId, { value: true, at: Date.now() });
+}
+
 function _resetCache() { cache.clear(); }
 
 module.exports = {
-  isTestRestaurant, peekTestRestaurant, verifiedTestPhone, verifyTestPhoneOnReply, samePhone, guestSendAllowed,
+  isTestRestaurant, peekTestRestaurant, noteTestRestaurant, verifiedTestPhone, verifyTestPhoneOnReply, samePhone, guestSendAllowed,
   guestEmailAllowed, guestEmailDecision, placeholderPhone, _resetCache,
 };

@@ -14,22 +14,20 @@
  *
  * Nunca registra o token, o texto da mensagem nem telefone.
  */
-const crypto = require('crypto');
 const { supabaseAdmin } = require('./_lib/supabase');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { createSecureLogger } = require('./_lib/secure-logger');
-const { createRedisClient } = require('./_lib/redis-client');
+const dailyLimit = require('./_lib/demo-daily-limit');
 const { getOrCreateSession, setSessionRestaurant, updateSessionConversationHistory } = require('./_lib/whatsapp-sessions');
 const { inboundIdentity } = require('./_lib/channels/receiver-identity');
-const { verifiedTestPhone, placeholderPhone } = require('./_lib/test-mode');
+const { verifiedTestPhone, placeholderPhone, noteTestRestaurant } = require('./_lib/test-mode');
 const { processWithAI, cleanHistoryForStorage } = require('./_services/whatsapp/conversation');
 const { bookingExternalId } = require('./_services/whatsapp/booking-intent');
 
 const logger = createSecureLogger('DemoWebChat');
 
 const DAILY_LIMIT = 150;
-const DAY_SECONDS = 24 * 60 * 60;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const NOTICE = {
@@ -43,40 +41,8 @@ const ALREADY = {
   es: 'Ya registré ese pedido. Si quieres hacer otra reserva, solo dímelo.',
 };
 
-// ── Contador diário por token (Redis; memória sem Redis) ────────────────────
-const memory = new Map(); // chave -> { count, until }
-let redis;
-function client() {
-  if (redis === undefined) redis = createRedisClient('DemoWebChat');
-  return redis;
-}
-
-/** Conta uma mensagem do token. true = dentro do limite. Se o Redis falhar, deixa passar (e avisa). */
-async function withinDailyLimit(token) {
-  const key = `demo-web-chat:day:${crypto.createHash('sha256').update(token).digest('hex')}`;
-  const r = client();
-  if (r) {
-    try {
-      // The key is created with its expiry first (NX), so a failure after the
-      // increment can never leave a counter without a TTL.
-      await r.set(key, 0, { nx: true, ex: DAY_SECONDS });
-      const count = await r.incr(key);
-      return count <= DAILY_LIMIT;
-    } catch (error) {
-      logger.warn('Daily counter unavailable; allowing the message', { error: error.message });
-      return true;
-    }
-  }
-  const now = Date.now();
-  const hit = memory.get(key);
-  const entry = hit && hit.until > now ? hit : { count: 0, until: now + DAY_SECONDS * 1000 };
-  entry.count += 1;
-  memory.set(key, entry);
-  return entry.count <= DAILY_LIMIT;
-}
-
 // Tests only.
-function _reset(fakeRedis) { memory.clear(); redis = fakeRedis; }
+function _reset(fakeRedis) { dailyLimit._reset(fakeRedis); }
 
 const twoLetterLanguage = (config) =>
   ['pt', 'en', 'es'].find(l => l === String(config.agent_language || config.language || 'pt').toLowerCase().split(/[-_]/)[0]) || 'pt';
@@ -134,7 +100,9 @@ async function handler(req, res) {
   }
   if (!config) return res.status(404).json({ error: 'Demo not found' });
 
-  if (!(await withinDailyLimit(token))) {
+  if (config.is_demo === true) noteTestRestaurant(config.id);
+
+  if (!(await dailyLimit.withinDailyLimit('web-chat', token, DAILY_LIMIT))) {
     return res.status(429).json({ error: 'Daily message limit reached for this demo.' });
   }
 
@@ -151,7 +119,6 @@ async function handler(req, res) {
       identity = inboundIdentity('web', receiver, senderPhone);
     }
     if (!identity) return res.status(500).json({ error: 'Internal error' });
-    const usingPlaceholder = senderPhone === placeholderPhone(token);
 
     const inboundContext = {
       providerName: 'web',
@@ -163,7 +130,7 @@ async function handler(req, res) {
       averageDiningDurationMinutes: config.average_dining_duration_minutes,
     };
     const externalId = bookingExternalId(inboundContext, restaurantId);
-    const notice = (booking) => (booking && usingPlaceholder ? NOTICE[language] : null);
+    const notice = (booking) => (booking ? NOTICE[language] : null);
 
     // Mesmo message_id de novo: o motor não roda outra vez.
     const earlier = await findBooking(restaurantId, externalId).catch(() => null);
