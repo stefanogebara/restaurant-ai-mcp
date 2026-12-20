@@ -76,6 +76,7 @@ function buildFakeReservations(restaurantId, timezone = 'America/Sao_Paulo') {
     reservations.push({
       reservation_id: generateSecureReservationId(),
       restaurant_id: restaurantId,
+      is_seed: true,
       customer_name: todayNames[i],
       customer_phone: null,
       customer_email: null,
@@ -96,6 +97,7 @@ function buildFakeReservations(restaurantId, timezone = 'America/Sao_Paulo') {
     reservations.push({
       reservation_id: generateSecureReservationId(),
       restaurant_id: restaurantId,
+      is_seed: true,
       customer_name: FAKE_NAMES[i + 3],
       customer_phone: null,
       customer_email: null,
@@ -111,6 +113,7 @@ function buildFakeReservations(restaurantId, timezone = 'America/Sao_Paulo') {
   reservations.push({
     reservation_id: generateSecureReservationId(),
     restaurant_id: restaurantId,
+    is_seed: true,
     customer_name: 'Isabela Martins',
     customer_phone: null,
     customer_email: null,

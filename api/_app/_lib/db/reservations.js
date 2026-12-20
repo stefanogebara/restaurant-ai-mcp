@@ -11,7 +11,7 @@ const { sanitizeSearchQuery } = require('../validation');
 // ============ RESERVATIONS ============
 
 const getReservations = async (restaurantId, filter = {}) => {
-  let query = supabase.from('reservations').select('id, reservation_id, customer_name, customer_phone, customer_email, party_size, date, time, special_requests, status, table_ids, checked_in_at, notes, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, ml_prediction_timestamp, created_at')
+  let query = supabase.from('reservations').select('id, reservation_id, customer_name, customer_phone, customer_email, party_size, date, time, special_requests, status, table_ids, checked_in_at, notes, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, ml_prediction_timestamp, created_at, is_test, is_seed')
     .eq('restaurant_id', restaurantId);
 
   if (filter.status) {
