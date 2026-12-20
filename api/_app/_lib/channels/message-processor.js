@@ -35,6 +35,7 @@ const { lerNota } = require('../rating-reply');
 const { verifyTestPhoneOnReply } = require('../test-mode');
 
 const logger = createSecureLogger('MessageProcessor');
+const VERIFYING_PROVIDERS = ['meta', 'twilio', 'waha'];
 
 function ratingReplyText(purpose, result, language) {
   const pt = language === 'pt' || language === 'pt-BR';
@@ -459,12 +460,6 @@ async function processMessage(adapter, msg, options = {}) {
 
   sendAttempt.restaurantId = session.restaurant_id || session.restaurant?.id || null;
 
-  // In a test restaurant, a phone becomes the visitor's only by replying here.
-  // Never throws; a failure is logged inside without the phone.
-  if (sendAttempt.restaurantId) {
-    await verifyTestPhoneOnReply(sendAttempt.restaurantId, from);
-  }
-
   // 8c. Template keyword handling (MODIFY, CANCEL, CONFIRM, BOOK, HELP, STOP, RELATORIO).
   //     Runs AFTER session management so keywords that need restaurant_id (RELATORIO,
   //     STOP) have a valid session. Previously ran at step 4, before session mgmt —
@@ -488,6 +483,14 @@ async function processMessage(adapter, msg, options = {}) {
       const uncertain = await hasSendAttempt(identity, messageId);
       return { handled: false, retryable: !uncertain, skipped: 'keyword_send_failed' };
     }
+  }
+
+  // In a test restaurant, a phone becomes the visitor's only by replying here.
+  // After the keyword step on purpose: an opt-out (STOP, PARAR, UNSUBSCRIBE) returns
+  // above and never verifies. Only real WhatsApp providers count.
+  // Never throws; a failure is logged inside without the phone.
+  if (sendAttempt.restaurantId && VERIFYING_PROVIDERS.includes(providerName)) {
+    await verifyTestPhoneOnReply(sendAttempt.restaurantId, from);
   }
 
   // 8d. Feedback e pesquisa — DEPOIS do roteamento (bug #66).

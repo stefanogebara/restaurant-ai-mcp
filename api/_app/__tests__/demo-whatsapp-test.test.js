@@ -37,11 +37,24 @@ const mockConfigurado = jest.fn();
 const mockAprovados = jest.fn();
 const mockTentativas = jest.fn();
 let mockDemoRow = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR' };
+let mockFreshRow = null; // what the row holds when the endpoint re-reads it at the end
+let mockReads = 0;
 const mockUpdates = [];
+const mockUpdateFilters = [];
 const mockQuery = {
-  from: () => mockQuery, select: () => mockQuery, eq: () => mockQuery,
-  update: (campos) => { mockUpdates.push(campos); return mockQuery; },
-  maybeSingle: async () => ({ data: mockDemoRow }),
+  from: () => mockQuery, select: () => mockQuery,
+  eq: (k, v) => { mockQuery._filters.push([k, v]); return mockQuery; },
+  _filters: [],
+  update: (campos) => {
+    mockUpdates.push(campos);
+    mockQuery._filters = [];
+    mockUpdateFilters.push(mockQuery._filters);
+    return mockQuery;
+  },
+  maybeSingle: async () => {
+    mockReads += 1;
+    return { data: mockReads > 1 && mockFreshRow ? mockFreshRow : mockDemoRow };
+  },
 };
 
 // O handler chama-se `demo-send-whatsapp` e NÃO `demo-whatsapp-test`: a regra
@@ -68,6 +81,9 @@ const BLOQUEADO = (msg) => ({ allowed: false, limit: 1, remaining: 0, resetSecon
 beforeEach(() => {
   jest.clearAllMocks();
   mockUpdates.length = 0;
+  mockUpdateFilters.length = 0;
+  mockFreshRow = null;
+  mockReads = 0;
   mockDemoRow = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR' };
   mockCheckRateLimit.mockResolvedValue(LIBERADO);
   mockConfigurado.mockReturnValue(true);
@@ -251,14 +267,15 @@ describe('telefone do teste: só vale depois que responde', () => {
     return res;
   };
 
-  test('enviar guarda o telefone digitado como não verificado', async () => {
+  test('enviar guarda o telefone digitado como não verificado, filtrado por id e is_demo', async () => {
     const res = await enviar('+55 11 99999-8888');
     expect(res.statusCode).toBe(200);
     expect(res.body.data.verified).toBe(false);
     expect(mockUpdates).toEqual([{ demo_test_phone: '5511999998888', demo_test_phone_verified_at: null }]);
+    expect(mockUpdateFilters[0]).toEqual([['id', 'demo-1'], ['is_demo', true]]);
   });
 
-  test('outro número limpa a verificação anterior', async () => {
+  test('outro número limpa a verificação anterior, junto com o telefone', async () => {
     mockDemoRow = { ...mockDemoRow, demo_test_phone: '5511999998888',
       demo_test_phone_verified_at: '2026-12-20T10:00:00Z' };
     const res = await enviar('5521988887777');
@@ -266,21 +283,31 @@ describe('telefone do teste: só vale depois que responde', () => {
     expect(mockUpdates).toEqual([{ demo_test_phone: '5521988887777', demo_test_phone_verified_at: null }]);
   });
 
-  test('reenviar ao MESMO número verificado mantém a verificação', async () => {
+  test('reenviar ao MESMO número verificado mantém a verificação e não grava nada', async () => {
     mockDemoRow = { ...mockDemoRow, demo_test_phone: '+5511999998888',
       demo_test_phone_verified_at: '2026-12-20T10:00:00Z' };
+    mockFreshRow = mockDemoRow;
     const res = await enviar('5511999998888');
     expect(res.body.data.verified).toBe(true);
-    expect(mockUpdates).toHaveLength(1);
-    expect(mockUpdates[0]).not.toHaveProperty('demo_test_phone_verified_at');
+    expect(mockUpdates).toHaveLength(0);
   });
 
   test('mesmo número sem o nono dígito conta como o mesmo telefone', async () => {
     mockDemoRow = { ...mockDemoRow, demo_test_phone: '551199998888',
       demo_test_phone_verified_at: '2026-12-20T10:00:00Z' };
+    mockFreshRow = mockDemoRow;
     const res = await enviar('5511999998888');
     expect(res.body.data.verified).toBe(true);
-    expect(mockUpdates[0]).not.toHaveProperty('demo_test_phone_verified_at');
+    expect(mockUpdates).toHaveLength(0);
+  });
+
+  test('corrida: o número S foi trocado por V (que respondeu) durante o envio — S termina sem verificação', async () => {
+    mockDemoRow = { ...mockDemoRow, demo_test_phone: '5511999998888', demo_test_phone_verified_at: null };
+    mockFreshRow = { ...mockDemoRow, demo_test_phone: '5521988887777',
+      demo_test_phone_verified_at: '2026-12-20T10:05:00Z' };
+    const res = await enviar('5511999998888');
+    expect(res.body.data.verified).toBe(false);
+    expect(mockUpdates).toHaveLength(0); // nenhuma escrita do telefone sozinho
   });
 
   test('sem restaurante de demo confirmado nada é gravado', async () => {

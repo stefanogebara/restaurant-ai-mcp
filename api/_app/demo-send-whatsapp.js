@@ -235,18 +235,27 @@ module.exports = async function handler(req, res) {
   let verificado = false;
   if (restaurante_do_demo) {
     const mesmoTelefone = samePhone(restaurante_do_demo.demo_test_phone, telefone);
-    verificado = mesmoTelefone && Boolean(restaurante_do_demo.demo_test_phone_verified_at);
-    const campos = mesmoTelefone
-      ? { demo_test_phone: telefone }
-      : { demo_test_phone: telefone, demo_test_phone_verified_at: null };
+    const tabela = () => supabaseAdmin.schema('restaurant').from('restaurant_config');
     try {
-      const { error } = await supabaseAdmin
-        .schema('restaurant')
-        .from('restaurant_config')
-        .update(campos)
-        .eq('id', restaurante_do_demo.id)
-        .eq('is_demo', true);
-      if (error) throw new Error('update failed');
+      if (!mesmoTelefone) {
+        // O telefone e a verificação mudam JUNTOS, num só update: nunca o
+        // telefone sozinho ao lado de uma verificação de outro número.
+        const { error } = await tabela()
+          .update({ demo_test_phone: telefone, demo_test_phone_verified_at: null })
+          .eq('id', restaurante_do_demo.id)
+          .eq('is_demo', true);
+        if (error) throw new Error('update failed');
+      } else {
+        // Mesmo telefone: não grava nada. Relê a linha agora (a leitura do
+        // início é antiga) e informa `verified` só pelo que está gravado.
+        const { data, error } = await tabela()
+          .select('demo_test_phone, demo_test_phone_verified_at')
+          .eq('id', restaurante_do_demo.id)
+          .maybeSingle();
+        if (error) throw new Error('read failed');
+        verificado = samePhone(data?.demo_test_phone, telefone) &&
+          Boolean(data?.demo_test_phone_verified_at);
+      }
     } catch (err) {
       verificado = false;
       logger.warn('Não foi possível guardar o telefone do teste', { demoId: restaurante_do_demo.id });
