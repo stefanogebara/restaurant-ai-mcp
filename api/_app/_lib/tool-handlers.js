@@ -15,6 +15,7 @@
  */
 
 const { createSecureLogger } = require('./secure-logger');
+const { guestSendAllowed } = require('./test-mode');
 const logger = createSecureLogger('ToolHandlers');
 
 // ============================================================================
@@ -426,8 +427,25 @@ async function createReservation(restaurantId, restaurant, params, trustedContex
     // Honor an explicit owner opt-out before tracking or contacting WhatsApp.
     // Older internal callers without this flag retain their existing behavior.
     let whatsappResult;
-    if (restaurant.whatsapp_enabled !== false) {
-      const normalizedPhone = customer_phone.startsWith('+') ? customer_phone : `+${customer_phone}`;
+    let testModeSuppressed = false;
+    let sendSkipped = false;
+    const whatsappOn = restaurant.whatsapp_enabled !== false;
+    const normalizedPhone = customer_phone.startsWith('+') ? customer_phone : `+${customer_phone}`;
+    if (whatsappOn) {
+      // A test restaurant sends only to its visitor's verified phone.
+      const gate = await guestSendAllowed(restaurantId, normalizedPhone);
+      if (!gate.allowed) {
+        sendSkipped = true;
+        if (gate.reason === 'test_mode') {
+          logger.info('Test mode: guest send suppressed');
+          testModeSuppressed = true;
+        } else {
+          // Could not tell: no send, and nothing is reported as test mode.
+          logger.warn('Guest send skipped: test mode could not be checked');
+        }
+      }
+    }
+    if (whatsappOn && !sendSkipped) {
       let confirmationTimeout;
       whatsappResult = await Promise.race([
         sendVoiceReservationWhatsApp({
@@ -465,7 +483,8 @@ async function createReservation(restaurantId, restaurant, params, trustedContex
       success: true,
       reservation_id: reservationId,
       restaurant_name: restaurantName,
-      message: confirmationMessage
+      message: confirmationMessage,
+      ...(testModeSuppressed ? { test_mode: true } : {})
     };
   } catch (error) {
     logger.error('CreateReservation Error:', error);

@@ -16,6 +16,14 @@ var mockSupabaseAdmin = {
   schema: jest.fn().mockReturnValue({ from: mockSchemaFrom }),
 };
 
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed === true,
+  guestEmailDecision: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+}));
 jest.mock('../_lib/supabase', () => ({ supabaseAdmin: mockSupabaseAdmin }));
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }),
@@ -341,6 +349,55 @@ describe('proactive-comms API — POST send', () => {
     expect(updateCapture.status).toBe('sent');
     expect(updateCapture.sent_at).toBeDefined();
     expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  test('test mode: a test restaurant guest gets no message and the item stays approved', async () => {
+    let updated = false;
+    mockSchemaFrom.mockReturnValue({
+      select: () => ({
+        eq: () => ({
+          eq: () => ({
+            maybeSingle: () => Promise.resolve({
+              data: { id: ITEM_ID, restaurant_id: RESTAURANT_ID, status: 'approved', draft_message: 'Olá!', customer_phone: '+5511999' },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+      update: () => { updated = true; return {}; },
+    });
+    mockGuestAllowed = false;
+    try {
+      const res = mockRes();
+      await handler({ method: 'POST', headers: {}, query: { id: ITEM_ID, action: 'send' } }, res);
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ test_mode: true }));
+      expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+      expect(updated).toBe(false);
+    } finally {
+      mockGuestAllowed = true;
+    }
+  });
+
+  test('a failed test-mode check answers like a send failure, never test_mode, and the item stays approved', async () => {
+    let updated = false;
+    mockSchemaFrom.mockReturnValue({
+      select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({
+        data: { id: ITEM_ID, restaurant_id: RESTAURANT_ID, status: 'approved', draft_message: 'Olá!', customer_phone: '+5511999' }, error: null,
+      }) }) }) }),
+      update: () => { updated = true; return {}; },
+    });
+    mockGuestAllowed = 'unknown';
+    try {
+      const res = mockRes();
+      await handler({ method: 'POST', headers: {}, query: { id: ITEM_ID, action: 'send' } }, res);
+      expect(res.status).toHaveBeenCalledWith(502);
+      expect(res.json).toHaveBeenCalledWith({ success: false, error: 'send_failed' });
+      expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+      expect(updated).toBe(false);
+    } finally {
+      mockGuestAllowed = true;
+    }
   });
 
   test('502 + records send_error on WhatsApp failure', async () => {

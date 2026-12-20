@@ -45,6 +45,15 @@ jest.mock('../_lib/supabase', () => ({
   },
 }));
 
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed === true,
+  guestEmailDecision: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+}));
+
 jest.mock('../_lib/auth', () => ({ verifyAuth: jest.fn() }));
 jest.mock('../_lib/restaurant-registry', () => ({
   updateRestaurant: (...args) => mockRegistryUpdate(...args),
@@ -376,6 +385,70 @@ describe('WhatsApp Settings: test message', () => {
       else delete process.env.TWILIO_AUTH_TOKEN;
       if (originalEnv.number) process.env.TWILIO_WHATSAPP_NUMBER = originalEnv.number;
       else delete process.env.TWILIO_WHATSAPP_NUMBER;
+    }
+  });
+
+  test('test mode: a test restaurant sends the diagnostic only to its verified phone (any other number gets nothing)', async () => {
+    const originalEnv = {
+      sid: process.env.TWILIO_ACCOUNT_SID,
+      token: process.env.TWILIO_AUTH_TOKEN,
+      number: process.env.TWILIO_WHATSAPP_NUMBER,
+    };
+    try {
+      process.env.TWILIO_ACCOUNT_SID = 'test-sid';
+      process.env.TWILIO_AUTH_TOKEN = 'test-token';
+      process.env.TWILIO_WHATSAPP_NUMBER = '+15551234567';
+      mockSingle.mockResolvedValueOnce({
+        data: { restaurant_name: 'Boteco do Samba', agent_language: 'pt-BR' },
+        error: null,
+      });
+      getWhatsAppProvider.mockResolvedValueOnce('twilio');
+      sendWhatsAppMessage.mockClear();
+      mockGuestAllowed = false;
+
+      const { req, res } = mkReqRes({
+        method: 'POST',
+        query: { action: 'test' },
+        body: { phone_number: '+5511888001111' },
+      });
+      await handler(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'TEST_MODE', test_mode: true }));
+      expect(sendWhatsAppMessage).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+      if (originalEnv.sid) process.env.TWILIO_ACCOUNT_SID = originalEnv.sid;
+      else delete process.env.TWILIO_ACCOUNT_SID;
+      if (originalEnv.token) process.env.TWILIO_AUTH_TOKEN = originalEnv.token;
+      else delete process.env.TWILIO_AUTH_TOKEN;
+      if (originalEnv.number) process.env.TWILIO_WHATSAPP_NUMBER = originalEnv.number;
+      else delete process.env.TWILIO_WHATSAPP_NUMBER;
+    }
+  });
+
+  test('a failed test-mode check answers like a send failure and never says TEST_MODE', async () => {
+    const originalEnv = {
+      sid: process.env.TWILIO_ACCOUNT_SID, token: process.env.TWILIO_AUTH_TOKEN, number: process.env.TWILIO_WHATSAPP_NUMBER,
+    };
+    try {
+      process.env.TWILIO_ACCOUNT_SID = 'test-sid';
+      process.env.TWILIO_AUTH_TOKEN = 'test-token';
+      process.env.TWILIO_WHATSAPP_NUMBER = '+15551234567';
+      mockSingle.mockResolvedValueOnce({ data: { restaurant_name: 'Boteco do Samba', agent_language: 'pt-BR' }, error: null });
+      getWhatsAppProvider.mockResolvedValueOnce('twilio');
+      sendWhatsAppMessage.mockClear();
+      mockGuestAllowed = 'unknown';
+      const { req, res } = mkReqRes({ method: 'POST', query: { action: 'test' }, body: { phone_number: '+5511888001111' } });
+      await handler(req, res);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).not.toHaveBeenCalledWith(expect.objectContaining({ test_mode: true }));
+      expect(sendWhatsAppMessage).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+      if (originalEnv.sid) process.env.TWILIO_ACCOUNT_SID = originalEnv.sid; else delete process.env.TWILIO_ACCOUNT_SID;
+      if (originalEnv.token) process.env.TWILIO_AUTH_TOKEN = originalEnv.token; else delete process.env.TWILIO_AUTH_TOKEN;
+      if (originalEnv.number) process.env.TWILIO_WHATSAPP_NUMBER = originalEnv.number; else delete process.env.TWILIO_WHATSAPP_NUMBER;
     }
   });
 

@@ -19,6 +19,14 @@ var mockUpdateQuery = {
 var mockFrom = jest.fn((table) => table === 'customer_ltv' ? mockCustomerQuery : mockInsertQuery);
 var mockSendEmail = jest.fn(() => Promise.resolve(mockEmailResult));
 
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed === true,
+  guestEmailDecision: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+}));
 jest.mock('../_lib/supabase', () => ({
   supabaseAdmin: { schema: jest.fn(() => ({ from: (...args) => mockFrom(...args) })) },
 }));
@@ -116,4 +124,33 @@ test('provider refusal is reported as failed, never sent', async () => {
 
   expect(mockUpdateQuery.update).toHaveBeenCalledWith({ status: 'failed', sent_at: null });
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, sent: false }));
+});
+
+test('a failed test-mode check answers 503, never test_mode, and creates nothing', async () => {
+  mockCustomerResult = { data: { customer_name: 'Ana', customer_email: 'ana@example.com' }, error: null };
+  mockGuestAllowed = 'unknown';
+  try {
+    const res = response();
+    await handler(request(), res);
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json).not.toHaveBeenCalledWith(expect.objectContaining({ test_mode: true }));
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockInsertQuery.insert).not.toHaveBeenCalled();
+  } finally {
+    mockGuestAllowed = true;
+  }
+});
+
+test('test mode: a test restaurant guest gets no campaign e-mail and no campaign row', async () => {
+  mockCustomerResult = { data: { customer_name: 'Ana', customer_email: 'ana@example.com' }, error: null };
+  mockGuestAllowed = false;
+  try {
+    const res = response();
+    await handler(request(), res);
+    expect(mockSendEmail).not.toHaveBeenCalled();
+    expect(mockInsertQuery.insert).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(409);
+  } finally {
+    mockGuestAllowed = true;
+  }
 });

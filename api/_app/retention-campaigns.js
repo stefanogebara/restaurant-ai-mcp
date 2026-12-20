@@ -13,6 +13,7 @@ const { checkSubscription, requireFeature } = require('./_lib/subscription-middl
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
 const { createSecureLogger } = require('./_lib/secure-logger');
 const { sendRetentionCampaignEmail } = require('./_lib/email');
+const { guestEmailDecision } = require('./_lib/test-mode');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { createCampaign, sendCampaignBatch, getCampaignStats, getSegmentCustomers } = require('./_services/campaignService');
 const logger = createSecureLogger('RetentionCampaigns');
@@ -60,6 +61,16 @@ async function handleCreate(req, res) {
     }
     if (!customer.customer_email) {
       return res.status(422).json({ success: false, error: 'Customer has no email address' });
+    }
+    // A test restaurant never e-mails a guest.
+    const emailGate = await guestEmailDecision(req.user.restaurant_id);
+    if (!emailGate.allowed && emailGate.reason === 'test_mode') {
+      logger.info('Test mode: guest send suppressed');
+      return res.status(409).json({ success: false, error: 'test_mode', test_mode: true });
+    }
+    if (!emailGate.allowed) {
+      logger.warn('Guest send skipped: test mode could not be checked');
+      return res.status(503).json({ success: false, error: 'Could not send right now. Please try again.' });
     }
 
     const { data, error } = await supabaseAdmin

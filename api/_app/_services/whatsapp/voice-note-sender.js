@@ -14,6 +14,7 @@
 const { sendWhatsAppAudioMessage } = require('../../_lib/whatsapp-sender');
 const { supabaseAdmin } = require('../../_lib/supabase');
 const { createSecureLogger } = require('../../_lib/secure-logger');
+const { guestSendAllowed } = require('../../_lib/test-mode');
 
 const logger = createSecureLogger('VoiceNoteSender');
 
@@ -43,6 +44,19 @@ async function sendVoiceNote({ text, restaurantId, customerPhone, voiceId, langu
       hasVoiceId: !!voiceId,
     });
     return { success: false, error: 'Missing required parameters' };
+  }
+
+  // A test restaurant sends only to its visitor's verified phone. Asked before
+  // the TTS call so a suppressed guest costs nothing.
+  const gate = await guestSendAllowed(restaurantId, customerPhone);
+  if (!gate.allowed) {
+    if (gate.reason === 'test_mode') {
+      logger.info('Test mode: guest send suppressed');
+      return { success: false, error: 'test_mode', suppressed: true };
+    }
+    // Could not tell: a temporary failure, nothing about test mode.
+    logger.warn('Send skipped: test-mode check failed');
+    return { success: false, error: 'test_mode_check_failed' };
   }
 
   const apiKey = (process.env.ELEVENLABS_API_KEY || '').trim();

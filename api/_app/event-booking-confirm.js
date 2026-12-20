@@ -11,6 +11,7 @@ const { supabaseAdmin } = require('./_lib/supabase');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
 const { createSecureLogger } = require('./_lib/secure-logger');
 const { setInternalCors } = require('./_lib/cors');
+const { guestEmailDecision } = require('./_lib/test-mode');
 
 const logger = createSecureLogger('EventBookingConfirm');
 
@@ -155,12 +156,19 @@ module.exports = async (req, res) => {
       payment_status: 'paid',
     };
 
-    // Fire-and-forget email
-    sendEventBookingEmail(
-      updatedBooking,
-      eventResult.data || { title: 'Event', event_date: '', event_time: '' },
-      restaurantResult.data?.restaurant_name || 'Restaurant',
-    );
+    // Fire-and-forget email (never from a test restaurant)
+    const emailGate = await guestEmailDecision(booking.restaurant_id);
+    if (emailGate.allowed) {
+      sendEventBookingEmail(
+        updatedBooking,
+        eventResult.data || { title: 'Event', event_date: '', event_time: '' },
+        restaurantResult.data?.restaurant_name || 'Restaurant',
+      );
+    } else if (emailGate.reason === 'test_mode') {
+      logger.info('Test mode: guest send suppressed');
+    } else {
+      logger.warn('Send skipped: test-mode check failed');
+    }
 
     logger.info('Event booking confirmed', { bookingId: booking.id, eventId: booking.event_id });
 

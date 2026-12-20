@@ -11,7 +11,7 @@ const { sanitizeSearchQuery } = require('../validation');
 // ============ RESERVATIONS ============
 
 const getReservations = async (restaurantId, filter = {}) => {
-  let query = supabase.from('reservations').select('id, reservation_id, customer_name, customer_phone, customer_email, party_size, date, time, special_requests, status, table_ids, checked_in_at, notes, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, ml_prediction_timestamp, created_at')
+  let query = supabase.from('reservations').select('id, reservation_id, customer_name, customer_phone, customer_email, party_size, date, time, special_requests, status, table_ids, checked_in_at, notes, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, ml_prediction_timestamp, created_at, is_test, is_seed')
     .eq('restaurant_id', restaurantId);
 
   if (filter.status) {
@@ -351,7 +351,7 @@ const getUpcomingReservations = async (restaurantId, timezone) => {
 
   const { data, error } = await supabase
     .from('reservations')
-    .select('id, reservation_id, customer_name, customer_phone, customer_email, party_size, date, time, special_requests, status, checked_in_at, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, deposit_amount, deposit_payment_intent_id, deposit_currency, deposit_captured_payment_intent_id, deposit_refunded_amount, deposit_release_pending_at, deposit_reauthorization_required, deposit_authorization_expired_at')
+    .select('id, reservation_id, customer_name, customer_phone, customer_email, party_size, date, time, special_requests, status, checked_in_at, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, deposit_amount, deposit_payment_intent_id, deposit_currency, deposit_captured_payment_intent_id, deposit_refunded_amount, deposit_release_pending_at, deposit_reauthorization_required, deposit_authorization_expired_at, is_test, is_seed')
     .eq('restaurant_id', restaurantId)
     // SAFE: today and currentTime are server-generated date strings from getLocalDate/getLocalTime,
     // not user input. No injection risk via .or() interpolation.
@@ -376,6 +376,9 @@ const getUpcomingReservations = async (restaurantId, timezone) => {
     checked_in_at: r.checked_in_at || null,
     status: r.status,
     record_id: r.id,
+    // Test restaurants: lets the demo panel label example and test bookings.
+    is_test: Boolean(r.is_test),
+    is_seed: Boolean(r.is_seed),
     // ML Prediction fields (modern format)
     ml_risk_score: r.ml_risk_score,
     ml_risk_level: r.ml_risk_level,

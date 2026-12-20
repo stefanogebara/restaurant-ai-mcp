@@ -31,6 +31,11 @@ const mockFrom = jest.fn(table => {
   };
   return q;
 });
+// Test mode is covered in envio-em-modo-teste.test.js; here every guest send is allowed.
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => ({ allowed: true }),
+  guestEmailAllowed: async () => true,
+}));
 jest.mock('../_lib/supabase', () => ({
   supabaseAdmin: { from: (...args) => mockFrom(...args) },
   getReservations: jest.fn(async () => ({ success: true, data: { records: [] } })),

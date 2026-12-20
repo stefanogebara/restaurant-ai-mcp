@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 const renderizar = () =>
-  render(<TestarNoMeuWhatsApp restaurantId="r-1" restaurantName="Mocotó" lang="pt-BR" />);
+  render(<TestarNoMeuWhatsApp demoToken="tok-secreto" restaurantId="r-1" restaurantName="Mocotó" lang="pt-BR" />);
 
 describe('TestarNoMeuWhatsApp', () => {
   it('envia o número só com dígitos e confirma na tela', async () => {
@@ -42,6 +42,12 @@ describe('TestarNoMeuWhatsApp', () => {
     const corpo = JSON.parse((fetchSpy.mock.calls[0][1] as RequestInit).body as string);
     expect(corpo.phone).toBe('5511999998888');
     expect(corpo.restaurant_id).toBe('r-1');
+    expect(corpo.token).toBe('tok-secreto');
+  });
+
+  it('sem token do demo nada é mostrado: o servidor recusaria o envio', () => {
+    const { container } = render(<TestarNoMeuWhatsApp restaurantId="r-1" restaurantName="Mocotó" lang="pt-BR" />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('número incompleto não dispara requisição — envio custa dinheiro', async () => {
@@ -107,7 +113,7 @@ describe('TestarNoMeuWhatsApp', () => {
 
   it('usa espanhol em toda a experiência e não afirma entrega antes do webhook', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(ok(true));
-    render(<TestarNoMeuWhatsApp restaurantId="r-1" restaurantName="Casa Paco" lang="es-ES" />);
+    render(<TestarNoMeuWhatsApp demoToken="tok-secreto" restaurantId="r-1" restaurantName="Casa Paco" lang="es-ES" />);
 
     expect(screen.getByText('Pruébalo en tu propio WhatsApp')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Tu número de WhatsApp'), '+34 600 123 456');
@@ -120,7 +126,7 @@ describe('TestarNoMeuWhatsApp', () => {
 
   it('usa inglês e deixa claro que a mensagem foi solicitada, não entregue', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(ok(false));
-    render(<TestarNoMeuWhatsApp restaurantId="r-1" restaurantName="The Table" lang="en-US" />);
+    render(<TestarNoMeuWhatsApp demoToken="tok-secreto" restaurantId="r-1" restaurantName="The Table" lang="en-US" />);
 
     await userEvent.type(screen.getByLabelText('Your WhatsApp number'), '+1 555 123 4567');
     await userEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -135,12 +141,39 @@ describe('TestarNoMeuWhatsApp', () => {
       status: 429,
       json: () => Promise.resolve({ success: false, code: 'PHONE_COOLDOWN', error: 'Aguarde para tentar de novo.', retryAfter: 125 }),
     } as Response));
-    render(<TestarNoMeuWhatsApp restaurantId="r-1" restaurantName="Casa Paco" lang="es-ES" />);
+    render(<TestarNoMeuWhatsApp demoToken="tok-secreto" restaurantId="r-1" restaurantName="Casa Paco" lang="es-ES" />);
 
     await userEvent.type(screen.getByLabelText('Tu número de WhatsApp'), '+34 600 123 456');
     await userEvent.click(screen.getByRole('button', { name: 'Enviar' }));
 
     await waitFor(() => expect(screen.getByText(/3 minutos/i)).toBeInTheDocument());
     expect(screen.queryByText(/aguarde para tentar/i)).not.toBeInTheDocument();
+  });
+
+  it('demo vencido (404 do servidor): mostra a linha de erro do próprio box, sem travar o botão', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve({
+      ok: false, status: 404,
+      json: () => Promise.resolve({ success: false, code: 'DEMO_NOT_FOUND', error: 'Demo não encontrado.' }),
+    } as Response));
+    renderizar();
+
+    await userEvent.type(screen.getByLabelText(/seu número/i), '5511999998888');
+    await userEvent.click(screen.getByRole('button', { name: /enviar/i }));
+
+    await waitFor(() => expect(screen.getByText('Demo não encontrado.')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /enviar/i })).toBeEnabled();
+  });
+
+  it('demo vencido em inglês: texto traduzido, não o português do servidor', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve({
+      ok: false, status: 404,
+      json: () => Promise.resolve({ success: false, code: 'DEMO_NOT_FOUND', error: 'Demo não encontrado.' }),
+    } as Response));
+    render(<TestarNoMeuWhatsApp demoToken="tok-secreto" restaurantName="Casa" lang="en" />);
+
+    await userEvent.type(screen.getByLabelText(/your whatsapp number/i), '15551234567');
+    await userEvent.click(screen.getByRole('button', { name: /send/i }));
+
+    await waitFor(() => expect(screen.getByText(/demo link expired/i)).toBeInTheDocument());
   });
 });

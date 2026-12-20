@@ -10,6 +10,7 @@
 const twilio = require('twilio');
 const { supabaseAdmin } = require('../_lib/supabase');
 const { createSecureLogger } = require('../_lib/secure-logger');
+const { guestSendAllowed } = require('../_lib/test-mode');
 const { initSentry, captureMessage } = require('../_lib/sentry');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { getLocalDate } = require('../_lib/timezone');
@@ -122,6 +123,7 @@ module.exports = async (req, res) => {
     const { data: allReservations, error } = await supabaseAdmin
       .from('reservations')
       .select('id, reservation_id, restaurant_id, customer_name, customer_phone, date, time, party_size, ml_risk_level, ml_risk_score')
+      .eq('is_test', false)
       .in('date', [yesterday, todayUTC, tomorrow])
       .eq('status', 'confirmed')
       .not('customer_phone', 'is', null)
@@ -229,6 +231,23 @@ module.exports = async (req, res) => {
           status: 'failed',
           error: 'Reminder template SID not configured'
         });
+        continue;
+      }
+
+      // A test restaurant reminds only its visitor's verified phone.
+      const gate = await guestSendAllowed(restaurant_id, customer_phone);
+      if (!gate.allowed) {
+        if (gate.reason === 'test_mode') {
+          logger.info('Test mode: guest send suppressed');
+          results.skipped++;
+          results.details.push({ reservation_id, status: 'skipped', reason: 'test_mode' });
+        } else {
+          // Could not tell: a temporary failure, counted as one. Nothing is
+          // marked as reminded, so a later run retries.
+          logger.warn('Send skipped: test-mode check failed');
+          results.failed++;
+          results.details.push({ reservation_id, status: 'failed', error: 'test_mode_check_failed' });
+        }
         continue;
       }
 

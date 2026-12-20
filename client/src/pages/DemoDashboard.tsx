@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { Link, useSearchParams, useParams, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import { useQueryClient } from '@tanstack/react-query';
 import DemoSlideIn from '../landing/components/DemoSlideIn';
 import DemoSidebar from '../components/demo/DemoSidebar';
 import DemoTablesGrid from '../components/demo/DemoTablesGrid';
@@ -89,6 +90,13 @@ export default function DemoDashboard() {
 
   // Fetch personalized demo from API when token is present
   const { data: tokenSession, isLoading: tokenLoading, isError: tokenError } = useDemoSession(demoToken);
+  const queryClient = useQueryClient();
+  // O chat gravou uma reserva (ou o demo venceu): busca a sessão de novo. A lista
+  // mostra a linha gravada, com a etiqueta "teste", sem recarregar a página; um
+  // demo vencido cai no aviso de link expirado.
+  const refreshDemo = () => {
+    void queryClient.invalidateQueries({ queryKey: ['demo-session', demoToken] });
+  };
 
   // Composite resolver. Three sources of truth in order of freshness:
   //   1. Router state — set by /demo/setup → /demo/<token> navigate.
@@ -170,7 +178,11 @@ export default function DemoDashboard() {
       // O payoff: a reserva que a IA acabou de fechar entra no estado local
       // (badge WhatsApp na lista) E ganha um card de destaque acima da lista
       // — visível mesmo quando a data reservada cai fora das abas Hoje/Amanhã.
-      demo.addChatReservation(booking);
+      // Chat por token grava a reserva de verdade e o painel a busca de novo;
+      // a linha local só entra se a busca ainda não trouxe a gravada.
+      const jaNoPainel = booking.reservation_id
+        && demo.reservations.some((r) => r.reservation_id === booking.reservation_id);
+      if (!jaNoPainel) demo.addChatReservation(booking);
       setChatBooking(booking);
       trackDemoFunnel({ step: 'demo_chat_booking_confirmed', preset: presetKey });
     }
@@ -387,6 +399,8 @@ export default function DemoDashboard() {
             lang={lang}
             restaurantId={tokenSession?.restaurant?.id}
             presetKey={presetKey}
+            demoToken={demoToken}
+            onRefreshDemo={refreshDemo}
           />
         )}
 
@@ -555,6 +569,7 @@ export default function DemoDashboard() {
             <ReservationsList
               todayReservations={demo.todayReservations}
               tomorrowReservations={demo.tomorrowReservations}
+              weekReservations={demo.weekReservations}
               onCheckIn={handleCheckIn}
               onCancel={handleCancelReservation}
               onIntervention={() => {}}
@@ -625,6 +640,8 @@ export default function DemoDashboard() {
           restaurantName={restaurantName}
           lang={lang}
           restaurantId={tokenSession.restaurant.id}
+          demoToken={demoToken}
+          onRefreshDemo={refreshDemo}
           t={t}
           onDone={handleConversaDone}
         />
@@ -657,6 +674,7 @@ export default function DemoDashboard() {
             {demoToken && (
               <div className="mb-4 text-left">
                 <TestarNoMeuWhatsApp
+                  demoToken={demoToken}
                   restaurantId={tokenSession?.restaurant?.id}
                   restaurantName={restaurantName}
                   lang={lang}

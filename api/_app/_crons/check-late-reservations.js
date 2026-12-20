@@ -56,6 +56,7 @@ module.exports = async (req, res) => {
       .from('reservations')
       .select('id, reservation_id, customer_name, time, table_ids, restaurant_id, status, date')
       .in('date', candidateDates)
+      .eq('is_test', false)
       .eq('status', 'confirmed')
       .is('checked_in_at', null);
 

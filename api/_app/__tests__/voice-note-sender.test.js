@@ -18,6 +18,14 @@ const mockUpload = jest.fn();
 const mockCreateSignedUrl = jest.fn();
 const mockSendWhatsAppAudioMessage = jest.fn();
 
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed === true,
+  guestEmailDecision: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+}));
 jest.mock('../_lib/supabase', () => ({
   supabaseAdmin: {
     storage: {
@@ -33,10 +41,18 @@ jest.mock('../_lib/whatsapp-sender', () => ({
   sendWhatsAppAudioMessage: mockSendWhatsAppAudioMessage,
 }));
 
+var mockLogWarn = jest.fn();
+var mockLogInfo = jest.fn();
+const expectCheckFailedLog = () => {
+  expect(mockLogWarn).toHaveBeenCalledTimes(1);
+  expect(mockLogWarn).toHaveBeenCalledWith('Send skipped: test-mode check failed');
+  expect(mockLogInfo).not.toHaveBeenCalledWith('Test mode: guest send suppressed');
+};
+
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({
-    info: jest.fn(),
-    warn: jest.fn(),
+    info: (...a) => mockLogInfo(...a),
+    warn: (...a) => mockLogWarn(...a),
     error: jest.fn(),
     debug: jest.fn(),
   }),
@@ -121,6 +137,34 @@ describe('sendVoiceNote', () => {
       '+5511999999999',
       'https://storage.example.com/signed/audio.mp3'
     );
+  });
+
+  it('test mode: a test restaurant guest gets no voice note and no TTS call', async () => {
+    mockGuestAllowed = false;
+    try {
+      const result = await sendVoiceNote(VALID_PARAMS);
+      expect(result).toEqual(expect.objectContaining({ success: false, suppressed: true }));
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockSendWhatsAppAudioMessage).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+    }
+  });
+
+  it('a failed test-mode check returns an error that is not test_mode, with no TTS call and one failed-check warning', async () => {
+    mockGuestAllowed = 'unknown';
+    mockLogWarn.mockClear(); mockLogInfo.mockClear();
+    try {
+      const result = await sendVoiceNote(VALID_PARAMS);
+      expect(result.success).toBe(false);
+      expect(result.error).not.toBe('test_mode');
+      expect(result.suppressed).toBeUndefined();
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockSendWhatsAppAudioMessage).not.toHaveBeenCalled();
+      expectCheckFailedLog();
+    } finally {
+      mockGuestAllowed = true;
+    }
   });
 
   it('should return error when TTS API fails', async () => {

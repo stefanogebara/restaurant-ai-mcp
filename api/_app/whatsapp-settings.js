@@ -16,6 +16,7 @@ const { supabaseAdmin } = require('./_lib/supabase');
 const { isWhatsAppConfigured, sendWhatsAppMessage, sendTemplateMessage, getWhatsAppProvider } = require('./_lib/whatsapp-sender');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
 const { createSecureLogger } = require('./_lib/secure-logger');
+const { guestSendAllowed } = require('./_lib/test-mode');
 const { initSentry, captureException } = require('./_lib/sentry');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const {
@@ -393,6 +394,17 @@ async function handleTest(req, res, restaurantId) {
   }
   const restaurantName = config.restaurant_name.trim();
   const restaurantLanguage = config.agent_language;
+  // A test restaurant sends only to its visitor's verified phone.
+  const gate = await guestSendAllowed(restaurantId, normalizedPhone);
+  if (!gate.allowed) {
+    if (gate.reason === 'test_mode') {
+      logger.info('Test mode: guest send suppressed');
+      return res.status(409).json({ success: false, code: 'TEST_MODE', error: 'TEST_MODE', test_mode: true });
+    }
+    // Could not tell: the answer of a temporary send failure, nothing about test mode.
+    logger.warn('Guest send skipped: test mode could not be checked');
+    return res.status(400).json({ success: false, error: 'Could not send the test message right now. Please try again.' });
+  }
   let result;
   let usedTemplateName = null;
   let usedTemplateLanguage = null;

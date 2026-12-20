@@ -80,6 +80,14 @@ const mockSchemaFromSingle = jest.fn(() =>
   })
 );
 
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed === true,
+  guestEmailDecision: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+}));
 jest.mock('../_lib/whatsapp-sender', () => ({
   isWhatsAppConfigured: (...args) => mockIsWhatsAppConfigured(...args),
   sendReservationConfirmation: (...args) => mockSendReservationConfirmation(...args),
@@ -164,10 +172,18 @@ jest.mock('../_lib/timezone', () => ({
   getLocalDate: jest.fn(() => '2026-03-15'),
 }));
 
+var mockLogWarn = jest.fn();
+var mockLogInfo = jest.fn();
+const expectCheckFailedLog = () => {
+  expect(mockLogWarn).toHaveBeenCalledTimes(1);
+  expect(mockLogWarn).toHaveBeenCalledWith('Send skipped: test-mode check failed');
+  expect(mockLogInfo).not.toHaveBeenCalledWith('Test mode: guest send suppressed');
+};
+
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: jest.fn(() => ({
-    info: jest.fn(),
-    warn: jest.fn(),
+    info: (...a) => mockLogInfo(...a),
+    warn: (...a) => mockLogWarn(...a),
     error: jest.fn(),
   })),
 }));
@@ -480,6 +496,44 @@ describe('WhatsApp confirmation', () => {
         language: 'pt',
       })
     );
+  });
+
+  test('test mode: a test restaurant guest gets no WhatsApp confirmation, and the booking still succeeds', async () => {
+    mockSchemaFromSingle.mockResolvedValueOnce({ data: null, error: null });
+    mockSchemaFromSingle.mockResolvedValueOnce({
+      data: { whatsapp_enabled: true, restaurant_name: 'Test Restaurant', agent_language: 'pt' },
+      error: null,
+    });
+    mockIsWhatsAppConfigured.mockReturnValue(true);
+    mockGuestAllowed = false;
+    try {
+      const { req, res } = mockReqRes({ action: 'create', body: validCreateBody });
+      await handler(req, res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(mockSendReservationConfirmation).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+    }
+  });
+
+  test('a failed test-mode check sends nothing, is logged once as a failed check, and the booking still succeeds', async () => {
+    mockSchemaFromSingle.mockResolvedValueOnce({ data: null, error: null });
+    mockSchemaFromSingle.mockResolvedValueOnce({
+      data: { whatsapp_enabled: true, restaurant_name: 'Test Restaurant', agent_language: 'pt' },
+      error: null,
+    });
+    mockIsWhatsAppConfigured.mockReturnValue(true);
+    mockGuestAllowed = 'unknown';
+    mockLogWarn.mockClear(); mockLogInfo.mockClear();
+    try {
+      const { req, res } = mockReqRes({ action: 'create', body: { ...validCreateBody, customer_email: undefined } });
+      await handler(req, res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(mockSendReservationConfirmation).not.toHaveBeenCalled();
+      expectCheckFailedLog();
+    } finally {
+      mockGuestAllowed = true;
+    }
   });
 
   test('falls back to SMS when WhatsApp send fails', async () => {

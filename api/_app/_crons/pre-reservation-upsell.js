@@ -20,6 +20,7 @@ const { supabaseAdmin } = require('../_lib/supabase');
 const { sendWhatsAppMessage, isWhatsAppConfigured } = require('../_lib/whatsapp-sender');
 const { generateUpsellMessage, buildFallbackMessage } = require('../_lib/upsell-generator');
 const { createSecureLogger } = require('../_lib/secure-logger');
+const { guestSendAllowed } = require('../_lib/test-mode');
 const { initSentry } = require('../_lib/sentry');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { isCronEnabled } = require('../_lib/cron-config');
@@ -130,6 +131,7 @@ module.exports = async (req, res) => {
       const { data: reservations, error: resError } = await supabaseAdmin
         .from('reservations')
         .select('id, reservation_id, customer_name, customer_phone, date, time, party_size')
+        .eq('is_test', false)
         .eq('restaurant_id', restaurantId)
         .eq('date', tomorrowStr)
         .eq('status', 'confirmed')
@@ -201,6 +203,22 @@ module.exports = async (req, res) => {
         }
 
         const { reservation_id, customer_name, customer_phone, party_size, time } = reservation;
+        // A test restaurant upsells only its visitor's verified phone. Asked
+        // before the AI call so a suppressed guest costs no model tokens.
+        const gate = await guestSendAllowed(restaurantId, customer_phone);
+        if (!gate.allowed) {
+          if (gate.reason === 'test_mode') {
+            logger.info('Test mode: guest send suppressed');
+            results.skipped++;
+            await logToUpsellMessages(restaurantId, reservation_id, customer_phone, null, null, 'skipped');
+          } else {
+            // Could not tell: no row, so a later run retries.
+            logger.warn('Guest send skipped: test mode could not be checked');
+            results.skipped++;
+          }
+          continue;
+        }
+
         const lang = detectLangFromPhone(customer_phone);
         const history = historyMap[customer_phone] || {};
         const ltv = ltvMap[customer_phone] || {};

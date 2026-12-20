@@ -11,6 +11,7 @@
 const { supabaseAdmin } = require('../_lib/supabase');
 const { sendWhatsAppMessage } = require('../_lib/whatsapp-sender');
 const { createSecureLogger } = require('../_lib/secure-logger');
+const { guestSendAllowed } = require('../_lib/test-mode');
 const { lerNota } = require('../_lib/rating-reply');
 
 const logger = createSecureLogger('FeedbackService');
@@ -139,6 +140,20 @@ async function sendPendingFeedback(batchSize = 50) {
     const message = customTemplate
       ? customTemplate.replace('{name}', name).replace('{restaurant}', restaurantName)
       : `Hi${name ? ' ' + name : ''}, thank you for dining with us at ${restaurantName}! We'd love to hear your feedback.\n\nHow was your experience? Please reply with a number from 1 to 5:\n1 ⭐ Poor\n2 ⭐⭐ Fair\n3 ⭐⭐⭐ Good\n4 ⭐⭐⭐⭐ Very Good\n5 ⭐⭐⭐⭐⭐ Excellent\n\nYou can also add a comment after your rating.`;
+
+    // A test restaurant asks for feedback only from its visitor's verified phone.
+    // A suppressed row is closed as expired: left pending it would fill the
+    // oldest-first batch and starve real restaurants.
+    const gate = await guestSendAllowed(feedback.restaurant_id, feedback.customer_phone);
+    if (!gate.allowed) {
+      if (gate.reason !== 'test_mode') logger.warn('Guest send skipped: test mode could not be checked');
+      else logger.info('Test mode: guest send suppressed');
+      if (gate.reason === 'test_mode') {
+        await supabaseAdmin.from('guest_feedback').update({ status: 'expired' })
+          .eq('id', feedback.id).eq('restaurant_id', feedback.restaurant_id);
+      }
+      continue;
+    }
 
     const result = await sendWhatsAppMessage(feedback.customer_phone, message);
 

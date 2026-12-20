@@ -158,6 +158,10 @@ export interface UpcomingReservation {
   // External platform source
   source?: string;
   external_id?: string;
+  // Test restaurants (demos): every booking is is_test; the examples created
+  // with the demo are also is_seed. Absent/false on real restaurants.
+  is_test?: boolean;
+  is_seed?: boolean;
 }
 
 export interface CancelledReservationDeposit {

@@ -73,6 +73,10 @@ describe('buildFakeReservations — horários relativos, no fuso do restaurante'
     expect(rs.every((r) => /^\d{2}:\d{2}$/.test(r.time))).toBe(true);
   });
 
+  test('toda reserva de exemplo nasce com is_seed', () => {
+    expect(buildFakeReservations('rest-1', SP).every((r) => r.is_seed === true)).toBe(true);
+  });
+
   test('o acento de Aniversário continua lá (regra R10)', () => {
     expect(buildFakeReservations('r', SP).some((x) => x.special_requests === 'Aniversário')).toBe(true);
   });

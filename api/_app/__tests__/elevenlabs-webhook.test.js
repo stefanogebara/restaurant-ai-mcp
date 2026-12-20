@@ -47,6 +47,16 @@ const mockFrom = jest.fn(() => mockChain);
 const mockSchemaFrom = jest.fn(() => mockChain);
 const mockSchema = jest.fn(() => ({ from: mockSchemaFrom }));
 
+// Test mode itself is covered in test-mode.test.js and envio-em-modo-teste.test.js;
+// here the guard is a spy, allowing everything unless a test says otherwise.
+const mockGuestEmailDecision = jest.fn(async () => ({ allowed: true }));
+const mockNoteTestRestaurant = jest.fn();
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => ({ allowed: true }),
+  guestEmailAllowed: async (...args) => (await mockGuestEmailDecision(...args)).allowed,
+  guestEmailDecision: (...args) => mockGuestEmailDecision(...args),
+  noteTestRestaurant: (...args) => mockNoteTestRestaurant(...args),
+}));
 // The server read-back (phone-readback.js) is tested on its own below and in
 // voice-phone-readback.test.js. The booking tests here start after the caller
 // said yes, so by default the gate lets the call through.
@@ -1866,6 +1876,8 @@ describe('Test agent (shared browser agent, test restaurants only)', () => {
   beforeEach(() => {
     process.env.ELEVENLABS_TEST_TOOL_SECRET = TEST_SECRET;
     mockResolveTestRestaurant.mockReset().mockResolvedValue({ ...TEST_RESTAURANT });
+    mockGuestEmailDecision.mockReset().mockResolvedValue({ allowed: true });
+    mockNoteTestRestaurant.mockReset();
   });
   afterEach(() => { delete process.env.ELEVENLABS_TEST_TOOL_SECRET; });
 
@@ -1908,6 +1920,19 @@ describe('Test agent (shared browser agent, test restaurants only)', () => {
     expect(mockCheckAvailability.mock.calls[0][0]).toBe(TEST_RESTAURANT.id);
   });
 
+  test('test agent: the resolved test restaurant is seeded in the test-mode cache', async () => {
+    await send({ action: 'get_current_datetime' });
+    expect(mockNoteTestRestaurant).toHaveBeenCalledWith(TEST_RESTAURANT.id);
+  });
+
+  test('test agent: a row that is not is_demo, or an unresolved token, never seeds the cache', async () => {
+    mockResolveTestRestaurant.mockResolvedValue({ ...TEST_RESTAURANT, is_demo: false });
+    await send({ action: 'get_current_datetime' });
+    mockResolveTestRestaurant.mockRejectedValue(new Error('Test restaurant not found'));
+    await send({ action: 'get_current_datetime' });
+    expect(mockNoteTestRestaurant).not.toHaveBeenCalled();
+  });
+
   test('test agent: a malformed conversation id is not bound', async () => {
     const { req } = await send({ action: 'get_current_datetime', headers: { ...baseHeaders, 'x-conversation-id': 'a b' } });
     expect(req.voiceBookingContext.conversationId).toBeUndefined();
@@ -1939,21 +1964,37 @@ describe('Test agent (shared browser agent, test restaurants only)', () => {
       expect(restaurant.id).toBe(TEST_RESTAURANT.id);
     });
 
-    test('safety: the booking engine gets whatsapp_enabled false, so no WhatsApp confirmation can go out', async () => {
+    test('the booking engine gets the restaurant as it is: the guard decides, not a copy with WhatsApp switched off', async () => {
       await send({ action: 'create_reservation', body: booking });
       await send({ action: 'create_reservation', body: { ...booking, confirmed: true } });
-      expect(mockCreateReservation.mock.calls[0][1].whatsapp_enabled).toBe(false);
-      // The resolved row itself said true: the branch overrides it.
-      expect(TEST_RESTAURANT.whatsapp_enabled).toBe(true);
+      expect(mockCreateReservation.mock.calls[0][1].whatsapp_enabled).toBe(true);
     });
 
-    test('safety: no confirmation e-mail goes out, whatever the model sends as customer_email', async () => {
+    test('safety: the guest e-mail of a test restaurant is refused by the guard and never sent', async () => {
+      mockGuestEmailDecision.mockResolvedValue({ allowed: false, reason: 'test_mode' });
       const withEmail = { ...booking, customer_email: 'estranho@example.test' };
-      await send({ action: 'create_reservation', body: withEmail, query: { customer_email: 'estranho@example.test' } });
-      await send({ action: 'create_reservation', body: { ...withEmail, confirmed: true }, query: { customer_email: 'estranho@example.test' } });
+      await send({ action: 'create_reservation', body: withEmail });
+      await send({ action: 'create_reservation', body: { ...withEmail, confirmed: true } });
       expect(mockCreateReservation).toHaveBeenCalledTimes(1);
-      expect(mockCreateReservation.mock.calls[0][2].customer_email).toBeUndefined();
+      expect(mockGuestEmailDecision).toHaveBeenCalledWith(TEST_RESTAURANT.id);
       expect(sendReservationConfirmationEmail).not.toHaveBeenCalled();
+    });
+
+    test('a failed test-mode check sends no e-mail (a temporary failure, not test mode)', async () => {
+      mockGuestEmailDecision.mockResolvedValue({ allowed: false, reason: 'unknown' });
+      const withEmail = { ...booking, customer_email: 'estranho@example.test' };
+      await send({ action: 'create_reservation', body: withEmail });
+      await send({ action: 'create_reservation', body: { ...withEmail, confirmed: true } });
+      expect(sendReservationConfirmationEmail).not.toHaveBeenCalled();
+    });
+
+    test('a restaurant the guard allows still gets its e-mail (the branch adds no suppression of its own)', async () => {
+      mockGuestEmailDecision.mockResolvedValue({ allowed: true });
+      const withEmail = { ...booking, customer_email: 'visitante@example.test' };
+      await send({ action: 'create_reservation', body: withEmail });
+      await send({ action: 'create_reservation', body: { ...withEmail, confirmed: true } });
+      expect(mockCreateReservation.mock.calls[0][2].customer_email).toBe('visitante@example.test');
+      expect(sendReservationConfirmationEmail).toHaveBeenCalledTimes(1);
     });
   });
 

@@ -15,6 +15,14 @@ process.env.TWILIO_TEMPLATE_RESERVATION_REMINDER = 'HX-test-template';
 
 // ── Twilio mock ──────────────────────────────────────────────────────────────
 const mockMessagesCreate = jest.fn().mockResolvedValue({ sid: 'SM-test-123' });
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed === true,
+  guestEmailDecision: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+}));
 jest.mock('twilio', () => () => ({
   messages: { create: (...args) => mockMessagesCreate(...args) },
 }));
@@ -27,8 +35,10 @@ jest.mock('../_lib/sentry', () => ({
 }));
 
 // ── Logger mock ──────────────────────────────────────────────────────────────
+var mockLogWarn = jest.fn();
+var mockLogInfo = jest.fn();
 jest.mock('../_lib/secure-logger', () => ({
-  createSecureLogger: jest.fn(() => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() })),
+  createSecureLogger: jest.fn(() => ({ info: (...a) => mockLogInfo(...a), warn: (...a) => mockLogWarn(...a), error: jest.fn() })),
 }));
 
 // ── Timezone mock ───────────────────────────────────────────────────────────
@@ -241,6 +251,61 @@ describe('send-reminders: happy path', () => {
     expect(json.success).toBe(true);
     expect(json.reminders_sent).toBe(1);
     expect(json.reminders_failed).toBe(0);
+  });
+
+  test('test mode: a test restaurant guest gets no reminder', async () => {
+    mockReservations = [
+      {
+        reservation_id: 'RES-T', restaurant_id: 'rest-t',
+        customer_name: 'Visitante', customer_phone: '+15550030',
+        date: mockTodayUTC, time: '19:30', party_size: 2, status: 'confirmed',
+        ml_risk_level: null, intervention_taken: false,
+      },
+    ];
+    mockRestaurantInfoRows = [{ id: 'rest-t', restaurant_name: 'Casa Teste' }];
+    mockMessagesCreate.mockClear();
+
+    mockGuestAllowed = false;
+    try {
+      const { req, res } = mockReqRes();
+      await handler(req, res);
+      const json = res.json.mock.calls[0][0];
+      expect(json.reminders_sent).toBe(0);
+      expect(json.reminders_skipped).toBe(1);
+      expect(mockMessagesCreate).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+    }
+  });
+
+  test('a failed test-mode check is counted as failed (not skipped as test_mode), sends nothing and logs a failed check', async () => {
+    mockReservations = [
+      {
+        reservation_id: 'RES-U', restaurant_id: 'rest-t',
+        customer_name: 'Visitante', customer_phone: '+15550030',
+        date: mockTodayUTC, time: '19:30', party_size: 2, status: 'confirmed',
+        ml_risk_level: null, intervention_taken: false,
+      },
+    ];
+    mockRestaurantInfoRows = [{ id: 'rest-t', restaurant_name: 'Casa Teste' }];
+    mockMessagesCreate.mockClear();
+    mockLogWarn.mockClear(); mockLogInfo.mockClear();
+
+    mockGuestAllowed = 'unknown';
+    try {
+      const { req, res } = mockReqRes();
+      await handler(req, res);
+      const json = res.json.mock.calls[0][0];
+      expect(json.reminders_sent).toBe(0);
+      expect(json.reminders_skipped).toBe(0);
+      expect(json.reminders_failed).toBe(1);
+      expect(JSON.stringify(json)).not.toContain('test_mode"');
+      expect(mockMessagesCreate).not.toHaveBeenCalled();
+      expect(mockLogWarn).toHaveBeenCalledWith('Send skipped: test-mode check failed');
+      expect(mockLogInfo).not.toHaveBeenCalledWith('Test mode: guest send suppressed');
+    } finally {
+      mockGuestAllowed = true;
+    }
   });
 
   test('passes correct template variables to Twilio', async () => {

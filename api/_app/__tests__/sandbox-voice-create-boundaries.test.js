@@ -2,6 +2,11 @@
 
 // Real booking handler and validator; only persistence and outbound I/O are fake.
 // Existing opt-out/rejection cases live in voice-reservation-source.test.js.
+// Test mode is covered in envio-em-modo-teste.test.js; here every guest send is allowed.
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => ({ allowed: true }),
+  guestEmailAllowed: async () => true,
+}));
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
 }));

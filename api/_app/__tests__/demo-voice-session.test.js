@@ -39,6 +39,7 @@ jest.mock('../_lib/supabase', () => ({
 }));
 
 const { checkAndApplyRateLimit } = require('../_lib/rate-limit');
+const dailyLimit = require('../_lib/demo-daily-limit');
 const handler = require('../demo-voice-session');
 
 const SECRET = 'segredo-das-ferramentas';
@@ -57,6 +58,7 @@ function chamar(query = { token: 'tok' }, method = 'GET') {
 }
 
 beforeEach(() => {
+  dailyLimit._reset(null);
   process.env.ELEVENLABS_TEST_AGENT_ID = 'agent-teste';
   process.env.ELEVENLABS_TEST_TOOL_SECRET = SECRET;
   process.env.ELEVENLABS_API_KEY = 'xi-key';
@@ -135,4 +137,26 @@ test('uses the demo-voice rate limit and rejects other methods', async () => {
   await chamar();
   expect(checkAndApplyRateLimit).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'demo-voice');
   expect((await chamar({ token: 'tok' }, 'POST')).statusCode).toBe(405);
+});
+
+test('11th call in a day for one token: 429 and no ElevenLabs fetch', async () => {
+  for (let i = 0; i < 10; i++) expect((await chamar()).statusCode).toBe(200);
+  expect(global.fetch).toHaveBeenCalledTimes(10);
+  const res = await chamar();
+  expect(res.statusCode).toBe(429);
+  expect(res.body).toEqual({ error: 'Too Many Requests', message: expect.any(String) });
+  expect(global.fetch).toHaveBeenCalledTimes(10);
+});
+
+test('an unknown token does not consume the counter', async () => {
+  global.__linha = null;
+  for (let i = 0; i < 15; i++) expect((await chamar()).statusCode).toBe(404);
+  global.__linha = { id: 'd1', is_demo: true, demo_token: 'tok', demo_expires_at: FUTURO, restaurant_name: 'Cantina', agent_language: 'pt-BR' };
+  for (let i = 0; i < 10; i++) expect((await chamar()).statusCode).toBe(200);
+});
+
+test('another token has its own count', async () => {
+  for (let i = 0; i < 10; i++) await chamar();
+  expect((await chamar()).statusCode).toBe(429);
+  expect((await chamar({ token: 'outro' })).statusCode).toBe(200);
 });

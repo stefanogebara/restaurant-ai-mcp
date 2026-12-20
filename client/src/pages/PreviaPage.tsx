@@ -181,7 +181,7 @@ export default function PreviaPage() {
             Ato 1 · seu zap atendendo sozinho
           </p>
           <h2 className="font-serif text-xl text-deep-charcoal mb-3">O WhatsApp do {d.name}, respondendo sozinho</h2>
-          <DemoWhatsAppSim restaurantName={d.name} lang="pt-BR" />
+          <DemoWhatsAppSim restaurantName={d.name} lang="pt-BR" demoToken={token} />
           <p className="text-[12px] text-charcoal-dark mt-3 leading-relaxed">
             E na sexta ela confirma sozinha — <b>quem some você descobre antes</b> da mesa ficar vazia.
           </p>

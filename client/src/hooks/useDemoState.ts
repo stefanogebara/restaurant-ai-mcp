@@ -8,6 +8,7 @@ import { formatLocalDate, todayLocalISO } from '../utils/timeFormatting';
 // Local timezone — see todayLocalISO docs.
 const today = todayLocalISO();
 const tomorrow = formatLocalDate(new Date(Date.now() + 86_400_000));
+const weekEnd = formatLocalDate(new Date(Date.now() + 7 * 86_400_000));
 
 function departureAt(minutesFromNow: number): string {
   return new Date(Date.now() + minutesFromNow * 60_000).toISOString();
@@ -325,6 +326,12 @@ export function useDemoState(presetKey?: string, overrideData?: DemoOverrideData
     [reservations],
   );
 
+  // Day+2..Day+7, the same window the real dashboard gives the "week" tab.
+  const weekReservations = useMemo(
+    () => reservations.filter((r) => r.date > tomorrow && r.date <= weekEnd),
+    [reservations],
+  );
+
   const occupiedTables = useMemo(
     () => tables.filter((t) => t.status === 'Occupied').length,
     [tables],
@@ -518,6 +525,7 @@ export function useDemoState(presetKey?: string, overrideData?: DemoOverrideData
     reservations,
     todayReservations,
     tomorrowReservations,
+    weekReservations,
     activeParties,
     waitlist,
     stats,

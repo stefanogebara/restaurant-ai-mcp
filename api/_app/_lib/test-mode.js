@@ -1,0 +1,146 @@
+'use strict';
+
+/**
+ * Test mode: what a test restaurant (restaurant_config.is_demo) may send.
+ *
+ * A guest-facing sender asks guestSendAllowed / guestEmailAllowed before it
+ * sends. A test restaurant sends only to the phone its visitor typed AND
+ * verified (replied from). Everything else stays silent.
+ */
+
+const crypto = require('crypto');
+const { supabaseAdmin } = require('./supabase');
+const { createSecureLogger } = require('./secure-logger');
+const { normalizePhone } = require('./normalize-phone');
+
+const logger = createSecureLogger('TestMode');
+const CACHE_MS = 60 * 1000;
+const cache = new Map(); // restaurantId -> { value: boolean, at: number }
+
+const configTable = () => supabaseAdmin.schema('restaurant').from('restaurant_config');
+
+function samePhone(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const x = normalizePhone(a);
+  const y = normalizePhone(b);
+  return x !== '' && x === y;
+}
+
+// Throws on a database error: the callers decide how to fail. A failure is not cached.
+async function isTestRestaurant(restaurantId) {
+  if (!restaurantId || typeof restaurantId !== 'string') return false;
+  const hit = cache.get(restaurantId);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  const { data, error } = await configTable()
+    .select('is_demo')
+    .eq('id', restaurantId)
+    .maybeSingle();
+  if (error) throw new Error('test-mode: could not read restaurant');
+  const value = data?.is_demo === true;
+  cache.set(restaurantId, { value, at: Date.now() });
+  return value;
+}
+
+async function verifiedTestPhone(restaurantId) {
+  if (!restaurantId || typeof restaurantId !== 'string') return null;
+  const { data, error } = await configTable()
+    .select('demo_test_phone, demo_test_phone_verified_at')
+    .eq('id', restaurantId)
+    .maybeSingle();
+  if (error) throw new Error('test-mode: could not read test phone');
+  if (!data?.demo_test_phone || !data.demo_test_phone_verified_at) return null;
+  return data.demo_test_phone;
+}
+
+// The only way a phone becomes the visitor's: an inbound message that the message
+// processor resolved to a session bound to THIS test restaurant, from the phone
+// stored in demo_test_phone. Typing a number never verifies it. The write is
+// conditional (still a demo, still the same phone, still unverified), so it
+// happens once and cannot verify a phone that was replaced in the meantime.
+// A failure never breaks message processing.
+async function verifyTestPhoneOnReply(restaurantId, sender) {
+  try {
+    if (!restaurantId || typeof restaurantId !== 'string' || !sender) return false;
+    if (!(await isTestRestaurant(restaurantId))) return false;
+    const { data, error } = await configTable()
+      .select('is_demo, demo_test_phone, demo_test_phone_verified_at')
+      .eq('id', restaurantId)
+      .maybeSingle();
+    if (error) throw new Error('read failed');
+    if (data?.is_demo !== true || !data.demo_test_phone || data.demo_test_phone_verified_at) return false;
+    if (!samePhone(data.demo_test_phone, sender)) return false;
+    const { data: rows, error: updateError } = await configTable()
+      .update({ demo_test_phone_verified_at: new Date().toISOString() })
+      .eq('id', restaurantId)
+      .eq('is_demo', true)
+      .eq('demo_test_phone', data.demo_test_phone)
+      .is('demo_test_phone_verified_at', null)
+      .select('id');
+    if (updateError) throw new Error('update failed');
+    return Array.isArray(rows) && rows.length > 0;
+  } catch (err) {
+    logger.warn('test phone could not be verified on reply');
+    return false;
+  }
+}
+
+// Fails closed: when the database cannot answer, nothing is sent.
+async function guestSendAllowed(restaurantId, to) {
+  if (!restaurantId || typeof restaurantId !== 'string') return { allowed: false, reason: 'unknown' };
+  try {
+    if (!(await isTestRestaurant(restaurantId))) return { allowed: true };
+    const verified = await verifiedTestPhone(restaurantId);
+    if (verified && samePhone(verified, to)) return { allowed: true };
+    return { allowed: false, reason: 'test_mode' };
+  } catch (err) {
+    logger.warn('guest send blocked: test mode could not be checked');
+    return { allowed: false, reason: 'unknown' };
+  }
+}
+
+// Same fail-closed rule as guestSendAllowed, with the reason: 'test_mode' means
+// the restaurant is a test restaurant, 'unknown' means we could not tell.
+async function guestEmailDecision(restaurantId) {
+  if (!restaurantId || typeof restaurantId !== 'string') return { allowed: false, reason: 'unknown' };
+  try {
+    return (await isTestRestaurant(restaurantId)) ? { allowed: false, reason: 'test_mode' } : { allowed: true };
+  } catch (err) {
+    logger.warn('guest e-mail blocked: test mode could not be checked');
+    return { allowed: false, reason: 'unknown' };
+  }
+}
+
+async function guestEmailAllowed(restaurantId) {
+  return (await guestEmailDecision(restaurantId)).allowed;
+}
+
+// '+5500' + 9 digits from the SHA-256 of the token. Area code 00 does not exist.
+function placeholderPhone(demoToken) {
+  const hash = crypto.createHash('sha256').update(String(demoToken)).digest();
+  let n = 0n;
+  for (const byte of hash.subarray(0, 8)) n = (n << 8n) | BigInt(byte);
+  return '+5500' + String(n % 1000000000n).padStart(9, '0');
+}
+
+// Synchronous, no database: the cached value while fresh, otherwise undefined.
+function peekTestRestaurant(restaurantId) {
+  if (!restaurantId || typeof restaurantId !== 'string') return undefined;
+  const hit = cache.get(restaurantId);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  return undefined;
+}
+
+// Seeds the cache: the caller already holds a row loaded with is_demo = true.
+// Callers must check that themselves; this only keeps usage tracking (and any
+// other peek) from a cold-cache lookup on a restaurant we already know.
+function noteTestRestaurant(restaurantId) {
+  if (!restaurantId || typeof restaurantId !== 'string') return;
+  cache.set(restaurantId, { value: true, at: Date.now() });
+}
+
+function _resetCache() { cache.clear(); }
+
+module.exports = {
+  isTestRestaurant, peekTestRestaurant, noteTestRestaurant, verifiedTestPhone, verifyTestPhoneOnReply, samePhone, guestSendAllowed,
+  guestEmailAllowed, guestEmailDecision, placeholderPhone, _resetCache,
+};

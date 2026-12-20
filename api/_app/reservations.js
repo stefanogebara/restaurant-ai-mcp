@@ -35,9 +35,17 @@ const { getLocalDate } = require('./_lib/timezone');
 
 // Secure structured logging
 const { createSecureLogger } = require('./_lib/secure-logger');
+const { guestSendAllowed, guestEmailDecision } = require('./_lib/test-mode');
 const { initSentry, captureException } = require('./_lib/sentry');
 initSentry();
 const logger = createSecureLogger('Reservations');
+
+// A blocked guest send: test mode is an info line, a failed check is a warning.
+function logSkippedSend(gate) {
+  if (gate.allowed) return;
+  if (gate.reason === 'test_mode') logger.info('Test mode: guest send suppressed');
+  else logger.warn('Send skipped: test-mode check failed');
+}
 
 // Guest memory (fire-and-forget memory creation from booking requests)
 const { createMemory } = require('./_services/guestMemory');
@@ -461,8 +469,12 @@ async function handleCreate(req, res, restaurantId, timezone) {
   // ============================================================================
   // SMS CONFIRMATION (Send reservation details to customer)
   // ============================================================================
+  // One test-mode check per phone channel (SMS and WhatsApp share the recipient).
+  const guestPhoneGate = await guestSendAllowed(restaurantId, customer_phone);
+  const guestPhoneAllowed = guestPhoneGate.allowed;
+  logSkippedSend(guestPhoneGate);
   try {
-    const smsResult = await sendReservationConfirmationSMS(customer_phone, {
+    const smsResult = !guestPhoneAllowed ? { success: false, reason: guestPhoneGate.reason } : await sendReservationConfirmationSMS(customer_phone, {
       reservationId,
       customerName: sanitizedName,
       partySize: party_size,
@@ -484,7 +496,7 @@ async function handleCreate(req, res, restaurantId, timezone) {
   // ============================================================================
   // WHATSAPP CONFIRMATION (fire-and-forget, non-fatal)
   // ============================================================================
-  if (restaurantConfig?.whatsapp_enabled && isWhatsAppConfigured()) {
+  if (guestPhoneAllowed && restaurantConfig?.whatsapp_enabled && isWhatsAppConfigured()) {
     sendReservationConfirmation(customer_phone, {
       customerName: sanitizedName,
       restaurantName: restaurantConfig.restaurant_name,
@@ -499,7 +511,10 @@ async function handleCreate(req, res, restaurantId, timezone) {
   // ============================================================================
   // EMAIL CONFIRMATION (fire-and-forget, non-fatal)
   // ============================================================================
-  if (customer_email) {
+  const confirmEmailGate = customer_email ? await guestEmailDecision(restaurantId) : { allowed: true };
+  if (customer_email && !confirmEmailGate.allowed) {
+    logSkippedSend(confirmEmailGate);
+  } else if (customer_email) {
     sendReservationConfirmationEmail({
       customerEmail: customer_email,
       customerName: sanitizedName,
@@ -702,8 +717,11 @@ async function handleModify(req, res, restaurantId) {
   if (party_size) changes.push(`Party size changed to ${party_size}`);
   if (special_requests !== undefined) changes.push('Special requests updated');
 
-  // Send modification email if customer has email
-  if (existingReservation?.customer_email) {
+  // Send modification email if customer has email (never from a test restaurant)
+  const modifyEmailGate = existingReservation?.customer_email ? await guestEmailDecision(restaurantId) : { allowed: false };
+  const modifyEmailAllowed = modifyEmailGate.allowed;
+  if (existingReservation?.customer_email) logSkippedSend(modifyEmailGate);
+  if (existingReservation?.customer_email && modifyEmailAllowed) {
     let restaurantName = 'Your Restaurant';
     let restaurantLanguage = 'en';
     try {
@@ -771,8 +789,11 @@ async function handleCancel(req, res, restaurantId) {
   // bookings that never happened. Fire-and-forget.
   trackUsage(restaurantId, 'reservation_cancelled');
 
-  // Send cancellation email (fire-and-forget, non-fatal)
-  if (reservation?.customer_email) {
+  // Send cancellation email (fire-and-forget, non-fatal; never from a test restaurant)
+  const cancelEmailGate = reservation?.customer_email ? await guestEmailDecision(restaurantId) : { allowed: false };
+  const cancelEmailAllowed = cancelEmailGate.allowed;
+  if (reservation?.customer_email) logSkippedSend(cancelEmailGate);
+  if (reservation?.customer_email && cancelEmailAllowed) {
     let restaurantName = 'Your Restaurant';
     let restaurantLanguage = 'en';
     try {
@@ -803,6 +824,6 @@ async function handleCancel(req, res, restaurantId) {
   return res.status(200).json({
     success: true,
     message: 'Reservation cancelled successfully',
-    notification_sent: !!reservation?.customer_email,
+    notification_sent: cancelEmailAllowed,
   });
 }

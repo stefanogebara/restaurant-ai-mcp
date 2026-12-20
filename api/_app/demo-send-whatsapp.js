@@ -47,6 +47,7 @@ const {
   isTemplateTranslationMissing,
 } = require('./_lib/whatsapp-meta-templates');
 const { vincularTelefoneAoDemo } = require('./_lib/demo-whatsapp-link');
+const { samePhone } = require('./_lib/test-mode');
 
 const logger = createSecureLogger('DemoWhatsAppTest');
 
@@ -74,7 +75,7 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
 
-  const { phone, restaurant_id, restaurant_name } = req.body || {};
+  const { phone, restaurant_id, restaurant_name, token } = req.body || {};
 
   // ── 1. Validação (grátis, vem primeiro) ──
   const telefone = normalizarTelefone(phone);
@@ -85,6 +86,37 @@ module.exports = async function handler(req, res) {
       error: 'Informe um número de WhatsApp válido com DDI e DDD.',
     });
   }
+
+  // ── 1b. O demo vem do TOKEN secreto, nunca só do id (o id não é segredo).
+  //      Antes dos limites: quem não tem o token não gasta a cota de um número
+  //      alheio. Token ausente, errado, vencido ou de restaurante real: 404 com
+  //      o mesmo corpo de um demo desconhecido; nada é enviado nem gravado. ──
+  const naoEncontrado = () => res.status(404).json({
+    success: false,
+    code: 'DEMO_NOT_FOUND',
+    error: 'Demo não encontrado.',
+  });
+  if (!token || typeof token !== 'string' || token.length > 200) return naoEncontrado();
+  let demo = null;
+  try {
+    const { data, error } = await supabaseAdmin
+      .schema('restaurant')
+      .from('restaurant_config')
+      .select('id, restaurant_name, agent_language, demo_expires_at, demo_test_phone, demo_test_phone_verified_at')
+      .eq('demo_token', token)
+      .eq('is_demo', true)
+      .maybeSingle();
+    if (error) throw error;
+    demo = data;
+  } catch (err) {
+    logger.error('Não foi possível ler o demo', { erro: err?.message || String(err) });
+    return res.status(500).json({ success: false, code: 'INTERNAL', error: 'Erro interno.' });
+  }
+  // Demo vencido não conversa: responder como um restaurante que já
+  // expirou daria ao dono a impressão de um produto que ele não tem mais.
+  const vencido = demo?.demo_expires_at && new Date(demo.demo_expires_at) < new Date();
+  if (!demo || vencido) return naoEncontrado();
+  if (restaurant_id !== undefined && restaurant_id !== null && restaurant_id !== demo.id) return naoEncontrado();
 
   // ── 2. Defesas, da que protege terceiros para a que protege o bolso ──
   const porNumero = await checkRateLimit(`wa-test-phone:${telefone}`, 'demo_wa_test_phone');
@@ -133,40 +165,12 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // ── 4. Nome do restaurante: do banco quando houver demo, senão o informado ──
-  let nome = typeof restaurant_name === 'string' && restaurant_name.trim()
-    ? restaurant_name.trim().slice(0, 80)
-    : null;
-  let idioma = 'pt-BR';
-  // Guardado para o vínculo do passo 6: só um demo CONFIRMADO no banco pode
-  // receber a resposta do dono. Confiar no `restaurant_id` do corpo deixaria
-  // qualquer um apontar a própria sessão para um restaurante real.
-  let restaurante_do_demo = null;
-
-  if (restaurant_id && typeof restaurant_id === 'string') {
-    try {
-      const { data } = await supabaseAdmin
-        .schema('restaurant')
-        .from('restaurant_config')
-        .select('id, restaurant_name, agent_language, demo_expires_at')
-        .eq('id', restaurant_id)
-        .eq('is_demo', true)
-        .maybeSingle();
-      if (data) {
-        nome = data.restaurant_name || nome;
-        idioma = data.agent_language || idioma;
-        // Demo vencido não conversa: responder como um restaurante que já
-        // expirou daria ao dono a impressão de um produto que ele não tem mais.
-        const vencido = data.demo_expires_at && new Date(data.demo_expires_at) < new Date();
-        if (!vencido) restaurante_do_demo = data;
-      }
-    } catch (err) {
-      // Não bloqueia: sem o nome do banco o teste ainda vale, só fica genérico.
-      logger.warn('Não foi possível ler o demo para personalizar o teste', {
-        erro: err?.message || String(err),
-      });
-    }
-  }
+  // ── 4. Nome e idioma: do demo confirmado pelo token; senão o informado ──
+  let nome = demo.restaurant_name
+    || (typeof restaurant_name === 'string' && restaurant_name.trim() ? restaurant_name.trim().slice(0, 80) : null);
+  const idioma = demo.agent_language || 'pt-BR';
+  // Só um demo CONFIRMADO pelo token pode receber a resposta do dono.
+  const restaurante_do_demo = demo;
   if (!nome) nome = 'seu restaurante';
 
   // ── 5. Envio. Mensagem iniciada pela empresa exige TEMPLATE APROVADO — texto
@@ -226,6 +230,41 @@ module.exports = async function handler(req, res) {
     restaurante: nome,
   });
 
+  // ── 5b. Guarda o telefone digitado como NÃO verificado, ANTES do vínculo da
+  //      sessão: a resposta só chega depois dele, e ela precisa achar o telefone. Só uma resposta dele
+  //      no WhatsApp o verifica (message-processor). Um número DIFERENTE do
+  //      guardado limpa a verificação antiga; reenviar o teste ao MESMO número
+  //      mantém o que já estava verificado. ──
+  let verificado = false;
+  if (restaurante_do_demo) {
+    const mesmoTelefone = samePhone(restaurante_do_demo.demo_test_phone, telefone);
+    const tabela = () => supabaseAdmin.schema('restaurant').from('restaurant_config');
+    try {
+      if (!mesmoTelefone) {
+        // O telefone e a verificação mudam JUNTOS, num só update: nunca o
+        // telefone sozinho ao lado de uma verificação de outro número.
+        const { error } = await tabela()
+          .update({ demo_test_phone: telefone, demo_test_phone_verified_at: null })
+          .eq('id', restaurante_do_demo.id)
+          .eq('is_demo', true);
+        if (error) throw new Error('update failed');
+      } else {
+        // Mesmo telefone: não grava nada. Relê a linha agora (a leitura do
+        // início é antiga) e informa `verified` só pelo que está gravado.
+        const { data, error } = await tabela()
+          .select('demo_test_phone, demo_test_phone_verified_at')
+          .eq('id', restaurante_do_demo.id)
+          .maybeSingle();
+        if (error) throw new Error('read failed');
+        verificado = samePhone(data?.demo_test_phone, telefone) &&
+          Boolean(data?.demo_test_phone_verified_at);
+      }
+    } catch (err) {
+      verificado = false;
+      logger.warn('Não foi possível guardar o telefone do teste', { demoId: restaurante_do_demo.id });
+    }
+  }
+
   // ── 6. Vincula o telefone ao demo, para que a RESPOSTA dele seja atendida
   //      pela IA do demo dele. Depois do envio, de propósito: se o vínculo
   //      falhar, a mensagem já saiu e o teste continua tendo valor — o dono só
@@ -249,6 +288,7 @@ module.exports = async function handler(req, res) {
   return res.status(200).json({
     success: true,
     data: {
+      verified: verificado,
       sent_to: mascarar(telefone),
       // O cliente não recebe o messageId: é identificador interno da Meta e
       // não serve para nada na UI.

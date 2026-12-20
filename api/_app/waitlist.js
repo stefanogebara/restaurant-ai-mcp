@@ -7,6 +7,7 @@ const {
 const twilio = require('twilio');
 const { Resend } = require('resend');
 const { createSecureLogger } = require('./_lib/secure-logger');
+const { guestSendAllowed } = require('./_lib/test-mode');
 const { verifyAuth } = require('./_lib/auth');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
@@ -175,14 +176,27 @@ async function handleUpdateWaitlist(req, res, entryId, restaurantId) {
   // Send notifications if status changed to 'notified'
   if (status === 'notified' && result.entry) {
     const entry = result.entry;
+    // A test restaurant notifies only its visitor's verified phone.
+    const whatsappGate = entry.customer_whatsapp
+      ? await guestSendAllowed(restaurantId, entry.customer_whatsapp) : { allowed: false };
+    const smsGate = entry.customer_phone
+      ? await guestSendAllowed(restaurantId, entry.customer_phone) : { allowed: false };
+    const whatsappOk = whatsappGate.allowed;
+    const smsOk = smsGate.allowed;
+    const blocked = [
+      entry.customer_whatsapp && whatsappGate,
+      entry.customer_phone && smsGate,
+    ].filter(g => g && !g.allowed);
+    if (blocked.some(g => g.reason === 'test_mode')) logger.info('Test mode: guest send suppressed');
+    if (blocked.some(g => g.reason === 'unknown')) logger.warn('Send skipped: test-mode check failed');
     // WhatsApp notification (preferred for WhatsApp-sourced entries)
-    if (entry.customer_whatsapp && isWhatsAppConfigured()) {
+    if (whatsappOk && isWhatsAppConfigured()) {
       const waMessage = 'Sua mesa está pronta! Por favor, dirija-se à recepção. / Your table is ready! Please come to the host stand.';
       sendWhatsAppMessage(entry.customer_whatsapp, waMessage)
         .catch(err => logger.error('WhatsApp table-ready notification failed:', err));
     }
     // SMS fallback
-    if (entry.customer_phone) {
+    if (smsOk) {
       sendSMSNotification(entry.customer_name, entry.customer_phone, entry.party_size)
         .catch(err => logger.error('SMS notification failed:', err));
     }

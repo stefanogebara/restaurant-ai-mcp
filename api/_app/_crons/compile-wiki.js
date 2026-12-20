@@ -41,6 +41,7 @@ module.exports = async (req, res) => {
     const { data: activeRestaurants, error: queryErr } = await supabaseAdmin
       .from('reservations')
       .select('restaurant_id')
+      .eq('is_test', false)
       .gte('date', sevenDaysAgo)
       .limit(MAX_RESTAURANTS * 10);
 

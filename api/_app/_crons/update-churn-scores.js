@@ -124,6 +124,7 @@ async function refreshLTVForRestaurant(restaurantId) {
   const { data: reservations, error } = await supabaseAdmin
     .from('reservations')
     .select('customer_phone, customer_name, customer_email, date, party_size')
+    .eq('is_test', false)
     .eq('restaurant_id', restaurantId)
     .eq('status', 'completed')
     .order('date', { ascending: false })

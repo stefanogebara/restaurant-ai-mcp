@@ -195,3 +195,22 @@ Phase 4 is the centre. Phases 1 to 3 already improve the demo if the work stops 
 4. The column `is_demo` keeps its name.
 5. The "questions" are tap-to-confirm cards, not a chat (follows the decision of 25 August).
 6. Promotion gives the plan that onboarding gives today.
+
+## 10. What changed while building Plan 1 (20 December 2026)
+
+Plan 1 (phases 0, 1 and 2) is built on branches `claude/um-restaurante-parte-a` (merged, #387) and `claude/um-restaurante-parte-c` (parts B and C). These points differ from the sections above, and they win where they differ:
+
+- **5.3, who skips test bookings.** Scheduled jobs and every outbound message skip them. The test restaurant's own panel shows them. A real restaurant never has test bookings, so its numbers need no filter.
+- **5.4, the web channel.** The receiver is `web:<restaurant id>`, not the bare word `web`, so two test restaurants never share a chat session. After a booking the web chat always shows "Em produção, a confirmação iria para o WhatsApp do cliente." and sends nothing, also when the visitor's phone is verified. The visitor gets a real confirmation when they book on WhatsApp itself.
+- **5.5, limits of the voice test.** 3 sessions a minute per IP and 10 a day per demo. The call length cap is set on the agent, by hand, when it is created. The agent must have no call-transfer tool.
+- **5.6, who is "not the visitor".** The rule also covers messages to the restaurant's "owner" contact, because in a test restaurant that contact is not the visitor's. A phone is verified by its first text reply that is not an opt-out word (STOP, PARAR, UNSUBSCRIBE) and not another keyword. The WhatsApp test now requires the demo's link token.
+- **5.7, usage.** "No usage is tracked in test mode" is best effort: billing for real restaurants starts at once and never waits for the test-mode lookup. The promotion step must also delete, for that restaurant: usage rows, web and WhatsApp chat sessions with their history, and guest memories from test conversations.
+- **When the check itself fails** (a database error), the message is not sent, nothing is marked as a test, and jobs that keep a queue try again later.
+
+**Open decisions for Stefano**
+
+1. Verify the visitor's phone by a short code shown on the demo page, in place of "any reply". Today a stranger who answers the unexpected first message becomes verified. The final review recommends the code.
+2. The fixed prospecting preview (no demo behind it) no longer shows "Ver no seu próprio WhatsApp", because that test now needs a demo token.
+3. The welcome and nurture e-mails of a demo go to an address the visitor typed, which nobody verifies. This is older than this work.
+4. Opt-out words: adding SAIR is safe. CANCELAR must not be added; it is a booking word.
+5. There is no global cap on what many demos from many IPs can cost. Per demo: 150 chat messages and 10 voice sessions a day.

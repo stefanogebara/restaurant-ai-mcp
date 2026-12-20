@@ -15,6 +15,11 @@ import TestarNoMeuWhatsApp from './TestarNoMeuWhatsApp';
  * com os dados DELE (horários do Google, pratos citados nas avaliações), via
  * /api/demo-chat com persona 'recepcionista' e histórico multi-turno.
  *
+ * Demo com token (restaurante de verdade no banco): o chat roda no motor real
+ * via /api/demo/web-chat e a reserva é GRAVADA. O servidor guarda o histórico;
+ * o cliente manda só a mensagem e um message_id (UUID) por mensagem — repetir o
+ * mesmo id é seguro, não gera segunda reserva.
+ *
  * Falha de rede aqui é HONESTA: um aviso de sistema, nunca uma resposta
  * enlatada fingindo ser IA — o enlatado silencioso já escondeu por semanas que
  * 100% das chamadas do chat do gerente morriam em 400.
@@ -26,7 +31,25 @@ export interface DemoChatBooking {
   time: string;
   party_size: number;
   name: string;
+  /** Só no chat com token: a reserva já foi gravada com este id. */
+  reservation_id?: string;
 }
+
+/** Resposta de POST /api/demo/web-chat. */
+interface WebChatResponse {
+  reply?: string;
+  booking?: {
+    reservation_id: string;
+    date: string;
+    time: string;
+    party_size: number;
+    customer_name: string;
+  } | null;
+  test_mode_notice?: string | null;
+}
+
+/** Pausa antes da única nova tentativa (rede caiu ou 5xx). */
+const RETRY_DELAY_MS = 600;
 
 interface DemoWhatsAppSimProps {
   restaurantName: string;
@@ -35,14 +58,20 @@ interface DemoWhatsAppSimProps {
   restaurantId?: string;
   /** preset ('italian', 'makoto'...) quando não há restaurante no banco. */
   presetKey?: string;
+  /** Token do demo (linha real no banco): liga o chat ao motor real, que grava a reserva. */
+  demoToken?: string;
   /** Dispara quando a IA fecha uma reserva — é o gatilho do payoff no painel. */
   onBooking?: (booking: DemoChatBooking) => void;
+  /** Pede ao painel que busque o demo de novo: reserva gravada, ou demo vencido (404). */
+  onRefreshDemo?: () => void;
 }
 
 interface ChatMsg {
   role: 'customer' | 'ai' | 'system';
   text: string;
   at: string;
+  /** Aviso do servidor (já traduzido), uma linha discreta sob a resposta da IA. */
+  notice?: string;
 }
 
 const labels = {
@@ -51,6 +80,8 @@ const labels = {
     placeholder: 'Type as if you were a guest...',
     live: 'Real AI in a web demo — using your restaurant data',
     offline: 'AI unavailable right now — please try again in a moment.',
+    busy: 'Too many messages — please try again later.',
+    expired: 'This demo link has expired.',
     greeting: (name: string) => `Hi! 👋 I'm the AI receptionist at ${name}. I can book your table — how many people and when?`,
     chips: ['Table for 4 on Friday 8pm', 'What are your opening hours?', 'Which dishes do you recommend?'],
   },
@@ -59,6 +90,8 @@ const labels = {
     placeholder: 'Digite como se fosse um cliente...',
     live: 'IA real em um demo web — com os dados do seu restaurante',
     offline: 'IA indisponível agora — tente novamente em instantes.',
+    busy: 'Muitas mensagens — tente de novo mais tarde.',
+    expired: 'O link deste demo expirou.',
     greeting: (name: string) => `Oi! 👋 Sou a recepcionista IA do ${name}. Posso reservar sua mesa — para quantas pessoas e quando?`,
     chips: ['Mesa pra 4 sexta às 20h', 'Que horas vocês abrem?', 'Qual prato vocês recomendam?'],
   },
@@ -67,6 +100,8 @@ const labels = {
     placeholder: 'Escribe como si fueras un cliente...',
     live: 'IA real en una demo web — con los datos de tu restaurante',
     offline: 'IA no disponible ahora — inténtalo de nuevo en un momento.',
+    busy: 'Demasiados mensajes — inténtalo de nuevo más tarde.',
+    expired: 'El enlace de esta demo ha caducado.',
     greeting: (name: string) => `¡Hola! 👋 Soy la recepcionista IA de ${name}. Puedo reservar tu mesa — ¿para cuántas personas y cuándo?`,
     chips: ['Mesa para 4 el viernes 21h', '¿A qué hora abren?', '¿Qué platos recomiendan?'],
   },
@@ -75,7 +110,7 @@ const labels = {
 const agora = () =>
   new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, presetKey, onBooking }: DemoWhatsAppSimProps) {
+export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, presetKey, demoToken, onBooking, onRefreshDemo }: DemoWhatsAppSimProps) {
   const t = labels[lang as keyof typeof labels] ?? labels.en;
   const [messages, setMessages] = useState<ChatMsg[]>([
     { role: 'ai', text: t.greeting(restaurantName), at: agora() },
@@ -89,6 +124,90 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, isTyping]);
 
+  const addSystem = (text: string) =>
+    setMessages((prev) => [...prev, { role: 'system', text, at: agora() }]);
+
+  /** Demo por token: motor real, reserva gravada, histórico no servidor. */
+  const sendToRealEngine = async (text: string) => {
+    // Um id por mensagem do visitante. Uma nova tentativa da MESMA mensagem
+    // reusa o id, e é isso que a torna segura (o servidor não reserva duas vezes).
+    const messageId = crypto.randomUUID();
+    let res: Response | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        res = await fetch('/api/demo/web-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: demoToken, message: text, message_id: messageId }),
+        });
+      } catch (err) {
+        console.warn('[demo-whatsapp] chamada falhou:', (err as Error)?.name);
+        res = null;
+      }
+      const transient = res === null || res.status >= 500;
+      if (!transient || attempt === 1) break;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    }
+
+    if (!res) return addSystem(t.offline);
+    if (res.status === 429) return addSystem(t.busy);
+    if (res.status === 404) {
+      addSystem(t.expired);
+      onRefreshDemo?.();
+      return;
+    }
+    const data: WebChatResponse | null = res.ok ? await res.json().catch(() => null) : null;
+    if (!data?.reply) {
+      console.warn('[demo-whatsapp] sem resposta da IA:', res.status);
+      return addSystem(t.offline);
+    }
+    setMessages((prev) => [
+      ...prev,
+      { role: 'ai', text: data.reply as string, at: agora(), notice: data.test_mode_notice || undefined },
+    ]);
+    if (data.booking) {
+      onRefreshDemo?.();
+      onBooking?.({
+        reservation_id: data.booking.reservation_id,
+        date: data.booking.date,
+        time: data.booking.time,
+        party_size: data.booking.party_size,
+        name: data.booking.customer_name,
+      });
+    }
+  };
+
+  /** Demo de preset (sem linha no banco): IA do /api/demo-chat, nada é gravado. */
+  const sendToPromptChat = async (text: string) => {
+    // Histórico no formato do modelo. 'system' (avisos de indisponibilidade)
+    // fica de fora — não é fala de ninguém.
+    const history = messages
+      .filter((m) => m.role !== 'system')
+      .slice(-10)
+      .map((m) => ({ role: m.role === 'customer' ? 'user' : 'assistant', content: m.text }));
+    const res = await fetch('/api/demo-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: text,
+        history,
+        persona: 'recepcionista',
+        restaurant_id: restaurantId,
+        preset_key: presetKey,
+        lang,
+        context: { restaurantName },
+      }),
+    });
+    const data = await res.json().catch(() => null);
+    if (data?.reply) {
+      setMessages((prev) => [...prev, { role: 'ai', text: data.reply, at: agora() }]);
+      if (data.booking) onBooking?.(data.booking as DemoChatBooking);
+    } else {
+      console.warn('[demo-whatsapp] sem resposta da IA:', data?.error || res.status);
+      addSystem(t.offline);
+    }
+  };
+
   const send = async (raw: string) => {
     const text = raw.trim();
     if (!text || isTyping) return;
@@ -96,38 +215,15 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
     setMessages((prev) => [...prev, { role: 'customer', text, at: agora() }]);
     setIsTyping(true);
 
-    // Histórico no formato do modelo. 'system' (avisos de indisponibilidade)
-    // fica de fora — não é fala de ninguém.
-    const history = messages
-      .filter((m) => m.role !== 'system')
-      .slice(-10)
-      .map((m) => ({ role: m.role === 'customer' ? 'user' : 'assistant', content: m.text }));
-
     try {
-      const res = await fetch('/api/demo-chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: text,
-          history,
-          persona: 'recepcionista',
-          restaurant_id: restaurantId,
-          preset_key: presetKey,
-          lang,
-          context: { restaurantName },
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (data?.reply) {
-        setMessages((prev) => [...prev, { role: 'ai', text: data.reply, at: agora() }]);
-        if (data.booking) onBooking?.(data.booking as DemoChatBooking);
+      if (demoToken) {
+        await sendToRealEngine(text);
       } else {
-        console.warn('[demo-whatsapp] sem resposta da IA:', data?.error || res.status);
-        setMessages((prev) => [...prev, { role: 'system', text: t.offline, at: agora() }]);
+        await sendToPromptChat(text);
       }
     } catch (err) {
       console.warn('[demo-whatsapp] chamada falhou:', (err as Error)?.message);
-      setMessages((prev) => [...prev, { role: 'system', text: t.offline, at: agora() }]);
+      addSystem(t.offline);
     } finally {
       setIsTyping(false);
       inputRef.current?.focus();
@@ -178,6 +274,9 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
                   }`}
                 >
                   {msg.text}
+                  {msg.notice && (
+                    <div className="mt-1 text-[11px] leading-snug text-muted-stone">{msg.notice}</div>
+                  )}
                   <div className={`text-[10px] mt-1 text-right ${msg.role === 'customer' ? 'text-[#6B7C6B]' : 'text-muted-stone'}`}>
                     {msg.at}
                   </div>
@@ -255,6 +354,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
           no telefone do dono, que é o argumento que fecha. */}
       <div className="mt-4">
         <TestarNoMeuWhatsApp
+          demoToken={demoToken}
           restaurantId={restaurantId}
           restaurantName={restaurantName}
           lang={lang}

@@ -11,6 +11,7 @@ const {
 } = require('../../_lib/whatsapp-sessions');
 const { sendTemplateMessage, sendInteractiveButtonMessage } = require('./message-sender');
 const { sendReservationConfirmationEmail } = require('../../_lib/email');
+const { guestSendAllowed, guestEmailDecision } = require('../../_lib/test-mode');
 const { addCustomerToQueue, checkQueuePosition } = require('./waitlist-handler');
 const handoff = require('./handoff');
 const { bookingExternalId } = require('./booking-intent');
@@ -633,8 +634,20 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
         // Kept unused to silence linters:
         void formattedDate; void formattedTime;
 
+        // A test restaurant never sends a guest e-mail; a suppressed send is
+        // silent to the guest and flagged to us in the tool result.
+        let testModeSuppressed = false;
+
         // Send email confirmation if customer provided an email
-        if (customer_email) {
+        const emailGate = customer_email ? await guestEmailDecision(session.restaurant.id) : { allowed: true };
+        if (!emailGate.allowed) {
+          if (emailGate.reason === 'test_mode') {
+            logger.info('Test mode: guest send suppressed');
+            testModeSuppressed = true;
+          } else {
+            logger.warn('Guest send skipped: test mode could not be checked');
+          }
+        } else if (customer_email) {
           try {
             await sendReservationConfirmationEmail({
               customerEmail: customer_email,
@@ -690,7 +703,19 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
         // A Twilio/WAHA guest must not receive a second confirmation from the
         // platform's Meta number. Their normal channel reply follows this tool.
         let confirmationSubmission = 'channel_reply';
-        if (inboundContext.providerName === 'meta') {
+        const buttonGate = inboundContext.providerName === 'meta'
+          ? await guestSendAllowed(session.restaurant.id, customer_phone)
+          : { allowed: true };
+        if (!buttonGate.allowed) {
+          if (buttonGate.reason === 'test_mode') {
+            logger.info('Test mode: guest send suppressed');
+            testModeSuppressed = true;
+            confirmationSubmission = 'suppressed';
+          } else {
+            logger.warn('Guest send skipped: test mode could not be checked');
+            confirmationSubmission = 'failed';
+          }
+        } else if (inboundContext.providerName === 'meta') {
           try {
             const delivery = await sendInteractiveButtonMessage(
               customer_phone,
@@ -724,6 +749,7 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
           // Include phone for potential template use
           customer_phone: customer_phone,
           confirmation_submission: confirmationSubmission,
+          ...(testModeSuppressed ? { test_mode: true } : {}),
         };
       } catch (err) {
         logger.error(' Create error:', err);
@@ -1085,6 +1111,13 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
         const { sendWhatsAppMessage } = require('../../_lib/whatsapp-sender');
         if (inboundContext.providerName !== 'meta' && inboundContext.providerName !== 'twilio') {
           throw new Error('handoff notification unavailable for this WhatsApp provider');
+        }
+        // A test restaurant sends only to its visitor's verified phone.
+        const handoffGate = await guestSendAllowed(restaurante?.id || session.restaurant_id, cfg.manager_phone);
+        if (!handoffGate.allowed) {
+          if (handoffGate.reason === 'test_mode') logger.info('Test mode: guest send suppressed');
+          else logger.warn('Guest send skipped: test mode could not be checked');
+          throw new Error('handoff notification not sent');
         }
         const envio = await sendWhatsAppMessage(
           cfg.manager_phone,

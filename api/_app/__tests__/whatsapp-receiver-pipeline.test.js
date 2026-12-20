@@ -1,6 +1,8 @@
 'use strict';
 
 const mockSessions = new Map();
+const mockVerify = jest.fn(async () => false);
+jest.mock('../_lib/test-mode', () => ({ verifyTestPhoneOnReply: (...a) => mockVerify(...a) }));
 const mockDemoConfigLookup = jest.fn(async () => ({ data: {
   is_demo: true, demo_expires_at: new Date(Date.now() + 86400000).toISOString() }, error: null }));
 jest.mock('../_lib/supabase', () => ({ supabaseAdmin: { schema: () => ({
@@ -593,4 +595,86 @@ test('report PDF send intent is reserved before external delivery', async () => 
   expect(result.handled).toBe(true);
   expect(require('../_lib/channels/inbound-completion').reserveSendAttempt).toHaveBeenCalledTimes(1);
   expect(channel.sendMessage).not.toHaveBeenCalled();
+});
+
+test('a reply on a session bound to a demo asks to verify the test phone for THAT demo', async () => {
+  const previousPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const previousOwnerId = process.env.META_RESTAURANT_ID;
+  const original = mockRestaurants.map(r => ({ ...r }));
+  try {
+    process.env.WHATSAPP_PHONE_NUMBER_ID = '99999999999';
+    delete process.env.META_RESTAURANT_ID;
+    mockRestaurants[0].whatsapp_phone_number_id = null;
+    mockRestaurants[1].whatsapp_phone_number_id = null;
+    const { demoConversationId } = require('../_lib/channels/receiver-identity');
+    const key = `meta:99999999999:${from}`;
+    mockSessions.set(key, { id: key, sender_phone: from, inbound_provider: 'meta',
+      inbound_receiver: '99999999999', restaurant_id: 'demo-id', conversation_history: [],
+      expires_at: new Date(Date.now() + 300000).toISOString(),
+      conversation_id: demoConversationId('demo-id', { picker: mockRestaurants }) });
+    await processMessage(adapter(), message('99999999999', 'verify-demo'));
+    expect(mockVerify).toHaveBeenCalledWith('demo-id', from);
+  } finally {
+    mockRestaurants[0] = original[0];
+    mockRestaurants[1] = original[1];
+    if (previousPhoneId === undefined) delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    else process.env.WHATSAPP_PHONE_NUMBER_ID = previousPhoneId;
+    if (previousOwnerId === undefined) delete process.env.META_RESTAURANT_ID;
+    else process.env.META_RESTAURANT_ID = previousOwnerId;
+  }
+});
+
+test('a message that resolves to a house, not the demo, never asks to verify the demo', async () => {
+  await processMessage(adapter(), message('11111111111', 'verify-house'));
+  expect(mockVerify).toHaveBeenCalledWith('house-a', from);
+  expect(mockVerify).not.toHaveBeenCalledWith('demo-id', expect.anything());
+});
+
+describe('verification is skipped when it must not count', () => {
+  const previousPhoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const previousOwnerId = process.env.META_RESTAURANT_ID;
+  const original = mockRestaurants.map(r => ({ ...r }));
+  const bindDemo = () => {
+    process.env.WHATSAPP_PHONE_NUMBER_ID = '99999999999';
+    delete process.env.META_RESTAURANT_ID;
+    mockRestaurants[0].whatsapp_phone_number_id = null;
+    mockRestaurants[1].whatsapp_phone_number_id = null;
+    const { demoConversationId } = require('../_lib/channels/receiver-identity');
+    const key = `meta:99999999999:${from}`;
+    mockSessions.set(key, { id: key, sender_phone: from, inbound_provider: 'meta',
+      inbound_receiver: '99999999999', restaurant_id: 'demo-id', conversation_history: [],
+      expires_at: new Date(Date.now() + 300000).toISOString(),
+      conversation_id: demoConversationId('demo-id', { picker: mockRestaurants }) });
+  };
+  afterEach(() => {
+    mockRestaurants[0] = original[0];
+    mockRestaurants[1] = original[1];
+    if (previousPhoneId === undefined) delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    else process.env.WHATSAPP_PHONE_NUMBER_ID = previousPhoneId;
+    if (previousOwnerId === undefined) delete process.env.META_RESTAURANT_ID;
+    else process.env.META_RESTAURANT_ID = previousOwnerId;
+  });
+
+  test('an opt-out reply (handled by the keyword step) does not verify', async () => {
+    bindDemo();
+    require('../_services/whatsapp/keyword-handler').handleKeyword.mockResolvedValueOnce(true);
+    const inbound = { ...message('99999999999', 'optout'), text: 'STOP' };
+    await processMessage(adapter(), inbound);
+    expect(mockVerify).not.toHaveBeenCalled();
+  });
+
+  test('a normal text reply still verifies', async () => {
+    bindDemo();
+    await processMessage(adapter(), message('99999999999', 'normal'));
+    expect(mockVerify).toHaveBeenCalledWith('demo-id', from);
+  });
+
+  test('a provider that is not a real WhatsApp provider never verifies', async () => {
+    bindDemo();
+    const other = { ...adapter(), providerName: 'web' };
+    const result = await processMessage(other, message('99999999999', 'web'));
+    // Today the identity check already rejects it; the provider guard is a second lock.
+    expect(result.skipped).toBe('invalid_receiver');
+    expect(mockVerify).not.toHaveBeenCalled();
+  });
 });

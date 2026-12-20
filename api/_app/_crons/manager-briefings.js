@@ -153,10 +153,12 @@ module.exports = async (req, res) => {
             supabaseAdmin
               .from('reservations')
               .select('id', { count: 'exact', head: true })
+              .eq('is_test', false)
               .eq('restaurant_id', config.id),
             supabaseAdmin
               .from('reservations')
               .select('id', { count: 'exact', head: true })
+              .eq('is_test', false)
               .eq('restaurant_id', config.id)
               .eq('date', todayStr),
           ]);
@@ -253,6 +255,7 @@ module.exports = async (req, res) => {
             const { data: weekReservations } = await supabaseAdmin
               .from('reservations')
               .select('date, status')
+              .eq('is_test', false)
               .eq('restaurant_id', config.id)
               .gte('date', weekAgo)
               .order('date');

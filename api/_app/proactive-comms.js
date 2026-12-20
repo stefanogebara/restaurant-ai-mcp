@@ -22,6 +22,7 @@ const { verifyAuth } = require('./_lib/auth');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
 const { createSecureLogger } = require('./_lib/secure-logger');
+const { guestSendAllowed } = require('./_lib/test-mode');
 const { sendWhatsAppMessage, isWhatsAppConfigured } = require('./_lib/whatsapp-sender');
 
 const logger = createSecureLogger('proactive-comms-api');
@@ -219,6 +220,23 @@ async function handlePost(req, res, restaurantId, user) {
       success: false,
       error: 'whatsapp_not_configured',
       message: 'WhatsApp sender is not configured for this environment.',
+    });
+  }
+
+  // A test restaurant messages only its visitor's verified phone.
+  const gate = await guestSendAllowed(restaurantId, item.customer_phone);
+  if (!gate.allowed && gate.reason !== 'test_mode') {
+    // Could not tell: the answer of a temporary send failure; the item stays approved.
+    logger.warn('Guest send skipped: test mode could not be checked');
+    return res.status(502).json({ success: false, error: 'send_failed' });
+  }
+  if (!gate.allowed) {
+    logger.info('Test mode: guest send suppressed');
+    return res.status(409).json({
+      success: false,
+      error: 'test_mode',
+      test_mode: true,
+      message: 'This is a test restaurant: messages go only to the verified test phone.',
     });
   }
 

@@ -461,6 +461,16 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
             </span>
           )}
           <CustomerTierBadge tier={reservation.customer_tier} visitCount={reservation.visit_count} compact />
+          {/* Demo: separa o exemplo que veio pronto da reserva feita no teste.
+              Restaurante real não tem nenhuma das duas marcas e não mostra chip. */}
+          {(reservation.is_seed || reservation.is_test) && (
+            <span
+              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium ${chipClassesForStatus('neutral')}`}
+              data-testid="reservation-test-chip"
+            >
+              {reservation.is_seed ? tl('seedChip', 'example') : tl('testChip', 'test')}
+            </span>
+          )}
           {reservation.source && reservation.source !== 'seatable' && (() => {
             // Previously the source rendered as raw uppercase (e.g. "WA",
             // "WHATSAPP_AI") which read as a cryptic acronym to hosts. Map

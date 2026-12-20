@@ -100,4 +100,23 @@ describe('getUpcomingReservations — o filtro de "hoje e daqui pra frente"', ()
       jest.useRealTimers();
     }
   });
+
+  // O painel do demo marca "exemplo" e "teste" a partir destes dois campos.
+  test('pede is_test e is_seed ao banco e devolve os dois em cada reserva', async () => {
+    mockOrder2.mockResolvedValueOnce({
+      data: [
+        { id: 'a', reservation_id: 'R-A', date: '2026-08-26', time: '20:00', is_test: true, is_seed: true },
+        { id: 'b', reservation_id: 'R-B', date: '2026-08-26', time: '21:00', is_test: true, is_seed: false },
+        { id: 'c', reservation_id: 'R-C', date: '2026-08-26', time: '22:00' }, // restaurante real: colunas nulas/ausentes
+      ],
+      error: null,
+    });
+    const out = await getUpcomingReservations('r-1', 'America/Sao_Paulo');
+    expect(mockSelect.mock.calls[0][0]).toMatch(/\bis_test\b.*\bis_seed\b/);
+    expect(out.reservations.map((r) => [r.is_test, r.is_seed])).toEqual([
+      [true, true],
+      [true, false],
+      [false, false],
+    ]);
+  });
 });

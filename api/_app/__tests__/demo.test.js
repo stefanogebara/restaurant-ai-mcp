@@ -438,6 +438,26 @@ describe('GET ?action=session', () => {
     expect(body.tables).toBeDefined();
     expect(body.reservations).toBeDefined();
     expect(body.daysLeft).toBeGreaterThan(0);
+    expect(body.test_phone_verified).toBe(false);
+  });
+
+  test('test_phone_verified reflects the reply and never exposes the phone or the timestamp', async () => {
+    const config = {
+      id: 'demo-rest-1', restaurant_name: 'Bella Cucina', demo_token: 'valid-token-abc',
+      demo_expires_at: new Date(Date.now() + 5 * 86400000).toISOString(),
+      demo_test_phone_verified_at: '2026-12-20T10:00:00Z',
+    };
+    const gtSingle = jest.fn().mockResolvedValue({ data: config, error: null });
+    mockFrom.mockReturnValue({ select: jest.fn().mockReturnValue({
+      eq: jest.fn().mockReturnValue({ gt: jest.fn().mockReturnValue({ single: gtSingle }) }) }) });
+    mockSchema.mockReturnValue({ from: mockFrom });
+    getAllTables.mockResolvedValue({ success: true, tables: [] });
+    getUpcomingReservations.mockResolvedValue({ success: true, reservations: [] });
+    const res = makeRes();
+    await handler({ method: 'GET', query: { action: 'session', token: 'valid-token-abc' }, headers: {} }, res);
+    const body = res.json.mock.calls[0][0];
+    expect(body.test_phone_verified).toBe(true);
+    expect(JSON.stringify(body)).not.toMatch(/demo_test_phone/);
   });
 
   // Regressão 25/ago (#79): a sessão chamava getUpcomingReservations SEM o
