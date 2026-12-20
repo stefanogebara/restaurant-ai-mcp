@@ -132,6 +132,12 @@ In test mode, outbound WhatsApp (confirmation, reminder, any template) is sent *
 
 1. Validate the token; the row must be `is_demo = true` and still exist. **Expiry does not block promotion.** After day 7 the three test doors close, but the page still loads with the visitor's test history and "Ficar com ela", until the cleanup cron removes the row (about day 37). This keeps today's rule that sign-up works on day 8 (`complete.js:337-339`) and avoids a second row.
 2. If the account already owns a real restaurant, stop with a clear message (the unique rule "one real restaurant per user" stays).
+   **Who may promote** (decided by Stefano, 20 December 2026):
+   - A test restaurant the visitor made themselves: whoever holds the link.
+   - A test restaurant made by the prospecting agent (`criarPreviaDemo`, `api/_app/_lib/prospecting/prospect-demo.js:259`): **only the lead's phone.** "Ficar com ela" works only when the verified phone of 5.6 is the WhatsApp number the agent wrote to for that lead. A forwarded link can be tested but cannot take the restaurant.
+   - Today such a row is tied to its lead only by a placeholder e-mail (`previa+<lead id prefix>@seatable.one`). The row gets an explicit `prospect_lead_id` at creation, and the check reads the lead's contacted number from `prospect_leads` (the builder confirms which column holds the number the agent actually wrote to; `phone` can be a landline).
+   - If the phones do not match, or the lead has no usable mobile, the page offers "Criar a minha": a new self-made test restaurant from the same Google place. The preview row stays as it is for the lead.
+   - The fixed preview (no row, no token; `prospect-demo.js:240`) stays outside this flow.
 3. Take the missing required fields from the confirmation sheet (phone, e-mail, country).
 4. One database function, atomic: set the owner, `is_demo = false`, a real slug, clear the demo token and expiry, delete every test artefact of this restaurant (see below), and keep the tables and every confirmed setting.
 5. Then run the existing setup steps against the same row, with the existing scorecard and recovery: WhatsApp registry, own voice agent, knowledge base, subscription.
@@ -162,7 +168,7 @@ Events, one per step: restaurant created → cards confirmed → first chat book
 | 1 | Test bookings | `is_test` exists; the web chat runs on `processWithAI`; a chat booking shows on the demo panel with "teste"; no guest message or report counts it. |
 | 2 | No message to a stranger | The single send rule of 5.6 with its test. Ships with or before phase 1. |
 | 3 | Browser call in the demo | "Ligar" works before login, with limits. |
-| 4 | Promotion | Login promotes the same row; a guard test proves no second row and no test data in the real panel. |
+| 4 | Promotion | Login promotes the same row; a guard test proves no second row and no test data in the real panel; a prospecting preview is refused for any phone but the lead's. |
 | 5 | Confirmation cards | The cards of 5.2 step 2 write to the row. |
 | 6 | Checklist and clean-up | The two-item checklist; funnel events; later, removal of `convert` and the copy code. |
 
@@ -182,6 +188,8 @@ Phase 4 is the centre. Phases 1 to 3 already improve the demo if the work stops 
 7. A phone counts as the visitor's only after it replies on WhatsApp.
 8. A web-chat booking carries the verified phone or a non-dialable placeholder; the engine's phone rule does not change.
 9. An expired test restaurant can still be promoted until the cleanup removes it; only the test doors close.
+
+**Decided by Stefano:** approach A (19 December); a prospecting preview can be kept only by the lead's phone (20 December).
 2. Login comes after the tests, at "Ficar com ela".
 3. The shared test agent is the first choice; a lazy per-restaurant agent is the fallback.
 4. The column `is_demo` keeps its name.
