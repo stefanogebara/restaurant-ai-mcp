@@ -38,6 +38,7 @@ module.exports = {
   'demo-chat': () => require('./demo-chat'),
   'demo-conversation': () => require('./demo-conversation'),
   'demo-send-whatsapp': () => require('./demo-send-whatsapp'),
+  'demo-voice-session': () => require('./demo-voice-session'),
   'demo/index': () => require('./demo/index'),
   'deposit-config': () => require('./deposit-config'),
   'elevenlabs-agent-cleanup': () => require('./elevenlabs-agent-cleanup'),

@@ -1,0 +1,88 @@
+/**
+ * GET /api/demo/voice-session?token=<demo_token>
+ *
+ * Dá ao navegador de um restaurante de teste (demo) o que ele precisa para
+ * iniciar uma chamada de voz com o ÚNICO agente de teste compartilhado do
+ * ElevenLabs: URL assinada, ajustes por chamada (prompt, primeira frase,
+ * idioma) e uma variável secreta que leva o token às ferramentas.
+ *
+ * Fica inerte (503) até existirem ELEVENLABS_TEST_AGENT_ID e
+ * ELEVENLABS_TEST_TOOL_SECRET. Nunca devolve o id do restaurante nem o
+ * segredo das ferramentas, e nunca registra o token.
+ */
+const { supabaseAdmin } = require('./_lib/supabase');
+const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
+const { setInternalCors, handlePreflight } = require('./_lib/cors');
+const { createSecureLogger } = require('./_lib/secure-logger');
+const { buildPersonaPrompt, buildFirstMessage } = require('./_lib/persona-prompt-builder');
+
+const logger = createSecureLogger('DemoVoiceSession');
+
+module.exports = async function handler(req, res) {
+  setInternalCors(req, res);
+  if (handlePreflight(req, res)) return;
+
+  if (req.method !== 'GET') {
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const agentId = process.env.ELEVENLABS_TEST_AGENT_ID;
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  if (!agentId || !process.env.ELEVENLABS_TEST_TOOL_SECRET || !apiKey) {
+    return res.status(503).json({ error: 'Voice test agent not configured' });
+  }
+
+  if (await checkAndApplyRateLimit(req, res, 'demo-voice')) return;
+
+  const token = req.query?.token;
+  if (!token || typeof token !== 'string' || token.length > 200) {
+    return res.status(404).json({ error: 'Demo not found' });
+  }
+
+  let config;
+  try {
+    const { data, error } = await supabaseAdmin
+      .schema('restaurant')
+      .from('restaurant_config')
+      .select('*')
+      .eq('demo_token', token)
+      .eq('is_demo', true)
+      .maybeSingle();
+    if (error) throw error;
+    config = data;
+  } catch (err) {
+    logger.error('Demo lookup failed', { error: err?.message || String(err) });
+    return res.status(500).json({ error: 'Internal error' });
+  }
+
+  const expired = config?.demo_expires_at && new Date(config.demo_expires_at) <= new Date();
+  if (!config || expired) {
+    return res.status(404).json({ error: 'Demo not found' });
+  }
+
+  try {
+    const url = `https://api.elevenlabs.io/v1/convai/conversation/get_signed_url?agent_id=${encodeURIComponent(agentId)}`;
+    const response = await fetch(url, { method: 'GET', headers: { 'xi-api-key': apiKey } });
+    if (!response.ok) {
+      logger.error('ElevenLabs signed URL request failed', { status: response.status });
+      return res.status(502).json({ error: 'Failed to get signed URL from ElevenLabs' });
+    }
+    const { signed_url } = await response.json();
+
+    const language = String(config.agent_language || 'pt').toLowerCase().split('-')[0];
+    return res.json({
+      signed_url,
+      overrides: {
+        agent: {
+          prompt: { prompt: buildPersonaPrompt(config, { channel: 'voice', language }) },
+          firstMessage: buildFirstMessage(config, language),
+          language,
+        },
+      },
+      dynamic_variables: { secret__test_token: token },
+    });
+  } catch (err) {
+    logger.error('Voice session error', { error: err?.message || String(err) });
+    return res.status(500).json({ error: 'Internal error' });
+  }
+};

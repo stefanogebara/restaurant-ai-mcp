@@ -66,6 +66,13 @@ const RATE_LIMITS = {
     message: 'Too many demo creation attempts. Please try again in 15 minutes.',
   },
 
+  // Sessão de voz do agente de teste compartilhado (cada sessão abre uma chamada paga)
+  'demo-voice': {
+    windowMs: 60 * 1000,
+    maxRequests: 3,
+    message: 'Too many voice sessions. Please wait a minute.',
+  },
+
   // Tight limit for public enumeration endpoints (booking-qr, identify-restaurant)
   public_enumeration: {
     windowMs: 60 * 1000,      // 1 minute
