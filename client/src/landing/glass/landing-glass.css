@@ -110,14 +110,14 @@
 /* --------------------------------------------------------------- o herói */
 .lgx-hero { min-height: 100svh; }
 .lgx-hero .lgx-veil { background:
-  radial-gradient(60% 74% at 0% 100%, rgba(8, 6, 5, 0.88) 0%, rgba(8, 6, 5, 0.6) 44%, rgba(8, 6, 5, 0) 100%),
+  radial-gradient(66% 82% at 0% 100%, rgba(8, 6, 5, 0.92) 0%, rgba(8, 6, 5, 0.7) 46%, rgba(8, 6, 5, 0) 100%),
   linear-gradient(180deg, rgba(8, 6, 5, 0.34) 0%, rgba(8, 6, 5, 0) 22%, rgba(8, 6, 5, 0) 58%, rgba(8, 6, 5, 0.42) 100%); }
 .lgx-hero h1, .lgx-hero .lgx-sub { text-shadow: 0 2px 30px rgba(8, 6, 5, 0.45); }
 .lgx-hero .lgx-body { display: grid; grid-template-columns: minmax(0, 1fr) 492px; align-items: end; gap: 48px; min-height: 100svh; padding: 120px var(--lgx-gutter) clamp(28px, 6vh, 64px); }
 .lgx-hero h1 { font-size: clamp(3rem, 7vw, 6.4rem); line-height: 0.95; letter-spacing: -0.025em; max-width: 11ch; }
 .lgx-sub { margin-top: 22px !important; max-width: 470px; color: var(--lgx-ink-2); font-size: clamp(1.02rem, 1.35vw, 1.18rem); line-height: 1.45; text-wrap: pretty; }
 .lgx-act { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 30px; }
-.lgx-live { display: flex; flex-direction: column; height: 348px; padding: 24px; border-radius: var(--lgx-r-panel); }
+.lgx-live { display: flex; flex-direction: column; height: 312px; padding: 24px; border-radius: var(--lgx-r-panel); }
 .lgx-live .lgx-cap { font-size: 14.5px; }
 .lgx-live .lgx-msg { font-size: 17px; padding: 12px 16px; }
 .lgx-live .lgx-msg--ai small { font-size: 13.5px; }
@@ -158,6 +158,12 @@
 .lgx-frame > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .lgx-frame--tall { aspect-ratio: 4 / 5; max-height: 780px; justify-self: end; width: 100%; }
 .lgx-frame--tall > img { object-position: 50% 30%; }
+/* A foto das 18h12 sangra até a borda direita da tela, em altura cheia: outra escala que a da ligação. */
+@media (min-width: 861px) {
+  .lgx-chap .lgx-frame--tall { aspect-ratio: auto; height: min(88svh, 880px); max-height: none; margin-right: calc(-1 * (var(--lgx-gutter) + max(0px, (100vw - 1440px) / 2))); width: auto; justify-self: stretch; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .lgx-chap .lgx-frame--tall > img { object-position: 50% 42%; }
+  .lgx-chap .lgx-frame--tall .lgx-chat { right: calc(var(--lgx-gutter) + max(0px, (100vw - 1440px) / 2)); max-width: 560px; }
+}
 
 .lgx-chat { position: absolute; left: 20px; right: 20px; bottom: 20px; display: flex; flex-direction: column; max-height: calc(100% - 40px); padding: 18px; border-radius: var(--lgx-r-panel); }
 
@@ -218,7 +224,7 @@
 .lgx-pin[data-state='warn'] i, .lgx-picked[data-state='warn'] .lgx-cap i { background: var(--lgx-warn); }
 .lgx-pin[data-state='late'] i, .lgx-picked[data-state='late'] .lgx-cap i { background: var(--lgx-late); }
 .lgx-pin[data-state='free'] i, .lgx-picked[data-state='free'] .lgx-cap i { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7); }
-.lgx-rail { pointer-events: auto; align-self: flex-end; margin-top: auto; width: min(100%, 340px); padding: 18px 20px 10px; border-radius: var(--lgx-r-panel); }
+.lgx-rail { pointer-events: auto; align-self: flex-start; margin-top: auto; width: min(100%, 340px); padding: 18px 20px 10px; border-radius: var(--lgx-r-panel); }
 .lgx-picked { animation: lgx-pop 420ms var(--lgx-spring) both; }
 .lgx-picked strong { display: block; margin-top: 10px; font-family: 'Instrument Serif', Georgia, serif; font-size: 26px; font-weight: 400; line-height: 1.1; }
 .lgx-picked p { margin-top: 6px; min-height: 2.7em; color: var(--lgx-ink-2); font-size: 14px; line-height: 1.35; }
@@ -232,8 +238,8 @@
 /* ---------------------------------------------------------- o fechamento */
 .lgx-close { min-height: 100svh; }
 .lgx-close { background: #0a0908; }
-.lgx-close .lgx-ground img { transform-origin: 63% 48%; transform: translateX(22%) scale(1.7); }
-.lgx-close .lgx-veil { background: linear-gradient(90deg, rgba(8, 6, 5, 0.96) 0%, rgba(8, 6, 5, 0.9) 34%, rgba(8, 6, 5, 0.3) 56%, rgba(8, 6, 5, 0) 74%), linear-gradient(180deg, rgba(8, 6, 5, 0.3) 0%, rgba(8, 6, 5, 0) 30%, rgba(8, 6, 5, 0.6) 100%); }
+.lgx-close .lgx-ground img { object-position: 100% 50%; }
+.lgx-close .lgx-veil { background: linear-gradient(180deg, rgba(8, 6, 5, 0.3) 0%, rgba(8, 6, 5, 0) 30%, rgba(8, 6, 5, 0.45) 100%); }
 .lgx-close .lgx-body { display: flex; flex-direction: column; min-height: 100svh; padding: 120px var(--lgx-gutter) 28px; }
 .lgx-end { margin: auto 0; display: flex; flex-direction: column; align-items: flex-start; }
 .lgx-end h2 { font-size: clamp(2.8rem, 6vw, 5.6rem); line-height: 0.98; letter-spacing: -0.02em; max-width: 12ch; }
@@ -248,18 +254,21 @@
 .lgx-foot a:hover { color: var(--lgx-ink); }
 
 /* ------------------------------------------------------------- a espinha */
-.lgx-spine { position: fixed; z-index: 15; right: 16px; top: 50%; translate: 0 -50%; display: grid; gap: 2px; padding: 8px 10px; border-radius: 18px; background: rgba(24, 18, 15, 0.72); -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); box-shadow: var(--lgx-rim); opacity: 0; pointer-events: none; transition: opacity 500ms var(--lgx-ease); }
+.lgx-spine { position: fixed; z-index: 15; right: 10px; top: 50%; translate: 0 -50%; display: grid; gap: 2px; padding: 8px 8px; border-radius: 18px; background: rgba(24, 18, 15, 0.72); -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); box-shadow: var(--lgx-rim); opacity: 0; pointer-events: none; transition: opacity 500ms var(--lgx-ease); }
 .lgx-spine[data-on] { opacity: 1; pointer-events: auto; }
 .lgx-spine button { display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 28px; padding: 0; border: 0; background: none; color: rgba(255, 255, 255, 0.5); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; transition: color 300ms var(--lgx-ease); }
 .lgx-spine button i { width: 10px; height: 1.5px; border-radius: 1px; background: currentColor; transition: width 400ms var(--lgx-spring); }
 .lgx-spine button:hover, .lgx-spine button[aria-current] { color: #fff; }
 .lgx-spine button[aria-current] i { width: 18px; }
-.lgx-spine button:not([aria-current]) { font-size: 0; gap: 0; }
+/* Recolhida, a régua é só traços e cabe inteira na margem; a hora aparece ao passar o mouse. */
+.lgx-spine button { font-size: 0; gap: 0; }
 .lgx-spine:hover button { font-size: 12px; gap: 8px; }
 
 /* ---------------------------------------------------------------- telas */
 @media (max-width: 1240px) { .lgx-spine { display: none; } }
 @media (max-width: 1100px) {
+  /* Cartão mais estreito: as mensagens quebram em duas linhas e precisam de altura. */
+  .lgx-live { height: 356px; }
   .lgx-hero .lgx-body { grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; }
 }
 @media (max-width: 860px) {
@@ -280,6 +289,8 @@
   .lgx-chap { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 72px 16px; }
   .lgx-frame { border-radius: 28px; }
   .lgx-frame--tall { aspect-ratio: 9 / 13; max-height: none; }
+  /* No telefone o cartão cobre a metade de baixo: a foto sobe para o rosto e o telefone ficarem à vista. */
+  .lgx-frame--tall > img { transform: translateY(-21%) scale(1.22); }
   .lgx-chat, .lgx-brief { left: 12px; right: 12px; bottom: 12px; width: auto; }
   .lgx-chat { max-height: 58%; }
   .lgx-talk { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 72px 16px; }
@@ -305,18 +316,18 @@
   .lgx-room .lgx-rail { order: 3; margin: 16px 16px 0; }
   .lgx-pin { height: 40px; font-size: 12.5px; padding: 0 13px 0 11px; }
   /* A faixa do telefone mostra o lado direito da planta, onde estão as três mesas marcadas. */
-  .lgx-photo { margin-left: calc(var(--w) * -0.62); }
-  .lgx-pin:nth-of-type(1) { translate: -88% -50%; }
-  .lgx-pin:nth-of-type(3) { translate: -40% -50%; }
-  .lgx-close .lgx-ground img { transform: scale(1.5); object-position: 63% 50%; }
-  .lgx-close .lgx-veil { background: linear-gradient(180deg, rgba(8, 6, 5, 0.8) 0%, rgba(8, 6, 5, 0.84) 46%, rgba(8, 6, 5, 0.3) 66%, rgba(8, 6, 5, 0.86) 100%); }
+  .lgx-photo { margin-left: calc(var(--w) * -0.66); }
+  /* No telefone a pílula só nomeia a mesa; o detalhe aparece no painel abaixo ao tocar. */
+  .lgx-pin span { display: none; }
+  .lgx-close .lgx-ground img { inset: auto 0 0 0; height: 58%; object-position: 74% 50%; }
+  .lgx-close .lgx-veil { background: linear-gradient(180deg, rgba(10, 9, 8, 1) 0%, rgba(10, 9, 8, 1) 40%, rgba(10, 9, 8, 0) 58%, rgba(8, 6, 5, 0.5) 100%); }
+  .lgx-hero .lgx-ground img, .lgx-hero .lgx-ground video { object-position: 60% 50%; }
   .lgx-close .lgx-body { min-height: 100svh; }
   .lgx-end { margin: 0 0 auto; padding-top: 6vh; }
   .lgx-end { align-items: stretch; text-align: center; }
   .lgx-end h2 { margin: 0 auto; }
   .lgx-foot { justify-content: center; }
   .lgx-close .lgx-body { padding-top: 96px; padding-left: 16px; padding-right: 16px; }
-  .lgx-pin[data-wide] { display: none; }
   .lgx-rail { align-self: stretch; width: auto; }
   .lgx-ask { flex-wrap: wrap; height: auto; padding: 6px; border-radius: 30px; }
   .lgx-ask input { flex-basis: 100%; height: 52px; padding: 0 16px; text-align: center; }
