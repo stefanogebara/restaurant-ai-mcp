@@ -105,6 +105,31 @@ describe('DemoWhatsAppSim — demo com token', () => {
     expect(onBooking).toHaveBeenCalledTimes(1);
   });
 
+  // 20/12/2026: em produção o motor real respondia 500 para todo demo e o chat
+  // ficava em "IA indisponível". Agora o visitante recebe o chat antigo.
+  it('5xx nas duas tentativas: cai no chat antigo (/api/demo-chat) e a conversa segue', async () => {
+    fetchMock.mockImplementation((url: string) => (url === '/api/demo/web-chat'
+      ? jsonResponse(500, { error: 'Internal error' })
+      : jsonResponse(200, { reply: 'Abrimos às 18h.', booking: null })));
+    render(<DemoWhatsAppSim restaurantName="Cantina" lang="pt-BR" restaurantId="r1" demoToken="tok-1" />);
+    type('Que horas vocês abrem?');
+    expect(await screen.findByText('Abrimos às 18h.', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.queryByText(/IA indisponível agora/)).toBeNull();
+    const urls = fetchMock.mock.calls.map((c) => c[0]);
+    expect(urls).toEqual(['/api/demo/web-chat', '/api/demo/web-chat', '/api/demo-chat']);
+    const fallback = lastBody(2);
+    expect(fallback).toMatchObject({ message: 'Que horas vocês abrem?', persona: 'recepcionista', restaurant_id: 'r1' });
+    expect(fallback).not.toHaveProperty('token');
+  });
+
+  it('5xx e o chat antigo também falha: avisa que a IA está indisponível', async () => {
+    fetchMock.mockImplementation(() => jsonResponse(500, { error: 'Internal error' }));
+    render(<DemoWhatsAppSim restaurantName="Cantina" lang="pt-BR" restaurantId="r1" demoToken="tok-1" />);
+    type('Mesa pra 4');
+    expect(await screen.findByText(/IA indisponível agora/, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
   it('429 mostra a linha de "muitas mensagens", sem tentar de novo e sem texto cru', async () => {
     fetchMock.mockImplementation(() => jsonResponse(429, { error: 'Daily message limit reached for this demo.' }));
     render(<DemoWhatsAppSim restaurantName="Cantina" lang="pt-BR" demoToken="tok-1" />);

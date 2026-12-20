@@ -150,6 +150,14 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
     }
 
     if (!res) return addSystem(t.offline);
+    // 20/12/2026: o motor real caiu em produção para todo demo (o banco
+    // recusava a sessão do canal web) e o chat ficou em "IA indisponível".
+    // Se o motor real falhar (5xx, já com a nova tentativa), o visitante
+    // recebe a resposta do chat antigo: nada é gravado, mas a conversa segue.
+    if (res.status >= 500) {
+      console.warn('[demo-whatsapp] motor real indisponível, usando o chat antigo:', res.status);
+      return sendToPromptChat(text);
+    }
     if (res.status === 429) return addSystem(t.busy);
     if (res.status === 404) {
       addSystem(t.expired);
