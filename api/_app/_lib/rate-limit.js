@@ -66,6 +66,13 @@ const RATE_LIMITS = {
     message: 'Too many demo creation attempts. Please try again in 15 minutes.',
   },
 
+  // Chat web de um restaurante de teste, no motor real do WhatsApp (mesmo limite de 'chat')
+  'demo-web-chat': {
+    windowMs: 60 * 1000,
+    maxRequests: 10,
+    message: 'Too many chat requests. Please wait a moment.',
+  },
+
   // Sessão de voz do agente de teste compartilhado (cada sessão abre uma chamada paga)
   'demo-voice': {
     windowMs: 60 * 1000,

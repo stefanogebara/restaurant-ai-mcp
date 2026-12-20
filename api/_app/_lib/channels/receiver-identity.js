@@ -11,6 +11,7 @@ function normalizedReceiver(provider, raw) {
     return /^[1-9]\d{8,14}$/.test(digits) ? `+${digits}` : null;
   }
   if (provider === 'waha') return /^[\w-]{1,80}$/.test(value) ? value : null;
+  if (provider === 'web') return value === 'web' ? value : null;
   return null;
 }
 
