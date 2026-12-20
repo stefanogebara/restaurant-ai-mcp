@@ -321,7 +321,7 @@ test('inboundIdentity accepts web/web and rejects web with another receiver', �
 - [ ] **Step 1:** Update both scripts: after the chat books, assert that the reservation exists in the panel with the "teste" chip, on the date the visitor asked for, and that a second identical send makes no second row.
 - [ ] **Step 2:** Run both full suites, open the Part C pull request, merge on green, promote main.
 - [ ] **Step 3:** Run both scripts against production (they create a real demo and spend LLM calls; see the README). Expected: all steps green.
-- [ ] **Step 4 (with Stefano's phone):** on a fresh demo, type his mobile in "No meu WhatsApp", book in the web chat **before** replying → no confirmation arrives. Reply on WhatsApp, book again → the confirmation arrives on his phone only.
+- [ ] **Step 4 (with Stefano's phone):** on a fresh demo, type his mobile in "No meu WhatsApp", book in the web chat **before** replying → no confirmation arrives, and the chat shows the "Em produção…" line. Reply on WhatsApp with a normal sentence, then book **in that WhatsApp conversation** → the booking appears on the panel with "teste" and the confirmation arrives on his phone only. *(Reworded 20/12: the web chat never sends; see README section 10.)* Also check: a tap on the template's quick-reply button alone does not verify the phone.
 - [ ] **Step 5:** Record the results in the spec (`README.md`, a "Phase 1 and 2 result" line) and in project memory.
 
 ---
