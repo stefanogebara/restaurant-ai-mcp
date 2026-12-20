@@ -32,6 +32,7 @@ const { getSessionByPhone } = require('./_lib/whatsapp-sessions');
 const { createSecureLogger } = require('./_lib/secure-logger');
 const { sendConfirmationVoiceNote } = require('./_services/whatsapp/voice-note-trigger');
 const { isSharedToolAuth, readSharedContext, identifySharedRestaurant, resolveSharedRestaurant } = require('./_lib/shared-voice-binding');
+const { isTestAgentAuth, resolveTestRestaurant } = require('./_lib/voice-test-agent');
 const { ACTIONS: GUEST_ACTIONS, guestIdentity, guestProof, runGuestAction } = require('./_lib/shared-voice-guest');
 
 const logger = createSecureLogger('ElevenLabs');
@@ -61,6 +62,8 @@ module.exports = async (req, res) => {
   let authenticatedRestaurantId = null;
   const usesRestaurantSecret = authHeader.startsWith('el_whsec_');
   const sharedAuthenticated = isSharedToolAuth(req);
+  // Shared browser "test agent": its own secret, valid only for test restaurants.
+  const testAgentAuthenticated = !sharedAuthenticated && isTestAgentAuth(req);
 
   // Path 1: HMAC signature (standard ElevenLabs webhooks)
   if (!usesRestaurantSecret && signature && webhookSecret) {
@@ -119,7 +122,7 @@ module.exports = async (req, res) => {
     authenticated = true;
   }
 
-  if (sharedAuthenticated) authenticated = true;
+  if (sharedAuthenticated || testAgentAuthenticated) authenticated = true;
 
   // Path 3 REMOVED (SEC-CRIT-01): Previously allowed unauthenticated access
   // via restaurant_id + action query params. ElevenLabs agents must use
@@ -142,6 +145,41 @@ module.exports = async (req, res) => {
   const claimsSharedLine = calledPhoneHints.some(isSharedPlatformPhone);
   if ((claimsSharedAgent || claimsSharedLine) && !sharedAuthenticated) {
     return res.status(403).json({ error: 'Shared agent requires scoped tool authentication' });
+  }
+
+  if (testAgentAuthenticated) {
+    // Sibling of the shared-line branch: the restaurant comes only from the
+    // test token header, never from an id the model wrote.
+    const action = req.query?.action || req.body?.action;
+    if (!['get_current_datetime', 'check_availability', 'create_reservation', 'get_wait_time'].includes(action)) {
+      return res.status(403).json({ error: 'Action not available to the test agent' });
+    }
+    let restaurant;
+    try {
+      restaurant = await resolveTestRestaurant(req);
+    } catch (error) {
+      if (error.message === 'Test restaurant not found') {
+        return res.status(404).json({ error: 'Test restaurant not found' });
+      }
+      logger.error('Test agent restaurant lookup failed');
+      return res.status(503).json({ error: 'Restaurant configuration unavailable' });
+    }
+    const claimedIds = [req.query?.restaurant_id, req.query?.restaurantId, req.body?.restaurant_id, req.body?.restaurantId];
+    if (claimedIds.some(id => id !== undefined && id !== restaurant.id)) {
+      return res.status(403).json({ error: 'Restaurant scope mismatch' });
+    }
+    // Until a per-recipient send rule exists, a test-agent booking sends no guest
+    // message: the booking engine skips WhatsApp when whatsapp_enabled is false,
+    // and with no customer_email the e-mail confirmation below cannot fire.
+    req.restaurant = { ...restaurant, whatsapp_enabled: false };
+    authenticatedRestaurantId = restaurant.id;
+    for (const source of [req.body, req.query]) {
+      if (source && typeof source === 'object') delete source.customer_email;
+    }
+    const conversationId = req.headers['x-conversation-id'];
+    req.voiceBookingContext = {
+      conversationId: typeof conversationId === 'string' && /^[A-Za-z0-9_-]{6,128}$/.test(conversationId) ? conversationId : undefined,
+    };
   }
 
   if (sharedAuthenticated) {

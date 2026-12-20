@@ -55,6 +55,13 @@ jest.mock('../_lib/phone-readback', () => {
   return { ...actual, gateReservationStored: jest.fn(async () => null) };
 });
 
+// The test agent's secret check is real; only the database lookup is replaced.
+const mockResolveTestRestaurant = jest.fn();
+jest.mock('../_lib/voice-test-agent', () => ({
+  ...jest.requireActual('../_lib/voice-test-agent'),
+  resolveTestRestaurant: (...a) => mockResolveTestRestaurant(...a),
+}));
+
 jest.mock('../_lib/supabase', () => ({
   supabaseAdmin: {
     from: mockFrom,
@@ -1834,5 +1841,125 @@ describe('ElevenLabs agent definition', () => {
     const p = buildPersonaPrompt({ restaurant_name: 'X', agent_language: 'pt-BR' }, { channel: 'voice' });
     expect(p).toContain('confirmed: true');
     expect(p).not.toContain('Before create_reservation, read back');
+  });
+});
+
+describe('Test agent (shared browser agent, test restaurants only)', () => {
+  const TEST_SECRET = 't'.repeat(40);
+  const TEST_RESTAURANT = { id: 'demo-rest-1', is_demo: true, restaurant_name: 'Cantina Teste', agent_language: 'pt-BR', whatsapp_enabled: true };
+  const baseHeaders = { authorization: `Bearer ${TEST_SECRET}`, 'x-test-token': 'tok', 'x-conversation-id': 'conv_abc123' };
+  const booking = {
+    date: '2026-12-30', time: '19:00', party_size: 2, customer_name: 'Marcos Teste', customer_phone: '11 99900 2121',
+  };
+  const phoneReadback = require('../_lib/phone-readback');
+  const readBackStore = require('../_lib/readback-store');
+  const actual = jest.requireActual('../_lib/phone-readback');
+  const { sendReservationConfirmationEmail } = require('../_lib/email');
+
+  const send = async ({ action, body = {}, query = {}, headers = baseHeaders, method = 'POST' }) => {
+    const req = mockReq({ method, body: method === 'POST' ? { action, ...body } : {}, query: method === 'POST' ? query : { action, ...query }, headers });
+    const res = mockRes();
+    await handler(req, res);
+    return { req, res, json: res.json.mock.calls[0]?.[0], status: res.status.mock.calls[0]?.[0] };
+  };
+
+  beforeEach(() => {
+    process.env.ELEVENLABS_TEST_TOOL_SECRET = TEST_SECRET;
+    mockResolveTestRestaurant.mockReset().mockResolvedValue({ ...TEST_RESTAURANT });
+  });
+  afterEach(() => { delete process.env.ELEVENLABS_TEST_TOOL_SECRET; });
+
+  test('inert while the secret is unset: the test Bearer is refused', async () => {
+    delete process.env.ELEVENLABS_TEST_TOOL_SECRET;
+    const { status } = await send({ action: 'get_current_datetime' });
+    expect(status).toBe(403);
+    expect(mockResolveTestRestaurant).not.toHaveBeenCalled();
+  });
+
+  test('test agent: lookup_reservation is refused with 403', async () => {
+    for (const action of ['lookup_reservation', 'modify_reservation', 'cancel_reservation', 'get_customer_info', 'identify_restaurant']) {
+      const { status } = await send({ action });
+      expect(status).toBe(403);
+    }
+    expect(mockLookupReservation).not.toHaveBeenCalled();
+  });
+
+  test('test agent: a restaurant_id for another restaurant is refused with 403', async () => {
+    const inBody = await send({ action: 'check_availability', body: { restaurant_id: 'rest-other', date: '2026-12-30', time: '19:00', party_size: 2 } });
+    expect(inBody.status).toBe(403);
+    const inQuery = await send({ action: 'check_availability', query: { restaurant_id: 'rest-other' } });
+    expect(inQuery.status).toBe(403);
+    expect(mockCheckAvailability).not.toHaveBeenCalled();
+  });
+
+  test('test agent: a token that is not a live test restaurant is refused with 404 and nothing runs', async () => {
+    mockResolveTestRestaurant.mockRejectedValue(new Error('Test restaurant not found'));
+    const { status } = await send({ action: 'create_reservation', body: booking });
+    expect(status).toBe(404);
+    expect(mockCreateReservation).not.toHaveBeenCalled();
+  });
+
+  test('test agent: an allowed action runs on the resolved restaurant, with the conversation binding', async () => {
+    const { status, req } = await send({ action: 'check_availability', body: { restaurant_id: TEST_RESTAURANT.id, date: '2026-12-30', time: '19:00', party_size: 2 } });
+    expect(status).not.toBe(403);
+    expect(req.authenticatedRestaurantId).toBe(TEST_RESTAURANT.id);
+    expect(req.restaurant.id).toBe(TEST_RESTAURANT.id);
+    expect(req.voiceBookingContext).toEqual({ conversationId: 'conv_abc123' });
+    expect(mockCheckAvailability.mock.calls[0][0]).toBe(TEST_RESTAURANT.id);
+  });
+
+  test('test agent: a malformed conversation id is not bound', async () => {
+    const { req } = await send({ action: 'get_current_datetime', headers: { ...baseHeaders, 'x-conversation-id': 'a b' } });
+    expect(req.voiceBookingContext.conversationId).toBeUndefined();
+  });
+
+  describe('create_reservation', () => {
+    beforeEach(() => {
+      readBackStore._reset(null);
+      phoneReadback.gateReservationStored.mockImplementation(actual.gateReservationStored);
+    });
+    afterEach(() => phoneReadback.gateReservationStored.mockImplementation(async () => null));
+
+    test('test agent: create_reservation returns the server read-back first', async () => {
+      const { json } = await send({ action: 'create_reservation', body: booking });
+      expect(mockCreateReservation).not.toHaveBeenCalled();
+      expect(json.needs_confirmation).toBe(true);
+      expect(json.read_back).toContain('Marcos Teste');
+    });
+
+    test('after the read-back, the spoken phone is accepted and the booking is made', async () => {
+      await send({ action: 'create_reservation', body: booking });
+      const { json } = await send({ action: 'create_reservation', body: { ...booking, confirmed: true } });
+      expect(json.success).toBe(true);
+      expect(mockCreateReservation).toHaveBeenCalledTimes(1);
+      const [restaurantId, restaurant, params, context] = mockCreateReservation.mock.calls[0];
+      expect(restaurantId).toBe(TEST_RESTAURANT.id);
+      expect(params.customer_phone).toBe('+5511999002121');
+      expect(context).toEqual({ conversationId: 'conv_abc123' });
+      expect(restaurant.id).toBe(TEST_RESTAURANT.id);
+    });
+
+    test('safety: the booking engine gets whatsapp_enabled false, so no WhatsApp confirmation can go out', async () => {
+      await send({ action: 'create_reservation', body: booking });
+      await send({ action: 'create_reservation', body: { ...booking, confirmed: true } });
+      expect(mockCreateReservation.mock.calls[0][1].whatsapp_enabled).toBe(false);
+      // The resolved row itself said true: the branch overrides it.
+      expect(TEST_RESTAURANT.whatsapp_enabled).toBe(true);
+    });
+
+    test('safety: no confirmation e-mail goes out, whatever the model sends as customer_email', async () => {
+      const withEmail = { ...booking, customer_email: 'estranho@example.test' };
+      await send({ action: 'create_reservation', body: withEmail, query: { customer_email: 'estranho@example.test' } });
+      await send({ action: 'create_reservation', body: { ...withEmail, confirmed: true }, query: { customer_email: 'estranho@example.test' } });
+      expect(mockCreateReservation).toHaveBeenCalledTimes(1);
+      expect(mockCreateReservation.mock.calls[0][2].customer_email).toBeUndefined();
+      expect(sendReservationConfirmationEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  test('the test Bearer does not open the per-restaurant or legacy paths', async () => {
+    delete process.env.ELEVENLABS_TEST_TOOL_SECRET;
+    const { status } = await send({ action: 'check_availability', headers: { authorization: `Bearer ${TEST_SECRET}` } });
+    expect(status).toBe(403);
   });
 });

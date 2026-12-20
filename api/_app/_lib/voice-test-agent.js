@@ -1,0 +1,51 @@
+/**
+ * Autenticação e resolução das chamadas de ferramenta do agente de teste
+ * compartilhado do ElevenLabs (chamada de voz pelo navegador, só para
+ * restaurantes de teste).
+ *
+ * O agente envia `Authorization: Bearer <ELEVENLABS_TEST_TOOL_SECRET>` e o
+ * cabeçalho `x-test-token: <demo_token>`. O restaurante vem SEMPRE do token,
+ * nunca de um id escrito pelo modelo. Inerte enquanto o segredo não existe.
+ * Nunca registra o token nem o segredo.
+ */
+const { supabaseAdmin } = require('./supabase');
+const { getRestaurantById } = require('./restaurant-loader');
+const { bearerEquals } = require('./secure-compare');
+
+const MAX_TOKEN_LENGTH = 200;
+
+function isTestAgentAuth(req) {
+  const secret = process.env.ELEVENLABS_TEST_TOOL_SECRET;
+  return typeof secret === 'string' && secret.length >= 32 &&
+    !secret.startsWith('el_whsec_') &&
+    secret !== process.env.CRON_SECRET &&
+    secret !== process.env.ELEVENLABS_WEBHOOK_SECRET &&
+    secret !== process.env.ELEVENLABS_SHARED_TOOL_SECRET &&
+    bearerEquals(req.headers?.authorization, secret);
+}
+
+async function resolveTestRestaurant(req) {
+  const token = req.headers?.['x-test-token'];
+  if (typeof token !== 'string' || !token || token.length > MAX_TOKEN_LENGTH) {
+    throw new Error('Test restaurant not found');
+  }
+  // A validade fica na consulta: demo_expires_at nulo não passa.
+  const { data, error } = await supabaseAdmin
+    .schema('restaurant')
+    .from('restaurant_config')
+    .select('id')
+    .eq('demo_token', token)
+    .eq('is_demo', true)
+    .gt('demo_expires_at', new Date().toISOString())
+    .maybeSingle();
+  if (error) throw error;
+  if (!data?.id) throw new Error('Test restaurant not found');
+
+  const restaurant = await getRestaurantById(data.id);
+  if (!restaurant || restaurant.id !== data.id || restaurant.is_demo !== true) {
+    throw new Error('Test restaurant not found');
+  }
+  return restaurant;
+}
+
+module.exports = { isTestAgentAuth, resolveTestRestaurant };
