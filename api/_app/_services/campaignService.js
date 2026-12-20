@@ -11,6 +11,7 @@
 const { supabaseAdmin } = require('../_lib/supabase');
 const { sendWhatsAppMessage, sendTemplateMessage } = require('../_lib/whatsapp-sender');
 const { createSecureLogger } = require('../_lib/secure-logger');
+const { guestSendAllowed } = require('../_lib/test-mode');
 
 const logger = createSecureLogger('CampaignService');
 
@@ -275,6 +276,20 @@ async function sendCampaignBatch(campaignId, batchSize = 10, restaurantId = null
   for (const recipient of recipients) {
     const customerName = recipient.customer_name || '';
     let result;
+
+    // A test restaurant messages only its visitor's verified phone. A
+    // suppressed recipient is closed as failed, or the batch would return
+    // it forever and the campaign would never complete.
+    const gate = await guestSendAllowed(campaign.restaurant_id, recipient.customer_phone);
+    if (!gate.allowed) {
+      logger.info('Test mode: guest send suppressed');
+      await supabaseAdmin
+        .from('campaign_recipients')
+        .update({ status: 'failed', error: 'Not sent: test mode' })
+        .eq('id', recipient.id)
+        .eq('restaurant_id', campaign.restaurant_id);
+      continue;
+    }
 
     if (campaign.channel === 'whatsapp' && campaign.whatsapp_template_name) {
       // Build body parameters: all templates use {{1}}=name, {{2}}=restaurant

@@ -1,6 +1,11 @@
 const mockBookGuestReservation = jest.fn(async () => ({ success: true, status: 'created', data: { id: 'reservation-row' } }));
 const mockSendTemplateMessage = jest.fn(async () => ({ success: true }));
 
+// Test mode is covered in envio-em-modo-teste.test.js; here every guest send is allowed.
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => ({ allowed: true }),
+  guestEmailAllowed: async () => true,
+}));
 jest.mock('../_lib/supabase', () => ({
   getReservations: jest.fn(async () => ({ success: true, data: { records: [] } })),
   canAccommodateParty: jest.fn(async () => ({ can_accommodate: true, table_ids: ['table-1'] })),

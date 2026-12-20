@@ -12,6 +12,7 @@
 const { supabaseAdmin } = require('../_lib/supabase');
 const { sendWhatsAppMessage, isWhatsAppConfigured } = require('../_lib/whatsapp-sender');
 const { createSecureLogger } = require('../_lib/secure-logger');
+const { guestSendAllowed } = require('../_lib/test-mode');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { isCronEnabled } = require('../_lib/cron-config');
 const { bearerEquals } = require('../_lib/secure-compare');
@@ -127,6 +128,13 @@ async function sendPendingSurveys() {
         '',
         'Voce tambem pode enviar um comentario apos a nota.',
       ].join('\n');
+
+      // A test restaurant surveys only its visitor's verified phone.
+      const gate = await guestSendAllowed(restaurant.id, svc.customer_phone);
+      if (!gate.allowed) {
+        logger.info('Test mode: guest send suppressed');
+        continue;
+      }
 
       const result = await sendWhatsAppMessage(phone, message);
 

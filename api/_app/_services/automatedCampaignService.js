@@ -16,6 +16,7 @@
 const { supabaseAdmin } = require('../_lib/supabase');
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { sendCampaignEmail } = require('./campaignEmailTemplates');
+const { guestEmailAllowed } = require('../_lib/test-mode');
 
 const logger = createSecureLogger('AutomatedCampaignService');
 
@@ -141,6 +142,11 @@ async function sendAutomatedMessage({
 
   // Send via email (WhatsApp can be added later)
   if (channel === 'email' && customerEmail) {
+    // A test restaurant never e-mails a guest.
+    if (!(await guestEmailAllowed(restaurantId))) {
+      logger.info('Test mode: guest send suppressed');
+      return false;
+    }
     const result = await sendCampaignEmail({
       triggerType,
       customerEmail,
@@ -484,4 +490,6 @@ module.exports = {
   // pos-visita, e ela consulta OUTRA tabela que a do laco. Testa-la via
   // processAllTriggers exigiria montar restaurante, config e automacoes.
   buscarEmailsPorTelefone,
+  // Exportado para teste: e o ponto onde o modo de teste barra o e-mail ao cliente.
+  sendAutomatedMessage,
 };

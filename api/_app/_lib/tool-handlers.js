@@ -15,6 +15,7 @@
  */
 
 const { createSecureLogger } = require('./secure-logger');
+const { guestSendAllowed } = require('./test-mode');
 const logger = createSecureLogger('ToolHandlers');
 
 // ============================================================================
@@ -426,7 +427,17 @@ async function createReservation(restaurantId, restaurant, params, trustedContex
     // Honor an explicit owner opt-out before tracking or contacting WhatsApp.
     // Older internal callers without this flag retain their existing behavior.
     let whatsappResult;
+    let testModeSuppressed = false;
     if (restaurant.whatsapp_enabled !== false) {
+      const normalizedPhone = customer_phone.startsWith('+') ? customer_phone : `+${customer_phone}`;
+      // A test restaurant sends only to its visitor's verified phone.
+      const gate = await guestSendAllowed(restaurantId, normalizedPhone);
+      if (!gate.allowed) {
+        logger.info('Test mode: guest send suppressed');
+        testModeSuppressed = true;
+      }
+    }
+    if (restaurant.whatsapp_enabled !== false && !testModeSuppressed) {
       const normalizedPhone = customer_phone.startsWith('+') ? customer_phone : `+${customer_phone}`;
       let confirmationTimeout;
       whatsappResult = await Promise.race([
@@ -465,7 +476,8 @@ async function createReservation(restaurantId, restaurant, params, trustedContex
       success: true,
       reservation_id: reservationId,
       restaurant_name: restaurantName,
-      message: confirmationMessage
+      message: confirmationMessage,
+      ...(testModeSuppressed ? { test_mode: true } : {})
     };
   } catch (error) {
     logger.error('CreateReservation Error:', error);

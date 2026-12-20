@@ -18,6 +18,7 @@ const { trackUsage } = require('./_lib/usage-tracking');
 const { sendReservationConfirmationEmail, sendNewBookingAlertEmail } = require('./_lib/email');
 const { sendNewBookingAlertWhatsApp, sendReservationConfirmation, isWhatsAppConfigured } = require('./_lib/whatsapp-sender');
 const { createSecureLogger } = require('./_lib/secure-logger');
+const { guestSendAllowed, guestEmailAllowed } = require('./_lib/test-mode');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { sanitizeStringXSS } = require('./_lib/validation');
 const { validateReservation: validateReservationRules } = require('./_lib/reservation-validator');
@@ -667,7 +668,10 @@ async function handleCreateReservation(req, res) {
     // doesn't lose the race with Lambda shutdown either.
     trackUsage(restaurant_id, 'portal_booking'),
   ];
-  if (customer_email) {
+  // A test restaurant never e-mails a guest and WhatsApps only the verified phone.
+  const guestEmailOk = customer_email ? await guestEmailAllowed(restaurant_id) : false;
+  if (customer_email && !guestEmailOk) logger.info('Test mode: guest send suppressed');
+  if (customer_email && guestEmailOk) {
     notifications.push(sendReservationConfirmationEmail({
       customerEmail: customer_email.trim(),
       customerName: sanitizedName,
@@ -705,7 +709,13 @@ async function handleCreateReservation(req, res) {
       time,
     }).catch(err => logger.error('[Portal] Owner WhatsApp alert failed:', err.message)));
   }
-  if (restaurant.whatsapp_enabled && isWhatsAppConfigured() && customer_phone) {
+  const guestWhatsAppOk = restaurant.whatsapp_enabled && isWhatsAppConfigured() && customer_phone
+    ? (await guestSendAllowed(restaurant_id, customer_phone.trim())).allowed
+    : false;
+  if (restaurant.whatsapp_enabled && isWhatsAppConfigured() && customer_phone && !guestWhatsAppOk) {
+    logger.info('Test mode: guest send suppressed');
+  }
+  if (guestWhatsAppOk) {
     notifications.push(sendReservationConfirmation(customer_phone.trim(), {
       customerName: sanitizedName,
       restaurantName: restaurant.restaurant_name,

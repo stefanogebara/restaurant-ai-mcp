@@ -20,6 +20,7 @@ const { supabaseAdmin } = require('../_lib/supabase');
 const { sendWhatsAppMessage, isWhatsAppConfigured } = require('../_lib/whatsapp-sender');
 const { generateUpsellMessage, buildFallbackMessage } = require('../_lib/upsell-generator');
 const { createSecureLogger } = require('../_lib/secure-logger');
+const { guestSendAllowed } = require('../_lib/test-mode');
 const { initSentry } = require('../_lib/sentry');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { isCronEnabled } = require('../_lib/cron-config');
@@ -202,6 +203,16 @@ module.exports = async (req, res) => {
         }
 
         const { reservation_id, customer_name, customer_phone, party_size, time } = reservation;
+        // A test restaurant upsells only its visitor's verified phone. Asked
+        // before the AI call so a suppressed guest costs no model tokens.
+        const gate = await guestSendAllowed(restaurantId, customer_phone);
+        if (!gate.allowed) {
+          logger.info('Test mode: guest send suppressed');
+          results.skipped++;
+          await logToUpsellMessages(restaurantId, reservation_id, customer_phone, null, null, 'skipped');
+          continue;
+        }
+
         const lang = detectLangFromPhone(customer_phone);
         const history = historyMap[customer_phone] || {};
         const ltv = ltvMap[customer_phone] || {};

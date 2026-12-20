@@ -10,6 +10,7 @@
 const twilio = require('twilio');
 const { supabaseAdmin } = require('../_lib/supabase');
 const { createSecureLogger } = require('../_lib/secure-logger');
+const { guestSendAllowed } = require('../_lib/test-mode');
 const { initSentry, captureMessage } = require('../_lib/sentry');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { getLocalDate } = require('../_lib/timezone');
@@ -230,6 +231,15 @@ module.exports = async (req, res) => {
           status: 'failed',
           error: 'Reminder template SID not configured'
         });
+        continue;
+      }
+
+      // A test restaurant reminds only its visitor's verified phone.
+      const gate = await guestSendAllowed(restaurant_id, customer_phone);
+      if (!gate.allowed) {
+        logger.info('Test mode: guest send suppressed');
+        results.skipped++;
+        results.details.push({ reservation_id, status: 'skipped', reason: 'test_mode' });
         continue;
       }
 

@@ -80,6 +80,13 @@ const mockSchemaFromSingle = jest.fn(() =>
   })
 );
 
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed ? { allowed: true } : { allowed: false, reason: 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed,
+}));
 jest.mock('../_lib/whatsapp-sender', () => ({
   isWhatsAppConfigured: (...args) => mockIsWhatsAppConfigured(...args),
   sendReservationConfirmation: (...args) => mockSendReservationConfirmation(...args),
@@ -480,6 +487,24 @@ describe('WhatsApp confirmation', () => {
         language: 'pt',
       })
     );
+  });
+
+  test('test mode: a test restaurant guest gets no WhatsApp confirmation, and the booking still succeeds', async () => {
+    mockSchemaFromSingle.mockResolvedValueOnce({ data: null, error: null });
+    mockSchemaFromSingle.mockResolvedValueOnce({
+      data: { whatsapp_enabled: true, restaurant_name: 'Test Restaurant', agent_language: 'pt' },
+      error: null,
+    });
+    mockIsWhatsAppConfigured.mockReturnValue(true);
+    mockGuestAllowed = false;
+    try {
+      const { req, res } = mockReqRes({ action: 'create', body: validCreateBody });
+      await handler(req, res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(mockSendReservationConfirmation).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+    }
   });
 
   test('falls back to SMS when WhatsApp send fails', async () => {

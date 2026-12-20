@@ -18,6 +18,13 @@ const mockUpload = jest.fn();
 const mockCreateSignedUrl = jest.fn();
 const mockSendWhatsAppAudioMessage = jest.fn();
 
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed ? { allowed: true } : { allowed: false, reason: 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed,
+}));
 jest.mock('../_lib/supabase', () => ({
   supabaseAdmin: {
     storage: {
@@ -121,6 +128,18 @@ describe('sendVoiceNote', () => {
       '+5511999999999',
       'https://storage.example.com/signed/audio.mp3'
     );
+  });
+
+  it('test mode: a test restaurant guest gets no voice note and no TTS call', async () => {
+    mockGuestAllowed = false;
+    try {
+      const result = await sendVoiceNote(VALID_PARAMS);
+      expect(result).toEqual(expect.objectContaining({ success: false, suppressed: true }));
+      expect(mockFetch).not.toHaveBeenCalled();
+      expect(mockSendWhatsAppAudioMessage).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+    }
   });
 
   it('should return error when TTS API fails', async () => {

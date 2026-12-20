@@ -3,6 +3,13 @@ const mockSendWhatsAppMessage = jest.fn();
 const mockIsWhatsAppConfigured = jest.fn();
 const mockLogCronRun = jest.fn();
 
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed ? { allowed: true } : { allowed: false, reason: 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed,
+}));
 jest.mock('../_lib/whatsapp-sender', () => ({
   sendWhatsAppMessage: (...args) => mockSendWhatsAppMessage(...args),
   isWhatsAppConfigured: () => mockIsWhatsAppConfigured(),
@@ -175,6 +182,36 @@ describe('pre-reservation-upsell cron', () => {
     expect(res.status).toHaveBeenCalledWith(200);
     expect(mockSendWhatsAppMessage).toHaveBeenCalledTimes(1);
     expect(mockSendWhatsAppMessage).toHaveBeenCalledWith('+1555000001', expect.any(String));
+  });
+
+  it('test mode: a test restaurant guest gets no upsell and costs no AI call', async () => {
+    const { generateUpsellMessage } = require('../_lib/upsell-generator');
+    setTableData('restaurant_config', [
+      {
+        id: 'r1',
+        restaurant_name: 'Bella Italia',
+        restaurant_profile: { signature_dishes: [{ name: 'Pasta', description: 'Fresh' }] },
+        notification_preferences: { pre_reservation_upsell: true },
+      },
+    ]);
+    setTableData('reservations', [
+      { id: '1', reservation_id: 'res-001', customer_name: 'Alice', customer_phone: '+1555000001', date: '2026-03-15', time: '20:00', party_size: 2 },
+    ]);
+    setTableData('upsell_messages_log', []);
+    setTableData('customer_history', []);
+    setTableData('customer_ltv', []);
+    setTableData('manager_memory', []);
+
+    mockGuestAllowed = false;
+    try {
+      const res = mockRes();
+      await handler(mockReq('Bearer test-secret'), res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+      expect(generateUpsellMessage).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+    }
   });
 
   it('skips reservations that were already sent (dedup)', async () => {

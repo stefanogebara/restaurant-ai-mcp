@@ -15,6 +15,13 @@ process.env.TWILIO_TEMPLATE_RESERVATION_REMINDER = 'HX-test-template';
 
 // ── Twilio mock ──────────────────────────────────────────────────────────────
 const mockMessagesCreate = jest.fn().mockResolvedValue({ sid: 'SM-test-123' });
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed ? { allowed: true } : { allowed: false, reason: 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed,
+}));
 jest.mock('twilio', () => () => ({
   messages: { create: (...args) => mockMessagesCreate(...args) },
 }));
@@ -241,6 +248,31 @@ describe('send-reminders: happy path', () => {
     expect(json.success).toBe(true);
     expect(json.reminders_sent).toBe(1);
     expect(json.reminders_failed).toBe(0);
+  });
+
+  test('test mode: a test restaurant guest gets no reminder', async () => {
+    mockReservations = [
+      {
+        reservation_id: 'RES-T', restaurant_id: 'rest-t',
+        customer_name: 'Visitante', customer_phone: '+15550030',
+        date: mockTodayUTC, time: '19:30', party_size: 2, status: 'confirmed',
+        ml_risk_level: null, intervention_taken: false,
+      },
+    ];
+    mockRestaurantInfoRows = [{ id: 'rest-t', restaurant_name: 'Casa Teste' }];
+    mockMessagesCreate.mockClear();
+
+    mockGuestAllowed = false;
+    try {
+      const { req, res } = mockReqRes();
+      await handler(req, res);
+      const json = res.json.mock.calls[0][0];
+      expect(json.reminders_sent).toBe(0);
+      expect(json.reminders_skipped).toBe(1);
+      expect(mockMessagesCreate).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+    }
   });
 
   test('passes correct template variables to Twilio', async () => {

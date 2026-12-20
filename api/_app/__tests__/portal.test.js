@@ -91,6 +91,14 @@ jest.mock('../_lib/whatsapp-sender', () => ({
   isWhatsAppConfigured: () => mockIsWhatsAppConfigured,
 }));
 
+// Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
+// send is allowed unless a test sets mockGuestAllowed to false.
+var mockGuestAllowed = true;
+jest.mock('../_lib/test-mode', () => ({
+  guestSendAllowed: async () => (mockGuestAllowed ? { allowed: true } : { allowed: false, reason: 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed,
+}));
+
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({
     info: jest.fn(),
@@ -850,6 +858,57 @@ describe('Portal: reserve - email confirmation', () => {
       reservationId: 'RES-TEST-123',
       partySize: 2,
     }));
+  });
+
+  test('test mode: a test restaurant guest gets no e-mail and no WhatsApp, the owner alerts still go, the booking succeeds', async () => {
+    setupSuccessfulReserve({ whatsapp_enabled: true, whatsapp_phone_number: '+5511900000000' });
+    mockGuestAllowed = false;
+    try {
+      const { req, res } = createMockReqRes({
+        method: 'POST',
+        body: {
+          action: 'reserve',
+          restaurant_id: 'r1',
+          customer_name: 'Email User',
+          customer_phone: '+5511999999999',
+          customer_email: 'estranho@example.com',
+          party_size: 2,
+          date: '2027-04-01',
+          time: '19:00',
+        },
+      });
+      await handler(req, res);
+      await new Promise(resolve => setTimeout(resolve, 20));
+
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(mockSendReservationConfirmationEmail).not.toHaveBeenCalled();
+      expect(mockSendReservationConfirmation).not.toHaveBeenCalled();
+      expect(mockSendNewBookingAlertEmail).toHaveBeenCalledTimes(1);
+      expect(mockSendNewBookingAlertWhatsApp).toHaveBeenCalledTimes(1);
+    } finally {
+      mockGuestAllowed = true;
+    }
+  });
+
+  test('a real restaurant guest still gets the e-mail and the WhatsApp confirmation', async () => {
+    setupSuccessfulReserve({ whatsapp_enabled: true, whatsapp_phone_number: '+5511900000000' });
+    const { req, res } = createMockReqRes({
+      method: 'POST',
+      body: {
+        action: 'reserve',
+        restaurant_id: 'r1',
+        customer_name: 'Email User',
+        customer_phone: '+5511999999999',
+        customer_email: 'user@example.com',
+        party_size: 2,
+        date: '2027-04-01',
+        time: '19:00',
+      },
+    });
+    await handler(req, res);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(mockSendReservationConfirmationEmail).toHaveBeenCalledTimes(1);
+    expect(mockSendReservationConfirmation).toHaveBeenCalledWith('+5511999999999', expect.any(Object));
   });
 
   test('calls sendNewBookingAlertEmail to notify restaurant owner', async () => {

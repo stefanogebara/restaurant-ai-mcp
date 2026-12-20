@@ -33,6 +33,7 @@ const { createSecureLogger } = require('./_lib/secure-logger');
 const { sendConfirmationVoiceNote } = require('./_services/whatsapp/voice-note-trigger');
 const { isSharedToolAuth, readSharedContext, identifySharedRestaurant, resolveSharedRestaurant } = require('./_lib/shared-voice-binding');
 const { isTestAgentAuth, resolveTestRestaurant } = require('./_lib/voice-test-agent');
+const { guestEmailAllowed } = require('./_lib/test-mode');
 const { ACTIONS: GUEST_ACTIONS, guestIdentity, guestProof, runGuestAction } = require('./_lib/shared-voice-guest');
 
 const logger = createSecureLogger('ElevenLabs');
@@ -168,14 +169,10 @@ module.exports = async (req, res) => {
     if (claimedIds.some(id => id !== undefined && id !== restaurant.id)) {
       return res.status(403).json({ error: 'Restaurant scope mismatch' });
     }
-    // Until a per-recipient send rule exists, a test-agent booking sends no guest
-    // message: the booking engine skips WhatsApp when whatsapp_enabled is false,
-    // and with no customer_email the e-mail confirmation below cannot fire.
-    req.restaurant = { ...restaurant, whatsapp_enabled: false };
+    // No special suppression here: every guest send asks test-mode.js, so the
+    // WhatsApp confirmation goes only to the verified phone and e-mail never.
+    req.restaurant = restaurant;
     authenticatedRestaurantId = restaurant.id;
-    for (const source of [req.body, req.query]) {
-      if (source && typeof source === 'object') delete source.customer_email;
-    }
     const conversationId = req.headers['x-conversation-id'];
     req.voiceBookingContext = {
       conversationId: typeof conversationId === 'string' && /^[A-Za-z0-9_-]{6,128}$/.test(conversationId) ? conversationId : undefined,
@@ -710,7 +707,12 @@ async function handleCreateReservation(req, res) {
         // booking ever got its e-mail (audit 2026-11-11, F5). Awaited with a 2 s
         // cap: an un-awaited send dies when the function freezes after replying.
         const { sendReservationConfirmationEmail } = require('./_lib/email');
-        if (customer_email) {
+        let emailAllowed = true;
+        if (customer_email && !(await guestEmailAllowed(restaurant.id))) {
+          logger.info('Test mode: guest send suppressed');
+          emailAllowed = false;
+        }
+        if (customer_email && emailAllowed) {
           let emailTimer;
           try {
             await Promise.race([
