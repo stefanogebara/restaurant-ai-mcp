@@ -640,7 +640,7 @@
     "checkIn": "Check-in",
     "cancel": "Cancelar",
     "details": "Detalhes",
-    "restaurantNotFound": "Restaurante Não Encontrado",
+    "restaurantNotFound": "Restaurante não encontrado",
     "restaurantNotFoundDesc": "O restaurante que você procura não existe ou não está aceitando reservas online.",
     "closedToday": "Fechado hoje",
     "cuisine": "Culinária",
@@ -1893,7 +1893,7 @@
     "december": "Dezembro"
   },
   "notFound": {
-    "preTitle": "Esta mesa está vazia 🍽️",
+    "preTitle": "Esta mesa está vazia",
     "title": "Página não encontrada",
     "description": "A página que você está procurando não existe ou foi movida. Vamos te acomodar de volta no salão.",
     "goHome": "Ir para o início",
@@ -2555,7 +2555,11 @@
       "contact": "Contato",
       "tryFree": "Teste grátis",
       "signIn": "Entrar",
-      "getStarted": "Começar"
+      "getStarted": "Começar",
+      "product": "Produto",
+      "seeMyRestaurant": "Ver meu restaurante",
+      "aria": "Principal",
+      "home": "Seatable, início"
     },
     "demo": {
       "label": "Demo ao Vivo",

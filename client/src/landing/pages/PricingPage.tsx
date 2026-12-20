@@ -14,7 +14,7 @@
 import { useEffect } from 'react';
 import ThiingsIcon from '../../components/common/ThiingsIcon';
 import { useTranslation } from 'react-i18next';
-import LandingNav from '../components/LandingNav';
+import SiteNav, { SITE_NAV_OFFSET } from '../../components/site/SiteNav';
 import PricingSection from '../components/PricingSection';
 import Footer from '../components/Footer';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
@@ -31,7 +31,8 @@ export default function PricingPage() {
 
   return (
     <div className="min-h-screen text-deep-charcoal font-sans selection:bg-burgundy selection:text-white overflow-x-hidden">
-      <LandingNav />
+      <SiteNav showLanguage />
+      <div aria-hidden="true" className={SITE_NAV_OFFSET} />
 
       {/* Trust strip — the LGPD / encryption / human-support reassurance the
           Brazilian SMB owner always asks about right before seeing prices. */}

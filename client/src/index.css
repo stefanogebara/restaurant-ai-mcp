@@ -360,3 +360,14 @@ elevenlabs-convai::part(widget) {
     background: #FAFAF9;
   }
 }
+
+/* Calculadora de no-show: o polegar do controle deslizante era o azul padrão do
+   navegador, uma cor fria num sistema quente. Agora é branco com borda burgundy. */
+.calculator-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; border: 2px solid #9F1239; box-shadow: 0 1px 3px rgba(28, 25, 23, 0.2); cursor: pointer;
+}
+.calculator-slider::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; border: 2px solid #9F1239; box-shadow: 0 1px 3px rgba(28, 25, 23, 0.2); cursor: pointer;
+}

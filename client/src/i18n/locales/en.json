@@ -640,7 +640,7 @@
     "checkIn": "Check In",
     "cancel": "Cancel",
     "details": "Details",
-    "restaurantNotFound": "Restaurant Not Found",
+    "restaurantNotFound": "Restaurant not found",
     "restaurantNotFoundDesc": "The restaurant you are looking for does not exist or is not accepting online reservations.",
     "closedToday": "Closed today",
     "cuisine": "Cuisine",
@@ -1892,7 +1892,7 @@
     "december": "December"
   },
   "notFound": {
-    "preTitle": "This table is empty 🍽️",
+    "preTitle": "This table is empty",
     "title": "Page not found",
     "description": "The page you're looking for doesn't exist or has been moved. Let's get you back to your seat.",
     "goHome": "Go Home",
@@ -2549,7 +2549,11 @@
       "contact": "Contact",
       "tryFree": "Try free demo",
       "signIn": "Sign in",
-      "getStarted": "Get Started"
+      "getStarted": "Get Started",
+      "product": "Product",
+      "seeMyRestaurant": "See my restaurant",
+      "aria": "Main",
+      "home": "Seatable home"
     },
     "demo": {
       "label": "Live Demo",

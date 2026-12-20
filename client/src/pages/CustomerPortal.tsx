@@ -181,11 +181,11 @@ export default function CustomerPortal() {
         <div className="max-w-[520px] w-full">
           {/* Header */}
           <div className="text-center mb-10">
-            <h1 className="font-serif text-[32px] font-medium text-deep-charcoal tracking-tight mb-2">
+            <h1 className="font-serif text-[32px] text-deep-charcoal tracking-tight mb-2">
               {t('reservations.manageTitle')}
             </h1>
             <p className="text-[15px] text-warm-stone font-light">
-              {t('reservations.enterReservationId')}. {t('reservations.enterPhoneNumber')}.
+              {t('reservations.lookupSubtitle')}
             </p>
           </div>
 
