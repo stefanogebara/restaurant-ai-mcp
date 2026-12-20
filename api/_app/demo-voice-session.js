@@ -39,7 +39,8 @@ module.exports = async function handler(req, res) {
   if (await checkAndApplyRateLimit(req, res, 'demo-voice')) return;
 
   const token = req.query?.token;
-  if (!token || typeof token !== 'string' || token.length > 200) {
+  // demo_token is a uuid column: another shape cannot match a row and makes the database error.
+  if (typeof token !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) {
     return res.status(404).json({ error: 'Demo not found' });
   }
 

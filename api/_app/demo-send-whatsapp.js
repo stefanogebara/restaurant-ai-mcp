@@ -96,7 +96,8 @@ module.exports = async function handler(req, res) {
     code: 'DEMO_NOT_FOUND',
     error: 'Demo não encontrado.',
   });
-  if (!token || typeof token !== 'string' || token.length > 200) return naoEncontrado();
+  // demo_token é uuid: outro formato não casa com linha nenhuma e o banco responde com erro (500 em 20/12).
+  if (typeof token !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) return naoEncontrado();
   let demo = null;
   try {
     const { data, error } = await supabaseAdmin

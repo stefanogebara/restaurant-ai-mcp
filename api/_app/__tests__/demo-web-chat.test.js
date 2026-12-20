@@ -85,7 +85,7 @@ function chamar(body = {}, method = 'POST') {
     json(b) { this.body = b; return this; },
     setHeader: jest.fn(),
   };
-  return handler({ method, body: { token: 'tok', message: 'Quero uma mesa', message_id: MSG, ...body }, headers: {} }, res).then(() => res);
+  return handler({ method, body: { token: 'aaaaaaaa-1111-4111-8111-111111111111', message: 'Quero uma mesa', message_id: MSG, ...body }, headers: {} }, res).then(() => res);
 }
 
 const RESERVA = { reservation_id: 'ABC123', date: '2026-12-25', time: '20:00', party_size: 2, customer_name: 'Ana' };
@@ -93,7 +93,7 @@ const RESERVA = { reservation_id: 'ABC123', date: '2026-12-25', time: '20:00', p
 beforeEach(() => {
   jest.clearAllMocks();
   handler._reset(null);
-  global.__linha = { id: RID, is_demo: true, demo_token: 'tok', demo_expires_at: FUTURO, restaurant_name: 'Cantina', agent_language: 'pt-BR', timezone: 'America/Sao_Paulo' };
+  global.__linha = { id: RID, is_demo: true, demo_token: 'aaaaaaaa-1111-4111-8111-111111111111', demo_expires_at: FUTURO, restaurant_name: 'Cantina', agent_language: 'pt-BR', timezone: 'America/Sao_Paulo' };
   global.__reservas = new Map();
   mockQuery.eqCalls = []; mockQuery.gtCalls = []; mockQuery.reservationEq = [];
   verifiedTestPhone.mockResolvedValue(null);
@@ -104,8 +104,8 @@ beforeEach(() => {
 test('404 for an unknown, expired, or real-restaurant token', async () => {
   global.__linha = null; // restaurante real ou desconhecido: is_demo = true não acha linha
   expect((await chamar()).statusCode).toBe(404);
-  expect(mockQuery.eqCalls).toEqual(expect.arrayContaining([['demo_token', 'tok'], ['is_demo', true]]));
-  global.__linha = { id: RID, is_demo: true, demo_token: 'tok', demo_expires_at: PASSADO };
+  expect(mockQuery.eqCalls).toEqual(expect.arrayContaining([['demo_token', 'aaaaaaaa-1111-4111-8111-111111111111'], ['is_demo', true]]));
+  global.__linha = { id: RID, is_demo: true, demo_token: 'aaaaaaaa-1111-4111-8111-111111111111', demo_expires_at: PASSADO };
   expect((await chamar()).statusCode).toBe(404);
   expect((await chamar({ token: undefined })).statusCode).toBe(404);
   expect(processWithAI).not.toHaveBeenCalled();
@@ -139,7 +139,7 @@ test('a row that is not is_demo = true never seeds the cache', async () => {
 test('uses the placeholder phone when no phone is verified', async () => {
   const res = await chamar();
   expect(res.statusCode).toBe(200);
-  expect(getOrCreateSession).toHaveBeenCalledWith(placeholderPhone('tok'), `web:${RID}`, expect.objectContaining({ provider: 'web', receiver: RECEIVER }));
+  expect(getOrCreateSession).toHaveBeenCalledWith(placeholderPhone('aaaaaaaa-1111-4111-8111-111111111111'), `web:${RID}`, expect.objectContaining({ provider: 'web', receiver: RECEIVER }));
 });
 
 test('uses the verified phone when there is one, and ignores a phone in the request', async () => {
@@ -160,13 +160,18 @@ test('passes provider web, receiver web:<restaurant id> and the client message i
   expect(ctx).toMatchObject({ providerName: 'web', receiver: RECEIVER, messageId: MSG, timezone: 'America/Sao_Paulo', language: 'pt' });
 });
 
-test('binds the session to the restaurant only when it is not bound yet', async () => {
+test('never writes restaurant_id on the session row (it has a foreign key to the registry, where a test restaurant is not)', async () => {
   getOrCreateSession.mockResolvedValue({ id: 's1', sender_phone: '+5500', restaurant_id: null, conversation_history: [] });
-  setSessionRestaurant.mockResolvedValue({ id: 's1', sender_phone: '+5500', restaurant_id: RID, conversation_history: [] });
   expect((await chamar()).statusCode).toBe(200);
-  expect(setSessionRestaurant).toHaveBeenCalledWith('s1', RID);
-  setSessionRestaurant.mockResolvedValue(null);
-  expect((await chamar()).statusCode).toBe(503);
+  expect(setSessionRestaurant).not.toHaveBeenCalled();
+  expect(processWithAI.mock.calls[0][1].restaurant.id).toBe(RID);
+});
+
+test('a token that is not a UUID is a 404 and never reaches the database', async () => {
+  for (const token of ['nao-existe', 'tok', '', 42, null]) {
+    expect((await chamar({ token })).statusCode).toBe(404);
+  }
+  expect(processWithAI).not.toHaveBeenCalled();
 });
 
 test('returns the booking the engine created for this message, with the notice for the placeholder', async () => {
@@ -209,15 +214,15 @@ test('the same message_id twice yields one booking and one engine call', async (
 test('429 after 150 messages in a day for one token, in memory', async () => {
   for (let i = 0; i < 150; i++) expect((await chamar()).statusCode).toBe(200);
   expect((await chamar()).statusCode).toBe(429);
-  global.__linha = { ...global.__linha, demo_token: 'outro' };
-  expect((await chamar({ token: 'outro' })).statusCode).toBe(200);
+  global.__linha = { ...global.__linha, demo_token: 'bbbbbbbb-2222-4222-8222-222222222222' };
+  expect((await chamar({ token: 'bbbbbbbb-2222-4222-8222-222222222222' })).statusCode).toBe(200);
 });
 
 test('daily counter in Redis is keyed by a hash of the token; Redis failure allows the message', async () => {
   const fake = { set: jest.fn().mockResolvedValue('OK'), incr: jest.fn().mockResolvedValue(1) };
   handler._reset(fake);
   expect((await chamar()).statusCode).toBe(200);
-  expect(fake.incr.mock.calls[0][0]).not.toContain('tok');
+  expect(fake.incr.mock.calls[0][0]).not.toContain('aaaaaaaa-1111-4111-8111-111111111111');
   expect(fake.incr.mock.calls[0][0]).toMatch(/^demo-web-chat:day:[0-9a-f]{64}$/);
   expect(fake.set).toHaveBeenCalledWith(fake.incr.mock.calls[0][0], 0, { nx: true, ex: 86400 });
   fake.incr.mockResolvedValue(151);
@@ -261,12 +266,12 @@ test('two test restaurants with the same phone get different scopes and never sh
   expect(processWithAI.mock.calls[1][2]).toEqual([]); // B não vê o histórico de A
 });
 
-test('a session of another restaurant is never used: empty history, bound to this restaurant', async () => {
+test('a session of another restaurant is never used: empty history', async () => {
   const { updateSessionConversationHistory } = require('../_lib/whatsapp-sessions');
   getOrCreateSession.mockResolvedValue({ id: 's9', sender_phone: '+5500', restaurant_id: RID_B, conversation_history: [{ role: 'user', content: 'segredo de B' }] });
   setSessionRestaurant.mockResolvedValue({ id: 's9', sender_phone: '+5500', restaurant_id: RID, conversation_history: [{ role: 'user', content: 'segredo de B' }] });
   expect((await chamar()).statusCode).toBe(200);
-  expect(setSessionRestaurant).toHaveBeenCalledWith('s9', RID);
+  expect(setSessionRestaurant).not.toHaveBeenCalled();
   expect(processWithAI.mock.calls[0][2]).toEqual([]);
   expect(updateSessionConversationHistory.mock.calls[0][2]).toEqual({}); // sobrescreve, não mescla
   expect(JSON.stringify(updateSessionConversationHistory.mock.calls[0][1])).not.toContain('segredo');

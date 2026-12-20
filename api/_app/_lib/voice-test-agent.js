@@ -12,7 +12,6 @@ const { supabaseAdmin } = require('./supabase');
 const { getRestaurantById } = require('./restaurant-loader');
 const { bearerEquals } = require('./secure-compare');
 
-const MAX_TOKEN_LENGTH = 200;
 
 function isTestAgentAuth(req) {
   const secret = process.env.ELEVENLABS_TEST_TOOL_SECRET;
@@ -26,7 +25,8 @@ function isTestAgentAuth(req) {
 
 async function resolveTestRestaurant(req) {
   const token = req.headers?.['x-test-token'];
-  if (typeof token !== 'string' || !token || token.length > MAX_TOKEN_LENGTH) {
+  // demo_token is a uuid column: another shape cannot match a row and makes the database error.
+  if (typeof token !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)) {
     throw new Error('Test restaurant not found');
   }
   // A validade fica na consulta: demo_expires_at nulo não passa.

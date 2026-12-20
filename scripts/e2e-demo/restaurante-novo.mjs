@@ -188,7 +188,15 @@ try {
   await overlay.getByText(/nome/i).waitFor({ timeout: 30_000 });
   await input.fill('Zilda Nascimento');
   await input.press('Enter');
-  await overlay.getByText('Reserva confirmada').waitFor({ timeout: 30_000 });
+  // O motor real lê a reserva de volta e só grava depois de um "sim" (no
+  // WhatsApp o cliente responde ou toca num botão). Se o payoff não vier
+  // direto, o visitante confirma uma vez.
+  const payoff = overlay.getByText('Reserva confirmada');
+  await payoff.waitFor({ timeout: 20_000 }).catch(async () => {
+    await input.fill('Sim, pode confirmar a reserva');
+    await input.press('Enter');
+    await payoff.waitFor({ timeout: 45_000 });
+  });
   await page.screenshot({ path: SHOTS + '12-novo-payoff.png' });
   const b = validarBookings();
   ok('PAYOFF também no restaurante novo — booking são: ' + b.date + ' ' + b.time + ' ' + b.party_size + 'p');
