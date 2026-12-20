@@ -14,7 +14,7 @@ mkdirSync(SHOTS, { recursive: true });
 const passos = [];
 function ok(nome) { passos.push(nome); console.log(`✓ ${nome}`); }
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, channel: process.env.PW_CHANNEL || undefined });
 const page = await (await browser.newContext({ locale: 'pt-BR', viewport: { width: 1400, height: 900 } })).newPage();
 page.setDefaultTimeout(30_000);
 
@@ -143,15 +143,17 @@ try {
   await page.getByPlaceholder('Cidade').fill('Sorocaba');
   await page.getByRole('button', { name: 'Buscar' }).click();
 
-  // Zero resultados OU erro → ambos levam ao bloco de 3 perguntas
-  const heading = page.getByText('Restaurante novo? Melhor ainda.');
-  const escape = page.getByRole('button', { name: /Continue manualmente|Continue without/i });
-  await Promise.race([
-    heading.waitFor({ timeout: 20_000 }),
-    escape.waitFor({ timeout: 20_000 }).then(() => escape.click()),
-  ]).catch(() => {});
-  await heading.waitFor({ timeout: 10_000 });
-  ok('bloco "Restaurante novo? Melhor ainda." apareceu');
+  // Formulário de 08/11/2026: duas abas ("Já está aberto" / "Restaurante novo").
+  // Sem resultado no Google, a busca cai na aba "Restaurante novo"; se não cair,
+  // o roteiro clica nela. As 3 perguntas ficam em "Personalizar (opcional)".
+  const personalizar = page.getByText('Personalizar (opcional)');
+  const abaNovo = page.getByRole('button', { name: 'Restaurante novo' });
+  await personalizar.waitFor({ timeout: 20_000 }).catch(async () => {
+    await abaNovo.click();
+    await personalizar.waitFor({ timeout: 10_000 });
+  });
+  await personalizar.click();
+  ok('aba "Restaurante novo" com "Personalizar (opcional)" aberta');
 
   // 3 perguntas: cozinha Pizzaria, horário 18–23 (defaults 12/23 → mudo o open), clima romântico+animado
   await page.getByRole('button', { name: 'Pizzaria' }).click();
@@ -162,7 +164,7 @@ try {
   await page.screenshot({ path: SHOTS + '10-novo-perguntas.png' });
   ok('3 perguntas respondidas (Pizzaria · 18:00–23:00 · romântico+animado)');
 
-  await page.getByRole('button', { name: 'Criar minha recepcionista' }).click();
+  await page.getByRole('button', { name: /^Criar (minha )?recepcionista$/ }).click();
   await page.waitForURL(/\/demo\/[0-9a-f-]{36}/, { timeout: 45_000 });
   ok('demo manual criado');
 

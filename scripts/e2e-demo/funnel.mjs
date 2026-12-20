@@ -22,7 +22,7 @@ const EMAIL = process.env.PW_EMAIL || 'stefanogebara+demotest@gmail.com';
 const passos = [];
 function ok(nome) { passos.push(`✓ ${nome}`); console.log(`✓ ${nome}`); }
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, channel: process.env.PW_CHANNEL || undefined });
 const ctx = await browser.newContext({
   locale: 'pt-BR',
   viewport: { width: 1400, height: 900 },
