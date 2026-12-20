@@ -1,4 +1,4 @@
-import { Suspense, useEffect, type ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HelmetProvider } from 'react-helmet-async';
@@ -25,7 +25,7 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 import { lazyRetry } from './utils/lazyRetry';
 
 // Lazy-loaded pages (with retry for chunk load resilience)
-const LandingPage = lazyRetry(() => import('./landing/pages/LandingPage'));
+const LandingPage = lazyRetry(() => import('./landing/glass/LandingGlass'));
 const PricingPage = lazyRetry(() => import('./landing/pages/PricingPage'));
 const SeoLandingPage = lazyRetry(() => import('./pages/SeoLandingPage'));
 const NoShowCalculator = lazyRetry(() => import('./pages/NoShowCalculator'));
@@ -132,13 +132,6 @@ function RoutesBoundary({ children }: { children: ReactNode }) {
   );
 }
 
-function HomeDocumentNavigation() {
-  // A client-side Link to / would otherwise render the retired React landing.
-  // Reload so the host serves the new physical index.html document instead.
-  useEffect(() => { window.location.reload(); }, []);
-  return null;
-}
-
 function App() {
   const { t } = useTranslation();
   return (
@@ -166,9 +159,9 @@ function App() {
             <main id="main-content">
             <RoutesBoundary>
             <Routes>
-              <Route path="/" element={import.meta.env.DEV
-                ? <ErrorBoundary fallback={<RouteErrorFallback />}><LandingPage /></ErrorBoundary>
-                : <HomeDocumentNavigation />} />
+              {/* A landing em Liquid Glass (dez/2026) voltou a ser uma rota do app:
+                  prepare-landing-output.cjs não troca mais o index.html. */}
+              <Route path="/" element={<ErrorBoundary fallback={<RouteErrorFallback />}><LandingPage /></ErrorBoundary>} />
               {/* Dedicated pricing page — the grid moved off the landing
                   (2026-06). /pricing alias kept for EN ads/links. */}
               <Route path="/precos" element={<ErrorBoundary fallback={<RouteErrorFallback />}><PricingPage /></ErrorBoundary>} />
