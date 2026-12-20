@@ -55,6 +55,7 @@ describe('reservas de teste: crons e serviços', () => {
 });
 
 describe('trackUsage e restaurante de teste', () => {
+  let mockPeek;
   let mockIsTest;
   let mockRpc;
   let mockFrom;
@@ -62,37 +63,56 @@ describe('trackUsage e restaurante de teste', () => {
 
   beforeEach(() => {
     jest.resetModules();
-    mockIsTest = jest.fn();
+    mockPeek = jest.fn();
+    mockIsTest = jest.fn().mockResolvedValue(false);
     mockRpc = jest.fn().mockResolvedValue({ error: null });
     mockFrom = jest.fn();
     jest.doMock('../_lib/supabase', () => ({
       supabaseAdmin: { rpc: (...a) => mockRpc(...a), from: (...a) => mockFrom(...a) },
     }));
-    jest.doMock('../_lib/test-mode', () => ({ isTestRestaurant: (...a) => mockIsTest(...a) }));
+    jest.doMock('../_lib/test-mode', () => ({
+      isTestRestaurant: (...a) => mockIsTest(...a),
+      peekTestRestaurant: (...a) => mockPeek(...a),
+    }));
     jest.doMock('../_lib/secure-logger', () => ({
       createSecureLogger: () => ({ warn: jest.fn(), info: jest.fn(), error: jest.fn() }),
     }));
     ({ trackUsage } = require('../_lib/usage-tracking'));
   });
 
-  test('restaurante de teste: não grava nada', async () => {
-    mockIsTest.mockResolvedValue(true);
+  test('cache quente + restaurante de teste: não grava nada', async () => {
+    mockPeek.mockReturnValue(true);
     await trackUsage('demo-id', 'whatsapp_reservation');
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockFrom).not.toHaveBeenCalled();
+    expect(mockIsTest).not.toHaveBeenCalled();
   });
 
-  test('restaurante real: grava como antes', async () => {
-    mockIsTest.mockResolvedValue(false);
-    await trackUsage('real-id', 'whatsapp_reservation');
+  test('cache quente + restaurante real: rpc começa de forma síncrona', () => {
+    mockPeek.mockReturnValue(false);
+    trackUsage('real-id', 'whatsapp_reservation'); // sem await
     expect(mockRpc).toHaveBeenCalledWith('increment_usage', expect.objectContaining({
       p_restaurant_id: 'real-id', p_metric_type: 'whatsapp_reservation',
     }));
+    expect(mockIsTest).not.toHaveBeenCalled();
   });
 
-  test('erro ao ler o modo de teste: grava como antes (uso real não se perde)', async () => {
+  test('cache frio: rpc começa de forma síncrona e a consulta de aquecimento também', () => {
+    mockPeek.mockReturnValue(undefined);
+    trackUsage('real-id', 'portal_booking'); // sem await
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockIsTest).toHaveBeenCalledWith('real-id');
+  });
+
+  test('cache frio: falha da consulta não rejeita trackUsage nem vira rejeição solta', async () => {
+    const unhandled = jest.fn();
+    process.on('unhandledRejection', unhandled);
+    mockPeek.mockReturnValue(undefined);
     mockIsTest.mockRejectedValue(new Error('db down'));
     await expect(trackUsage('real-id', 'portal_booking')).resolves.toBeUndefined();
+    await new Promise((r) => setImmediate(r));
+    process.off('unhandledRejection', unhandled);
     expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });

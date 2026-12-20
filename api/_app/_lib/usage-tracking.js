@@ -12,7 +12,7 @@
 
 const { supabaseAdmin } = require('./supabase');
 const { createSecureLogger } = require('./secure-logger');
-const { isTestRestaurant } = require('./test-mode');
+const { isTestRestaurant, peekTestRestaurant } = require('./test-mode');
 
 const logger = createSecureLogger('UsageTracking');
 
@@ -69,11 +69,18 @@ function trackUsage(restaurantId, metricType) {
     return Promise.resolve();
   }
 
-  // A test restaurant is never billed. If the lookup fails, track as before:
-  // a real restaurant's usage must not be lost.
-  return isTestRestaurant(restaurantId)
-    .catch(() => false)
-    .then((isTest) => (isTest ? undefined : recordUsage(restaurantId, metricType)));
+  // Billing for real restaurants comes first: the increment starts
+  // synchronously, as it always did. Only a cached "test restaurant" answer
+  // skips it. On a cold cache the increment still goes out (a test restaurant
+  // is never billed; its rows are removed at promotion) and the lookup runs in
+  // the background just to warm the cache.
+  const isTest = peekTestRestaurant(restaurantId);
+  if (isTest === true) return Promise.resolve();
+  if (isTest === undefined) {
+    // deliberate background warm-up; failure is irrelevant here
+    isTestRestaurant(restaurantId).catch(() => {});
+  }
+  return recordUsage(restaurantId, metricType);
 }
 
 function recordUsage(restaurantId, metricType) {

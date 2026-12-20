@@ -22,7 +22,7 @@ jest.mock('../_lib/secure-logger', () => ({
 }));
 
 const {
-  isTestRestaurant, samePhone, guestSendAllowed, guestEmailAllowed,
+  isTestRestaurant, peekTestRestaurant, samePhone, guestSendAllowed, guestEmailAllowed,
   placeholderPhone, _resetCache,
 } = require('../_lib/test-mode');
 
@@ -126,5 +126,32 @@ describe('database error', () => {
     mockResult = FAIL;
     expect(await guestEmailAllowed('r1')).toBe(false);
     expect(mockWarn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('peekTestRestaurant', () => {
+  afterEach(() => jest.useRealTimers());
+
+  test('cold cache and missing id return undefined', () => {
+    expect(peekTestRestaurant('r1')).toBeUndefined();
+    expect(peekTestRestaurant(undefined)).toBeUndefined();
+    expect(peekTestRestaurant(123)).toBeUndefined();
+  });
+
+  test('after isTestRestaurant returns the cached value', async () => {
+    mockResult = row('+5511999002121', null);
+    await isTestRestaurant('r1');
+    expect(peekTestRestaurant('r1')).toBe(true);
+    mockResult = REAL;
+    await isTestRestaurant('r2');
+    expect(peekTestRestaurant('r2')).toBe(false);
+  });
+
+  test('after expiry returns undefined', async () => {
+    jest.useFakeTimers();
+    mockResult = REAL;
+    await isTestRestaurant('r1');
+    jest.advanceTimersByTime(61 * 1000);
+    expect(peekTestRestaurant('r1')).toBeUndefined();
   });
 });

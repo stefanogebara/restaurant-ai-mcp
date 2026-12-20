@@ -84,9 +84,17 @@ function placeholderPhone(demoToken) {
   return '+5500' + String(n % 1000000000n).padStart(9, '0');
 }
 
+// Synchronous, no database: the cached value while fresh, otherwise undefined.
+function peekTestRestaurant(restaurantId) {
+  if (!restaurantId || typeof restaurantId !== 'string') return undefined;
+  const hit = cache.get(restaurantId);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  return undefined;
+}
+
 function _resetCache() { cache.clear(); }
 
 module.exports = {
-  isTestRestaurant, verifiedTestPhone, samePhone, guestSendAllowed,
+  isTestRestaurant, peekTestRestaurant, verifiedTestPhone, samePhone, guestSendAllowed,
   guestEmailAllowed, placeholderPhone, _resetCache,
 };
