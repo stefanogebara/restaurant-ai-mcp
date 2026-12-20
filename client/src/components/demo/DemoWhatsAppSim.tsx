@@ -354,6 +354,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
           no telefone do dono, que é o argumento que fecha. */}
       <div className="mt-4">
         <TestarNoMeuWhatsApp
+          demoToken={demoToken}
           restaurantId={restaurantId}
           restaurantName={restaurantName}
           lang={lang}

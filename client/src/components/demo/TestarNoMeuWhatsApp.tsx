@@ -23,6 +23,8 @@ import { trackWhatsAppTapped } from '../../lib/analytics';
  */
 
 interface Props {
+  /** Token secreto do demo: sem ele o servidor recusa o envio, então o botão nem aparece. */
+  demoToken?: string;
   restaurantId?: string;
   restaurantName: string;
   lang?: string;
@@ -103,7 +105,7 @@ function errorMessage(response: { code?: string; error?: string; retryAfter?: nu
   return translated[language][response?.code || ''] || response?.error || fallback;
 }
 
-export default function TestarNoMeuWhatsApp({ restaurantId, restaurantName, lang }: Props) {
+export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restaurantName, lang }: Props) {
   const [telefone, setTelefone] = useState('');
   const [estado, setEstado] = useState<Estado>('parado');
   const [recado, setRecado] = useState<string | null>(null);
@@ -124,7 +126,7 @@ export default function TestarNoMeuWhatsApp({ restaurantId, restaurantName, lang
       const r = await fetch('/api/demo-send-whatsapp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: digitos, restaurant_id: restaurantId, restaurant_name: restaurantName }),
+        body: JSON.stringify({ phone: digitos, token: demoToken, restaurant_id: restaurantId, restaurant_name: restaurantName }),
       });
       const j = await r.json().catch(() => null);
 
@@ -145,6 +147,8 @@ export default function TestarNoMeuWhatsApp({ restaurantId, restaurantName, lang
       setEstado('erro');
     }
   }
+
+  if (!demoToken) return null;
 
   if (estado === 'enviado') {
     return (

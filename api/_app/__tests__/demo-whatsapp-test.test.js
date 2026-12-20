@@ -30,6 +30,7 @@ jest.mock('../_lib/whatsapp-meta-templates', () => ({
   isTemplateTranslationMissing: (r) => /132001/.test(String(r?.error || '')),
 }));
 
+const TOKEN = 'tok-do-demo';
 const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const mockCheckRateLimit = jest.fn();
 const mockSendTemplate = jest.fn();
@@ -40,10 +41,11 @@ let mockDemoRow = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'p
 let mockFreshRow = null; // what the row holds when the endpoint re-reads it at the end
 let mockReads = 0;
 const mockUpdates = [];
+const mockAllFilters = [];
 const mockUpdateFilters = [];
 const mockQuery = {
   from: () => mockQuery, select: () => mockQuery,
-  eq: (k, v) => { mockQuery._filters.push([k, v]); return mockQuery; },
+  eq: (k, v) => { mockQuery._filters.push([k, v]); mockAllFilters.push([k, v]); return mockQuery; },
   _filters: [],
   update: (campos) => {
     mockUpdates.push(campos);
@@ -104,7 +106,7 @@ describe('validação do número — antes de qualquer gasto', () => {
     ['nulo', null],
   ])('recusa número %s sem enviar nada', async (_rotulo, phone) => {
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone } }, res);
+    await handler({ method: 'POST', body: { phone, token: TOKEN } }, res);
 
     expect(res.statusCode).toBe(400);
     expect(res.body.code).toBe('INVALID_PHONE');
@@ -116,7 +118,7 @@ describe('validação do número — antes de qualquer gasto', () => {
 
   test('aceita número válido com máscara e DDI', async () => {
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '+55 (11) 99999-8888' } }, res);
+    await handler({ method: 'POST', body: { phone: '+55 (11) 99999-8888', token: TOKEN } }, res);
     expect(res.statusCode).toBe(200);
     expect(mockSendTemplate).toHaveBeenCalledWith('5511999998888', 'seatable_feedback_request', 'pt_BR', expect.anything());
   });
@@ -126,7 +128,7 @@ describe('as três defesas', () => {
   test('limite POR NÚMERO bloqueia — protege quem não pediu nada', async () => {
     mockCheckRateLimit.mockResolvedValueOnce(BLOQUEADO('já enviamos'));
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, res);
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, res);
 
     expect(res.statusCode).toBe(429);
     expect(res.body.code).toBe('PHONE_COOLDOWN');
@@ -136,7 +138,7 @@ describe('as três defesas', () => {
   test('o limite por número é checado ANTES do de IP', async () => {
     // Ordem importa: o limite que protege terceiros é o mais rígido e não pode
     // ficar atrás de outro que um atacante consiga contornar.
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, fakeRes());
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, fakeRes());
     const chaves = mockCheckRateLimit.mock.calls.map(([, tipo]) => tipo);
     expect(chaves.indexOf('demo_wa_test_phone')).toBeLessThan(chaves.indexOf('demo_wa_test_ip'));
   });
@@ -146,7 +148,7 @@ describe('as três defesas', () => {
       .mockResolvedValueOnce(LIBERADO)
       .mockResolvedValueOnce(BLOQUEADO('limite da conexão'));
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, res);
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, res);
 
     expect(res.statusCode).toBe(429);
     expect(res.body.code).toBe('IP_LIMIT');
@@ -159,7 +161,7 @@ describe('as três defesas', () => {
       .mockResolvedValueOnce(LIBERADO)
       .mockResolvedValueOnce(BLOQUEADO('indisponível'));
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, res);
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, res);
 
     expect(res.statusCode).toBe(503);
     expect(res.body.code).toBe('GLOBAL_LIMIT');
@@ -172,7 +174,7 @@ describe('as três defesas', () => {
     // Senão o endpoint vira oráculo: "este telefone já usou o produto?".
     mockCheckRateLimit.mockResolvedValueOnce(BLOQUEADO('Já enviamos um teste para esse número.'));
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, res);
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, res);
 
     const corpo = JSON.stringify(res.body).toLowerCase();
     expect(corpo).not.toMatch(/outra pessoa|other user|já cadastrad|existing/);
@@ -183,7 +185,7 @@ describe('envio', () => {
   test('does not send when the restaurant language has no approved diagnostic', async () => {
     mockTentativas.mockReturnValue([]);
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, res);
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, res);
 
     expect(res.statusCode).toBe(409);
     expect(res.body.code).toBe('TEST_TEMPLATE_UNAVAILABLE');
@@ -193,7 +195,7 @@ describe('envio', () => {
   test('provedor não configurado devolve 503 e deixa rastro', async () => {
     mockConfigurado.mockReturnValue(false);
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, res);
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, res);
 
     expect(res.statusCode).toBe(503);
     expect(res.body.code).toBe('PROVIDER_UNAVAILABLE');
@@ -210,7 +212,7 @@ describe('envio', () => {
       .mockResolvedValueOnce({ success: true, messageId: 'wamid.Y' });
 
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, res);
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, res);
 
     expect(mockSendTemplate).toHaveBeenCalledTimes(2);
     expect(res.statusCode).toBe(200);
@@ -224,7 +226,7 @@ describe('envio', () => {
     mockSendTemplate.mockResolvedValue({ success: false, error: 'template reprovado' });
 
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, res);
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, res);
 
     expect(mockSendTemplate).toHaveBeenCalledTimes(1);
     expect(res.statusCode).toBe(502);
@@ -235,7 +237,7 @@ describe('envio', () => {
     // Template reprovado na Meta é invisível do nosso lado: sem este log o dono
     // clica, nada chega, e não há o que investigar.
     mockSendTemplate.mockResolvedValue({ success: false, error: 'template not found' });
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, fakeRes());
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, fakeRes());
 
     const registrado = JSON.stringify(mockLogger.error.mock.calls);
     expect(registrado).toMatch(/template not found/);
@@ -246,7 +248,7 @@ describe('envio', () => {
 describe('privacidade e método', () => {
   test('o número não volta inteiro na resposta nem vai inteiro para o log', async () => {
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, res);
+    await handler({ method: 'POST', body: { phone: '5511999998888', token: TOKEN } }, res);
 
     expect(JSON.stringify(res.body)).not.toContain('5511999998888');
     expect(JSON.stringify(mockLogger.info.mock.calls)).not.toContain('5511999998888');
@@ -263,7 +265,7 @@ describe('privacidade e método', () => {
 describe('telefone do teste: só vale depois que responde', () => {
   const enviar = async (phone) => {
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone, restaurant_id: 'demo-1' } }, res);
+    await handler({ method: 'POST', body: { phone, restaurant_id: 'demo-1', token: TOKEN } }, res);
     return res;
   };
 
@@ -309,11 +311,66 @@ describe('telefone do teste: só vale depois que responde', () => {
     expect(res.body.data.verified).toBe(false);
     expect(mockUpdates).toHaveLength(0); // nenhuma escrita do telefone sozinho
   });
+});
 
-  test('sem restaurante de demo confirmado nada é gravado', async () => {
+describe('o demo vem do token secreto', () => {
+  const BODY = { phone: '5511999998888' };
+
+  test.each([
+    ['sem token', {}],
+    ['token vazio', { token: '' }],
+    ['token que não é texto', { token: 123 }],
+  ])('%s: 404, nada enviado, nada gravado, nenhum limite gasto', async (_r, extra) => {
     const res = fakeRes();
-    await handler({ method: 'POST', body: { phone: '5511999998888' } }, res);
+    await handler({ method: 'POST', body: { ...BODY, restaurant_id: 'demo-1', ...extra } }, res);
+    expect(res.statusCode).toBe(404);
+    expect(res.body.code).toBe('DEMO_NOT_FOUND');
+    expect(mockSendTemplate).not.toHaveBeenCalled();
     expect(mockUpdates).toHaveLength(0);
-    expect(res.body.data.verified).toBe(false);
+    expect(mockCheckRateLimit).not.toHaveBeenCalled();
+  });
+
+  test('token errado para um id real: 404 com o mesmo corpo, nada enviado nem gravado', async () => {
+    mockDemoRow = null; // nenhuma linha com este token
+    const res = fakeRes();
+    await handler({ method: 'POST', body: { ...BODY, restaurant_id: 'demo-1', token: 'errado' } }, res);
+    expect(res.statusCode).toBe(404);
+    const semToken = fakeRes();
+    await handler({ method: 'POST', body: { ...BODY } }, semToken);
+    expect(res.body).toEqual(semToken.body);
+    expect(mockSendTemplate).not.toHaveBeenCalled();
+    expect(mockUpdates).toHaveLength(0);
+  });
+
+  test('a consulta usa demo_token e is_demo, nunca só o id', async () => {
+    mockAllFilters.length = 0;
+    await handler({ method: 'POST', body: { ...BODY, token: TOKEN } }, fakeRes());
+    expect(mockAllFilters).toEqual(expect.arrayContaining([['demo_token', TOKEN], ['is_demo', true]]));
+  });
+
+  test('restaurant_id diferente do dono do token: 404', async () => {
+    const res = fakeRes();
+    await handler({ method: 'POST', body: { ...BODY, restaurant_id: 'outro-id', token: TOKEN } }, res);
+    expect(res.statusCode).toBe(404);
+    expect(mockSendTemplate).not.toHaveBeenCalled();
+    expect(mockUpdates).toHaveLength(0);
+  });
+
+  test('demo vencido: 404', async () => {
+    mockDemoRow = { ...mockDemoRow, demo_expires_at: new Date(Date.now() - 1000).toISOString() };
+    const res = fakeRes();
+    await handler({ method: 'POST', body: { ...BODY, token: TOKEN } }, res);
+    expect(res.statusCode).toBe(404);
+    expect(mockSendTemplate).not.toHaveBeenCalled();
+  });
+
+  test('token certo (com ou sem restaurant_id igual): envia como antes', async () => {
+    const a = fakeRes();
+    await handler({ method: 'POST', body: { ...BODY, token: TOKEN } }, a);
+    expect(a.statusCode).toBe(200);
+    const b = fakeRes();
+    await handler({ method: 'POST', body: { ...BODY, restaurant_id: 'demo-1', token: TOKEN } }, b);
+    expect(b.statusCode).toBe(200);
+    expect(mockSendTemplate).toHaveBeenCalledTimes(2);
   });
 });

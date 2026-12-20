@@ -674,6 +674,7 @@ export default function DemoDashboard() {
             {demoToken && (
               <div className="mb-4 text-left">
                 <TestarNoMeuWhatsApp
+                  demoToken={demoToken}
                   restaurantId={tokenSession?.restaurant?.id}
                   restaurantName={restaurantName}
                   lang={lang}

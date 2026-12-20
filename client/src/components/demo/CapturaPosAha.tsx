@@ -61,7 +61,7 @@ export default function CapturaPosAha({ demoToken, restaurantId, restaurantName,
     >
       <p className="text-sm font-semibold text-deep-charcoal">{t.captureTitle}</p>
 
-      <TestarNoMeuWhatsApp restaurantId={restaurantId} restaurantName={restaurantName} lang={lang} />
+      <TestarNoMeuWhatsApp demoToken={demoToken} restaurantId={restaurantId} restaurantName={restaurantName} lang={lang} />
 
       {emailEstado === 'enviado' ? (
         <p className="text-xs text-emerald-700">{t.captureEmailDone}</p>
