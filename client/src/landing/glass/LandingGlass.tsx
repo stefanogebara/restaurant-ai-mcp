@@ -244,7 +244,7 @@ function ChatScene() {
         </div>
       </Rise>
       <div className="lgx-frame lgx-frame--tall" ref={ref}>
-        <img src="/images/landing-glass/guest.jpg" alt="" loading="lazy" />
+        <img src="/images/landing-glass/reader.jpg" alt="" loading="lazy" />
         <div className="lgx-chat lgx-glass" aria-label="Conversa no WhatsApp">
           <Glass />
           <div className="lgx-cap"><span className="lgx-dot" /><b>WhatsApp</b><span>Helena</span></div>
@@ -332,10 +332,10 @@ function CallScene() {
 
 type PinState = 'ok' | 'warn' | 'late' | 'free';
 const PINS: Array<{ x: number; y: number; state: PinState; table: string; note: string; who: string; more: string; wide?: boolean }> = [
-  { x: 61.6, y: 47, state: 'ok', table: 'Mesa 8', note: 'sentou às 20h32', who: 'Helena · 4 pessoas', more: 'Reservou pelo WhatsApp às 18h12.' },
-  { x: 67, y: 27, state: 'late', table: 'Mesa 5', note: '12 min atrasado', who: 'Rafael · 2 pessoas', more: 'A Seatable já perguntou se ele ainda vem.' },
-  { x: 41.8, y: 67.5, state: 'warn', table: 'Mesa 6', note: 'pediu a conta', who: 'Família Prado · 3 pessoas', more: 'Deve liberar em uns 10 minutos.' },
-  { x: 86.5, y: 27, state: 'free', table: 'Mesa 11', note: 'livre até 20h45', who: 'Livre agora', more: 'Camila S., 6 pessoas, chega às 20h45.', wide: true },
+  { x: 80, y: 51, state: 'ok', table: 'Mesa 8', note: 'sentou às 20h32', who: 'Helena · 4 pessoas', more: 'Reservou pelo WhatsApp às 18h12.' },
+  { x: 66, y: 35, state: 'late', table: 'Mesa 5', note: '12 min atrasado', who: 'Rafael · 2 pessoas', more: 'A Seatable já perguntou se ele ainda vem.' },
+  { x: 51, y: 17.5, state: 'warn', table: 'Mesa 6', note: 'pediu a conta', who: 'Família Prado · 3 pessoas', more: 'Deve liberar em uns 10 minutos.' },
+  { x: 58.5, y: 73, state: 'free', table: 'Mesa 11', note: 'livre até 20h45', who: 'Livre agora', more: 'Camila S., 6 pessoas, chega às 20h45.', wide: true },
 ];
 const NEXT = [
   { time: '20h45', guest: 'Camila S.', detail: '6 · Mesa 11' },
@@ -349,7 +349,7 @@ function Room() {
   return (
     <section className="lgx-scene lgx-room" id="salao" data-hour="20h32">
       <div className="lgx-photo-wrap"><div className="lgx-photo">
-        <img src="/images/landing-glass/plan.jpg" alt="" loading="lazy" />
+        <img src="/images/landing-glass/room.jpg" alt="" loading="lazy" />
         {PINS.map((pin, i) => (
           <button key={pin.table} type="button" className="lgx-pin lgx-glass" data-state={pin.state} data-wide={pin.wide ? '' : undefined}
             aria-pressed={pick === i} onClick={() => setPick(i)} style={{ left: `${pin.x}%`, top: `${pin.y}%` }}>
@@ -395,7 +395,7 @@ function Manager() {
         <p>Toda manhã, o resumo do dia no seu WhatsApp. Pergunte o que quiser sobre a casa.</p>
       </Rise>
       <div className="lgx-frame lgx-frame--strip">
-        <img src="/images/landing-glass/dawn.jpg" alt="" loading="lazy" />
+        <img src="/images/landing-glass/opening.jpg" alt="" loading="lazy" />
         <div className="lgx-brief lgx-glass">
           <Glass />
           <div className="lgx-cap"><span className="lgx-dot" /><b>Seatable</b><span>08h00</span></div>
