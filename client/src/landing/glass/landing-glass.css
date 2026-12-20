@@ -267,6 +267,8 @@
 /* ---------------------------------------------------------------- telas */
 @media (max-width: 1240px) { .lgx-spine { display: none; } }
 @media (max-width: 1100px) {
+  /* Cartão mais estreito: as mensagens quebram em duas linhas e precisam de altura. */
+  .lgx-live { height: 356px; }
   .lgx-hero .lgx-body { grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; }
 }
 @media (max-width: 860px) {

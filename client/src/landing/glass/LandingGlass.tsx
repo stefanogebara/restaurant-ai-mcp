@@ -334,7 +334,7 @@ type PinState = 'ok' | 'warn' | 'late' | 'free';
 // x/y são o centro da pílula, em % da foto: sempre na borda de baixo da toalha da sua mesa.
 const PINS: Array<{ x: number; y: number; state: PinState; table: string; note: string; who: string; more: string }> = [
   { x: 83, y: 31, state: 'ok', table: 'Mesa 8', note: 'sentou às 20h32', who: 'Helena · 4 pessoas', more: 'Reservou pelo WhatsApp às 18h12. Faltam três chegar.' },
-  { x: 77, y: 57, state: 'late', table: 'Mesa 5', note: '12 min atrasado', who: 'Rafael · 2 pessoas', more: 'A Seatable já perguntou se ele ainda vem.' },
+  { x: 77, y: 57, state: 'late', table: 'Mesa 5', note: '12 min atrasado', who: 'Rafael · 4 pessoas', more: 'A Seatable já perguntou se ele ainda vem.' },
   { x: 49.6, y: 27.5, state: 'warn', table: 'Mesa 6', note: 'pediu a conta', who: 'Casal Prado · 2 pessoas', more: 'Deve liberar em uns 10 minutos.' },
   { x: 49.6, y: 56, state: 'free', table: 'Mesa 11', note: 'livre até 20h45', who: 'Livre agora', more: 'Camila S., 6 pessoas, chega às 20h45.' },
 ];
@@ -429,7 +429,7 @@ function Closing() {
         <div className="lgx-end">
           <h2>Veja com o seu restaurante.</h2>
           <div className="lgx-askwrap">
-            <BorderBeam size="pulse-outside" colorVariant="sunset" theme="dark">
+            <BorderBeam size="pulse-outside" colorVariant="gold" theme="dark">
               <form className="lgx-ask" onSubmit={send}>
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome do seu restaurante" aria-label="Nome do seu restaurante" autoComplete="organization" />
                 <button type="submit" className="lgx-cta">Montar minha prévia</button>
