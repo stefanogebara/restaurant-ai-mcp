@@ -1,0 +1,138 @@
+'use strict';
+
+/**
+ * Sessão de voz do agente de teste compartilhado.
+ * Prende: inerte sem env (503), 404 para token desconhecido/vencido/de
+ * restaurante real, e que a resposta nunca vaza o id do restaurante nem o
+ * segredo das ferramentas.
+ */
+
+jest.mock('../_lib/secure-logger', () => ({
+  createSecureLogger: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
+}));
+jest.mock('../_lib/cors', () => ({
+  setInternalCors: jest.fn(),
+  handlePreflight: jest.fn().mockReturnValue(false),
+}));
+jest.mock('../_lib/rate-limit', () => ({ checkAndApplyRateLimit: jest.fn().mockResolvedValue(false) }));
+
+const mockQuery = { eqCalls: [], gtCalls: [] };
+jest.mock('../_lib/supabase', () => ({
+  supabaseAdmin: {
+    schema: () => ({
+      from: () => {
+        const chain = {
+          select: () => chain,
+          eq: (col, val) => { mockQuery.eqCalls.push([col, val]); return chain; },
+          // O filtro de validade fica na consulta: a linha só volta se o banco a aprovar.
+          gt: (col, val) => { mockQuery.gtCalls.push([col, val]); return chain; },
+          maybeSingle: async () => {
+            const linha = global.__linha;
+            const aprovada = mockQuery.gtCalls.every(([col, val]) => linha && linha[col] != null && linha[col] > val);
+            return { data: aprovada ? linha : null, error: null };
+          },
+        };
+        return chain;
+      },
+    }),
+  },
+}));
+
+const { checkAndApplyRateLimit } = require('../_lib/rate-limit');
+const handler = require('../demo-voice-session');
+
+const SECRET = 'segredo-das-ferramentas';
+const FUTURO = new Date(Date.now() + 86400000).toISOString();
+const PASSADO = new Date(Date.now() - 86400000).toISOString();
+
+function chamar(query = { token: 'tok' }, method = 'GET') {
+  const res = {
+    statusCode: 200,
+    body: undefined,
+    status(c) { this.statusCode = c; return this; },
+    json(b) { this.body = b; return this; },
+    setHeader: jest.fn(),
+  };
+  return handler({ method, query, headers: {} }, res).then(() => res);
+}
+
+beforeEach(() => {
+  process.env.ELEVENLABS_TEST_AGENT_ID = 'agent-teste';
+  process.env.ELEVENLABS_TEST_TOOL_SECRET = SECRET;
+  process.env.ELEVENLABS_API_KEY = 'xi-key';
+  global.__linha = {
+    id: 'd1', is_demo: true, demo_token: 'tok', demo_expires_at: FUTURO,
+    restaurant_name: 'Cantina', agent_language: 'pt-BR',
+  };
+  mockQuery.eqCalls = [];
+  mockQuery.gtCalls = [];
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ signed_url: 'wss://signed' }),
+  });
+});
+
+afterEach(() => {
+  delete process.env.ELEVENLABS_TEST_AGENT_ID;
+  delete process.env.ELEVENLABS_TEST_TOOL_SECRET;
+  delete process.env.ELEVENLABS_API_KEY;
+  delete global.fetch;
+});
+
+test('503 when the test agent is not configured', async () => {
+  for (const nome of ['ELEVENLABS_TEST_AGENT_ID', 'ELEVENLABS_TEST_TOOL_SECRET']) {
+    const guardado = process.env[nome];
+    delete process.env[nome];
+    const res = await chamar();
+    expect(res.statusCode).toBe(503);
+    expect(global.fetch).not.toHaveBeenCalled();
+    process.env[nome] = guardado;
+  }
+});
+
+test('404 for an unknown, expired or real-restaurant token', async () => {
+  // Desconhecido ou restaurante real: a consulta (is_demo = true) não acha linha.
+  global.__linha = null;
+  expect((await chamar()).statusCode).toBe(404);
+  expect(mockQuery.eqCalls).toEqual(expect.arrayContaining([['demo_token', 'tok'], ['is_demo', true]]));
+
+  // Vencido.
+  global.__linha = { id: 'd1', is_demo: true, demo_token: 'tok', demo_expires_at: PASSADO, restaurant_name: 'Cantina' };
+  expect((await chamar()).statusCode).toBe(404);
+
+  // Sem validade (null): não passa, porque o filtro está na consulta.
+  global.__linha = { id: 'd1', is_demo: true, demo_token: 'tok', demo_expires_at: null, restaurant_name: 'Cantina' };
+  expect((await chamar()).statusCode).toBe(404);
+  expect(mockQuery.gtCalls.some(([col]) => col === 'demo_expires_at')).toBe(true);
+
+  // Sem token.
+  expect((await chamar({})).statusCode).toBe(404);
+
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('returns signed url, prompt override and the secret token variable', async () => {
+  const res = await chamar();
+  expect(res.statusCode).toBe(200);
+  expect(res.body.signed_url).toBe('wss://signed');
+  expect(res.body.overrides.agent.prompt.prompt).toContain('Cantina');
+  expect(res.body.overrides.agent.language).toBe('pt');
+  expect(res.body.overrides.agent.firstMessage).toEqual(expect.any(String));
+  expect(res.body.dynamic_variables).toEqual({ secret__test_token: 'tok' });
+  expect(global.fetch.mock.calls[0][0]).toContain('agent_id=agent-teste');
+  expect(global.fetch.mock.calls[0][1].headers['xi-api-key']).toBe('xi-key');
+});
+
+test('never returns the restaurant id or the tool secret', async () => {
+  const res = await chamar();
+  const texto = JSON.stringify(res.body);
+  expect(texto).not.toContain('d1"');
+  expect(texto).not.toContain(SECRET);
+  expect(res.body).not.toHaveProperty('restaurant_id');
+});
+
+test('uses the demo-voice rate limit and rejects other methods', async () => {
+  await chamar();
+  expect(checkAndApplyRateLimit).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'demo-voice');
+  expect((await chamar({ token: 'tok' }, 'POST')).statusCode).toBe(405);
+});

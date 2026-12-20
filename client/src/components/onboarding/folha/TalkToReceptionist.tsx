@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import ThiingsIcon from '../../common/ThiingsIcon';
-import { useVoiceAgent } from '../../voice/useVoiceAgent';
+import { useVoiceAgent, type VoiceSession } from '../../voice/useVoiceAgent';
 import type { getSheetCopy } from './sheetCopy';
 import { bookingCodeFrom } from '../../../lib/onboardingLaunch';
 
@@ -16,14 +16,16 @@ type Copy = ReturnType<typeof getSheetCopy>;
  * A glass object on purpose (Liquid Glass v2: glass is for objects you use).
  * The halo follows her voice volume; no colour stands for a state here.
  */
-export default function TalkToReceptionist({ agentId, copy, onEnded }: {
+export default function TalkToReceptionist({ agentId, copy, onEnded, sessionSource }: {
   agentId: string;
+  /** Own session source (the demo's shared test agent, no sign-in). */
+  sessionSource?: () => Promise<VoiceSession>;
   copy: Copy;
   /** A call that really connected has ended (she hung up, or the owner did). */
   onEnded?: (result: { bookingCode: string | null }) => void;
 }) {
   const { agentState, error, transcript, start, stop, getInputVolume, getOutputVolume } =
-    useVoiceAgent({ agentId, useSignedUrl: true, requireConfirmation: false });
+    useVoiceAgent({ agentId, useSignedUrl: true, requireConfirmation: false, sessionSource });
   const active = agentState !== 'idle' && agentState !== 'ready';
   const halo = useRef<HTMLSpanElement>(null);
 

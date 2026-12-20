@@ -7,6 +7,7 @@ import DemoTablesGrid from '../components/demo/DemoTablesGrid';
 import DemoWhatsAppSim, { type DemoChatBooking } from '../components/demo/DemoWhatsAppSim';
 import ConversaPrimeiro from '../components/demo/ConversaPrimeiro';
 import CapturaPosAha from '../components/demo/CapturaPosAha';
+import DemoCallButton from '../components/demo/DemoCallButton';
 import TestarNoMeuWhatsApp from '../components/demo/TestarNoMeuWhatsApp';
 import DemoAnalyticsPanel from '../components/demo/DemoAnalyticsPanel';
 import DemoRestaurantInfoCard from '../components/demo/DemoRestaurantInfoCard';
@@ -359,6 +360,9 @@ export default function DemoDashboard() {
 
       {/* Page content */}
       <div className={`max-w-7xl mx-auto px-4 sm:px-8 py-8 pb-24 sm:pb-8 space-y-8 ${sidebarCollapsed ? 'lg:ml-[60px]' : 'lg:ml-[220px]'} transition-all duration-300 ${demoToken && tokenLoading ? 'hidden' : ''}`}>
+        {/* Voice call with the shared test agent: only with ?ligar=1 */}
+        <DemoCallButton demoToken={demoToken} enabled={searchParams.get('ligar') === '1'} lang={lang} />
+
         {/* View: Tables Grid */}
         {activeView === 'tables' && (
           <>
