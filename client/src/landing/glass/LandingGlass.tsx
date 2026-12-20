@@ -331,12 +331,12 @@ function CallScene() {
 /* ------------------------------------------------------------------ salão */
 
 type PinState = 'ok' | 'warn' | 'late' | 'free';
-// x/y são o centro da pílula, em % da foto: ela fica ao lado da mesa, nunca em cima.
+// x/y são o centro da pílula, em % da foto: sempre na borda de baixo da toalha da sua mesa.
 const PINS: Array<{ x: number; y: number; state: PinState; table: string; note: string; who: string; more: string }> = [
-  { x: 69.5, y: 20, state: 'ok', table: 'Mesa 8', note: 'sentou às 20h32', who: 'Helena · 4 pessoas', more: 'Reservou pelo WhatsApp às 18h12. Faltam três chegar.' },
-  { x: 77, y: 59, state: 'late', table: 'Mesa 5', note: '12 min atrasado', who: 'Rafael · 2 pessoas', more: 'A Seatable já perguntou se ele ainda vem.' },
-  { x: 49.6, y: 31, state: 'warn', table: 'Mesa 6', note: 'pediu a conta', who: 'Casal Prado · 2 pessoas', more: 'Deve liberar em uns 10 minutos.' },
-  { x: 49.6, y: 58, state: 'free', table: 'Mesa 11', note: 'livre até 20h45', who: 'Livre agora', more: 'Camila S., 6 pessoas, chega às 20h45.' },
+  { x: 83, y: 31, state: 'ok', table: 'Mesa 8', note: 'sentou às 20h32', who: 'Helena · 4 pessoas', more: 'Reservou pelo WhatsApp às 18h12. Faltam três chegar.' },
+  { x: 77, y: 57, state: 'late', table: 'Mesa 5', note: '12 min atrasado', who: 'Rafael · 2 pessoas', more: 'A Seatable já perguntou se ele ainda vem.' },
+  { x: 49.6, y: 27.5, state: 'warn', table: 'Mesa 6', note: 'pediu a conta', who: 'Casal Prado · 2 pessoas', more: 'Deve liberar em uns 10 minutos.' },
+  { x: 49.6, y: 56, state: 'free', table: 'Mesa 11', note: 'livre até 20h45', who: 'Livre agora', more: 'Camila S., 6 pessoas, chega às 20h45.' },
 ];
 const NEXT = [
   { time: '20h45', guest: 'Camila S.', detail: '6 · Mesa 11' },
@@ -423,7 +423,7 @@ function Closing() {
   };
   return (
     <section className="lgx-scene lgx-close">
-      <div className="lgx-ground"><img src="/images/landing-glass/four.jpg" alt="" loading="lazy" /></div>
+      <div className="lgx-ground"><img src="/images/landing-glass/close-2.jpg" alt="" loading="lazy" /></div>
       <div className="lgx-veil" />
       <div className="lgx-body">
         <div className="lgx-end">

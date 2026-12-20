@@ -158,6 +158,12 @@
 .lgx-frame > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .lgx-frame--tall { aspect-ratio: 4 / 5; max-height: 780px; justify-self: end; width: 100%; }
 .lgx-frame--tall > img { object-position: 50% 30%; }
+/* A foto das 18h12 sangra até a borda direita da tela, em altura cheia: outra escala que a da ligação. */
+@media (min-width: 861px) {
+  .lgx-chap .lgx-frame--tall { aspect-ratio: auto; height: min(88svh, 880px); max-height: none; margin-right: calc(-1 * (var(--lgx-gutter) + max(0px, (100vw - 1440px) / 2))); width: auto; justify-self: stretch; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .lgx-chap .lgx-frame--tall > img { object-position: 50% 42%; }
+  .lgx-chap .lgx-frame--tall .lgx-chat { right: calc(var(--lgx-gutter) + max(0px, (100vw - 1440px) / 2)); max-width: 560px; }
+}
 
 .lgx-chat { position: absolute; left: 20px; right: 20px; bottom: 20px; display: flex; flex-direction: column; max-height: calc(100% - 40px); padding: 18px; border-radius: var(--lgx-r-panel); }
 
@@ -232,8 +238,8 @@
 /* ---------------------------------------------------------- o fechamento */
 .lgx-close { min-height: 100svh; }
 .lgx-close { background: #0a0908; }
-.lgx-close .lgx-ground img { transform-origin: 63% 48%; transform: translateX(22%) scale(1.7); }
-.lgx-close .lgx-veil { background: linear-gradient(90deg, rgba(8, 6, 5, 0.96) 0%, rgba(8, 6, 5, 0.9) 34%, rgba(8, 6, 5, 0.3) 56%, rgba(8, 6, 5, 0) 74%), linear-gradient(180deg, rgba(8, 6, 5, 0.3) 0%, rgba(8, 6, 5, 0) 30%, rgba(8, 6, 5, 0.6) 100%); }
+.lgx-close .lgx-ground img { object-position: 100% 50%; }
+.lgx-close .lgx-veil { background: linear-gradient(180deg, rgba(8, 6, 5, 0.3) 0%, rgba(8, 6, 5, 0) 30%, rgba(8, 6, 5, 0.45) 100%); }
 .lgx-close .lgx-body { display: flex; flex-direction: column; min-height: 100svh; padding: 120px var(--lgx-gutter) 28px; }
 .lgx-end { margin: auto 0; display: flex; flex-direction: column; align-items: flex-start; }
 .lgx-end h2 { font-size: clamp(2.8rem, 6vw, 5.6rem); line-height: 0.98; letter-spacing: -0.02em; max-width: 12ch; }
@@ -281,6 +287,8 @@
   .lgx-chap { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 72px 16px; }
   .lgx-frame { border-radius: 28px; }
   .lgx-frame--tall { aspect-ratio: 9 / 13; max-height: none; }
+  /* No telefone o cartão cobre a metade de baixo: a foto sobe para o rosto e o telefone ficarem à vista. */
+  .lgx-frame--tall > img { transform: translateY(-21%) scale(1.22); }
   .lgx-chat, .lgx-brief { left: 12px; right: 12px; bottom: 12px; width: auto; }
   .lgx-chat { max-height: 58%; }
   .lgx-talk { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 72px 16px; }
@@ -309,8 +317,9 @@
   .lgx-photo { margin-left: calc(var(--w) * -0.66); }
   /* No telefone a pílula só nomeia a mesa; o detalhe aparece no painel abaixo ao tocar. */
   .lgx-pin span { display: none; }
-  .lgx-close .lgx-ground img { transform: scale(1.5); object-position: 63% 50%; }
-  .lgx-close .lgx-veil { background: linear-gradient(180deg, rgba(8, 6, 5, 0.8) 0%, rgba(8, 6, 5, 0.84) 46%, rgba(8, 6, 5, 0.3) 66%, rgba(8, 6, 5, 0.86) 100%); }
+  .lgx-close .lgx-ground img { inset: auto 0 0 0; height: 58%; object-position: 74% 50%; }
+  .lgx-close .lgx-veil { background: linear-gradient(180deg, rgba(10, 9, 8, 1) 0%, rgba(10, 9, 8, 1) 40%, rgba(10, 9, 8, 0) 58%, rgba(8, 6, 5, 0.5) 100%); }
+  .lgx-hero .lgx-ground img, .lgx-hero .lgx-ground video { object-position: 60% 50%; }
   .lgx-close .lgx-body { min-height: 100svh; }
   .lgx-end { margin: 0 0 auto; padding-top: 6vh; }
   .lgx-end { align-items: stretch; text-align: center; }
