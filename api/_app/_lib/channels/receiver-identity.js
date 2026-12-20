@@ -11,7 +11,8 @@ function normalizedReceiver(provider, raw) {
     return /^[1-9]\d{8,14}$/.test(digits) ? `+${digits}` : null;
   }
   if (provider === 'waha') return /^[\w-]{1,80}$/.test(value) ? value : null;
-  if (provider === 'web') return value === 'web' ? value : null;
+  // The web chat's receiver carries the test restaurant, so two restaurants never share a session.
+  if (provider === 'web') return /^web:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value) ? value : null;
   return null;
 }
 

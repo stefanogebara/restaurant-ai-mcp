@@ -70,7 +70,9 @@ const handler = require('../demo-web-chat');
 
 const FUTURO = new Date(Date.now() + 86400000).toISOString();
 const PASSADO = new Date(Date.now() - 86400000).toISOString();
-const RID = 'rest-1';
+const RID = 'aaaaaaaa-1111-4222-8333-bbbbbbbbbbbb';
+const RID_B = 'cccccccc-1111-4222-8333-dddddddddddd';
+const RECEIVER = `web:${RID}`;
 const MSG = '11111111-2222-4333-8444-555555555555';
 
 function chamar(body = {}, method = 'POST') {
@@ -119,7 +121,7 @@ test('validates method, message and message_id', async () => {
 test('uses the placeholder phone when no phone is verified', async () => {
   const res = await chamar();
   expect(res.statusCode).toBe(200);
-  expect(getOrCreateSession).toHaveBeenCalledWith(placeholderPhone('tok'), `web:${RID}`, expect.objectContaining({ provider: 'web', receiver: 'web' }));
+  expect(getOrCreateSession).toHaveBeenCalledWith(placeholderPhone('tok'), `web:${RID}`, expect.objectContaining({ provider: 'web', receiver: RECEIVER }));
 });
 
 test('uses the verified phone when there is one, and ignores a phone in the request', async () => {
@@ -128,16 +130,16 @@ test('uses the verified phone when there is one, and ignores a phone in the requ
   expect(getOrCreateSession.mock.calls[0][0]).toBe('+5511987654321');
 });
 
-test('passes provider web, receiver web and the client message id to the engine', async () => {
+test('passes provider web, receiver web:<restaurant id> and the client message id to the engine', async () => {
   await chamar();
   const [text, session, history, ctx] = processWithAI.mock.calls[0];
   expect(text).toBe('Quero uma mesa');
   expect(session.inbound_provider).toBe('web');
-  expect(session.inbound_receiver).toBe('web');
+  expect(session.inbound_receiver).toBe(RECEIVER);
   expect(session.restaurant.id).toBe(RID);
   expect(session.restaurant).not.toHaveProperty('demo_token');
   expect(history).toEqual([]);
-  expect(ctx).toMatchObject({ providerName: 'web', receiver: 'web', messageId: MSG, timezone: 'America/Sao_Paulo', language: 'pt' });
+  expect(ctx).toMatchObject({ providerName: 'web', receiver: RECEIVER, messageId: MSG, timezone: 'America/Sao_Paulo', language: 'pt' });
 });
 
 test('binds the session to the restaurant only when it is not bound yet', async () => {
@@ -150,7 +152,7 @@ test('binds the session to the restaurant only when it is not bound yet', async 
 });
 
 test('returns the booking the engine created for this message, with the notice for the placeholder', async () => {
-  const ctx = { providerName: 'web', receiver: 'web', messageId: MSG };
+  const ctx = { providerName: 'web', receiver: RECEIVER, messageId: MSG };
   processWithAI.mockImplementation(async () => { global.__reservas.set(bookingExternalId(ctx, RID), RESERVA); return 'Reservado!'; });
   const res = await chamar();
   expect(res.body).toEqual({ reply: 'Reservado!', booking: RESERVA, test_mode_notice: 'Em produção, a confirmação iria para o WhatsApp do cliente.' });
@@ -158,7 +160,7 @@ test('returns the booking the engine created for this message, with the notice f
 });
 
 test('no notice with a verified phone, none without a booking, and the language follows the restaurant', async () => {
-  const ctx = { providerName: 'web', receiver: 'web', messageId: MSG };
+  const ctx = { providerName: 'web', receiver: RECEIVER, messageId: MSG };
   expect((await chamar()).body).toEqual({ reply: 'Reservado!', booking: null, test_mode_notice: null });
   processWithAI.mockImplementation(async () => { global.__reservas.set(bookingExternalId(ctx, RID), RESERVA); return 'ok'; });
   verifiedTestPhone.mockResolvedValue('+5511987654321');
@@ -173,7 +175,7 @@ test('no notice with a verified phone, none without a booking, and the language 
 });
 
 test('the same message_id twice yields one booking and one engine call', async () => {
-  const ctx = { providerName: 'web', receiver: 'web', messageId: MSG };
+  const ctx = { providerName: 'web', receiver: RECEIVER, messageId: MSG };
   processWithAI.mockImplementation(async () => { global.__reservas.set(bookingExternalId(ctx, RID), RESERVA); return 'Reservado!'; });
   const first = await chamar();
   const second = await chamar();
@@ -193,12 +195,12 @@ test('429 after 150 messages in a day for one token, in memory', async () => {
 });
 
 test('daily counter in Redis is keyed by a hash of the token; Redis failure allows the message', async () => {
-  const fake = { incr: jest.fn().mockResolvedValue(1), expire: jest.fn().mockResolvedValue(1) };
+  const fake = { set: jest.fn().mockResolvedValue('OK'), incr: jest.fn().mockResolvedValue(1) };
   handler._reset(fake);
   expect((await chamar()).statusCode).toBe(200);
   expect(fake.incr.mock.calls[0][0]).not.toContain('tok');
   expect(fake.incr.mock.calls[0][0]).toMatch(/^demo-web-chat:day:[0-9a-f]{64}$/);
-  expect(fake.expire).toHaveBeenCalledWith(fake.incr.mock.calls[0][0], 86400);
+  expect(fake.set).toHaveBeenCalledWith(fake.incr.mock.calls[0][0], 0, { nx: true, ex: 86400 });
   fake.incr.mockResolvedValue(151);
   expect((await chamar()).statusCode).toBe(429);
   fake.incr.mockRejectedValue(new Error('redis down'));
@@ -211,9 +213,53 @@ test('minute rate limit stops the request before any lookup', async () => {
   expect(processWithAI).not.toHaveBeenCalled();
 });
 
-test('inboundIdentity accepts web/web and rejects web with another receiver', () => {
-  expect(inboundIdentity('web', 'web', '+5500123456789')).toMatchObject({ provider: 'web', receiver: 'web', senderPhone: '+5500123456789' });
-  expect(inboundIdentity('web', 'other', '+5500123456789')).toBeNull();
+test('the counter always gets its TTL first: a failing incr leaves a key that already expires', async () => {
+  const fake = { set: jest.fn().mockResolvedValue('OK'), incr: jest.fn().mockRejectedValue(new Error('boom')) };
+  handler._reset(fake);
+  expect((await chamar()).statusCode).toBe(200);
+  expect(fake.set.mock.invocationCallOrder[0]).toBeLessThan(fake.incr.mock.invocationCallOrder[0]);
+  expect(fake.set.mock.calls[0][2]).toEqual({ nx: true, ex: 86400 });
+});
+
+test('two test restaurants with the same phone get different scopes and never share history', async () => {
+  verifiedTestPhone.mockResolvedValue('+5511987654321');
+  const rows = new Map();
+  getOrCreateSession.mockImplementation(async (phone, conv, scope) => {
+    const k = `${scope.provider}|${scope.receiver}|${phone}`;
+    if (!rows.has(k)) rows.set(k, { id: k, sender_phone: phone, restaurant_id: null, conversation_history: [] });
+    return rows.get(k);
+  });
+  setSessionRestaurant.mockImplementation(async (id, rid) => { const r = [...rows.values()].find(x => x.id === id); r.restaurant_id = rid; return r; });
+  const { updateSessionConversationHistory } = require('../_lib/whatsapp-sessions');
+  updateSessionConversationHistory.mockImplementation(async (id, h) => { rows.get(id).conversation_history = h; return true; });
+  processWithAI.mockResolvedValue('oi');
+  await chamar();
+  global.__linha = { ...global.__linha, id: RID_B };
+  await chamar({ message_id: '99999999-2222-4333-8444-555555555555' });
+  expect(getOrCreateSession.mock.calls[0][2].receiver).toBe(`web:${RID}`);
+  expect(getOrCreateSession.mock.calls[1][2].receiver).toBe(`web:${RID_B}`);
+  expect(rows.size).toBe(2);
+  expect(processWithAI.mock.calls[1][2]).toEqual([]); // B não vê o histórico de A
+});
+
+test('a session of another restaurant is never used: empty history, bound to this restaurant', async () => {
+  const { updateSessionConversationHistory } = require('../_lib/whatsapp-sessions');
+  getOrCreateSession.mockResolvedValue({ id: 's9', sender_phone: '+5500', restaurant_id: RID_B, conversation_history: [{ role: 'user', content: 'segredo de B' }] });
+  setSessionRestaurant.mockResolvedValue({ id: 's9', sender_phone: '+5500', restaurant_id: RID, conversation_history: [{ role: 'user', content: 'segredo de B' }] });
+  expect((await chamar()).statusCode).toBe(200);
+  expect(setSessionRestaurant).toHaveBeenCalledWith('s9', RID);
+  expect(processWithAI.mock.calls[0][2]).toEqual([]);
+  expect(updateSessionConversationHistory.mock.calls[0][2]).toEqual({}); // sobrescreve, não mescla
+  expect(JSON.stringify(updateSessionConversationHistory.mock.calls[0][1])).not.toContain('segredo');
+});
+
+test('inboundIdentity accepts web + web:<uuid> and rejects everything else', () => {
+  const ok = `web:${RID}`;
+  expect(inboundIdentity('web', ok, '+5500123456789')).toMatchObject({ provider: 'web', receiver: ok, senderPhone: '+5500123456789' });
+  expect(inboundIdentity('web', 'web', '+5500123456789')).toBeNull();
+  expect(inboundIdentity('web', 'web:not-a-uuid', '+5500123456789')).toBeNull();
+  expect(inboundIdentity('web', `web:${RID.toUpperCase()}`, '+5500123456789')).toBeNull();
+  expect(inboundIdentity('web', `web:${RID}x`, '+5500123456789')).toBeNull();
+  expect(inboundIdentity('web', `Web:${RID}`, '+5500123456789')).toBeNull();
   expect(inboundIdentity('web', '', '+5500123456789')).toBeNull();
-  expect(inboundIdentity('web', 'WEB', '+5500123456789')).toBeNull();
 });

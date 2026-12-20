@@ -57,8 +57,10 @@ async function withinDailyLimit(token) {
   const r = client();
   if (r) {
     try {
+      // The key is created with its expiry first (NX), so a failure after the
+      // increment can never leave a counter without a TTL.
+      await r.set(key, 0, { nx: true, ex: DAY_SECONDS });
       const count = await r.incr(key);
-      if (count === 1) await r.expire(key, DAY_SECONDS);
       return count <= DAILY_LIMIT;
     } catch (error) {
       logger.warn('Daily counter unavailable; allowing the message', { error: error.message });
@@ -142,16 +144,18 @@ async function handler(req, res) {
   try {
     const verified = await verifiedTestPhone(restaurantId);
     let senderPhone = verified || placeholderPhone(token);
-    let identity = inboundIdentity('web', 'web', senderPhone);
+    const receiver = `web:${restaurantId}`;
+    let identity = inboundIdentity('web', receiver, senderPhone);
     if (!identity) { // telefone verificado em formato inutilizável: volta ao fictício
       senderPhone = placeholderPhone(token);
-      identity = inboundIdentity('web', 'web', senderPhone);
+      identity = inboundIdentity('web', receiver, senderPhone);
     }
+    if (!identity) return res.status(500).json({ error: 'Internal error' });
     const usingPlaceholder = senderPhone === placeholderPhone(token);
 
     const inboundContext = {
       providerName: 'web',
-      receiver: 'web',
+      receiver,
       messageId,
       timezone: config.timezone,
       language,
@@ -169,6 +173,9 @@ async function handler(req, res) {
 
     let session = await getOrCreateSession(identity.senderPhone, `web:${restaurantId}`, identity);
     if (!session) return res.status(503).json({ error: 'Session unavailable' });
+    // Unreachable while the receiver carries the restaurant; if a session of
+    // another restaurant ever shows up, its history is never used.
+    const foreignSession = Boolean(session.restaurant_id) && session.restaurant_id !== restaurantId;
     if (session.restaurant_id !== restaurantId) {
       session = await setSessionRestaurant(session.id, restaurantId);
       if (!session) return res.status(503).json({ error: 'Session unavailable' });
@@ -186,10 +193,10 @@ async function handler(req, res) {
         average_dining_duration_minutes: config.average_dining_duration_minutes,
       },
       inbound_provider: 'web',
-      inbound_receiver: 'web',
+      inbound_receiver: receiver,
     };
 
-    const history = Array.isArray(session.conversation_history) ? session.conversation_history : [];
+    const history = !foreignSession && Array.isArray(session.conversation_history) ? session.conversation_history : [];
     const reply = await processWithAI(text, session, history, inboundContext);
 
     const newPair = cleanHistoryForStorage([
@@ -200,7 +207,7 @@ async function handler(req, res) {
       await updateSessionConversationHistory(
         session.id,
         cleanHistoryForStorage([...history, ...newPair]),
-        { appendMessages: newPair },
+        foreignSession ? {} : { appendMessages: newPair },
       );
     } catch (err) {
       logger.warn('History not saved (non-fatal)', { error: err?.message });
