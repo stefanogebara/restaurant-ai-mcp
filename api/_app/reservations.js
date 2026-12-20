@@ -56,8 +56,10 @@ const { isWhatsAppConfigured, sendReservationConfirmation } = require('./_lib/wh
 // Email notifications
 const { sendReservationModificationEmail, sendReservationConfirmationEmail, sendReservationCancellationEmail } = require('./_lib/email');
 
-// Reservation validation (business hours, holidays, party size limits)
-const { validateReservation: validateReservationRules } = require('./_lib/reservation-validator');
+// The booking rule (hours, notice, window, party limit), the one every guest
+// channel asks, and the calendar-date check
+const { validateReservationInput, restaurantBookingLimits } = require('./_lib/reservation-validator');
+const { checkGuestSlots, slotRefusal } = require('./_lib/guest-slots');
 
 // Input sanitization
 const { sanitizeStringXSS } = require('./_lib/validation');
@@ -211,14 +213,16 @@ async function handleCreate(req, res, restaurantId, timezone) {
     });
   }
 
-  if (!isValidReservationDate(date)) {
+  // A real calendar day and a real clock time: the shared checks only test the
+  // shape (2026-13-01 and 25:99 pass), and the booking rule casts both.
+  if (!isValidReservationDate(date) || !validateReservationInput({ date, party_size: 1 }).valid) {
     return res.status(400).json({
       success: false,
       error: 'The reservation date is invalid. Please use YYYY-MM-DD.'
     });
   }
 
-  if (!isValidReservationTime(time)) {
+  if (!isValidReservationTime(time) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
     return res.status(400).json({
       success: false,
       error: 'The reservation time is invalid. Please use HH:MM.'
@@ -240,37 +244,42 @@ async function handleCreate(req, res, restaurantId, timezone) {
   const sanitizedName = sanitizeStringXSS(customer_name, { maxLength: 200 });
 
   // ============================================================================
-  // BUSINESS HOURS VALIDATION
+  // BOOKING RULE (hours, notice, window, party limit)
   // ============================================================================
-  try {
-    const { data: restConfig } = await supabaseAdmin
-      .schema('restaurant')
-      .from('restaurant_config')
-      .select('business_hours, reservation_settings, timezone')
-      .eq('id', restaurantId)
-      .single();
-
-    if (restConfig) {
-      const validation = validateReservationRules(
-        { date, time, party_size },
-        {
-          business_hours: restConfig.business_hours,
-          timezone: restConfig.timezone,
-          max_party_size: restConfig.reservation_settings?.max_party_size,
-          max_advance_days: restConfig.reservation_settings?.advance_booking_days,
-        }
-      );
-
-      if (!validation.valid) {
-        return res.status(400).json({
-          success: false,
-          error: validation.message
-        });
-      }
+  // The host follows the rule every guest channel asks (guest_slot_status,
+  // through check_guest_slots): hours per service period, overnight services
+  // included, one hour of notice, the restaurant's window and party limit.
+  // Seats are the rule's last check and the host is the authority on the room,
+  // so a full room ('unavailable') does not refuse. Until 20/12/2026 a
+  // JavaScript copy of the rule ran here. It read a close after midnight as
+  // closing before opening ("Last reservations are accepted at -1:00 AM") and
+  // never looked at an overnight service opened the day before
+  // (scripts/auditoria-reservas/r15-anfitriao-pos-meia-noite.cjs).
+  const rule = await checkGuestSlots(restaurantId, party_size, [`${date}T${time}`]);
+  const slotStatus = rule.ok ? rule.slots[0].status : null;
+  if (!rule.ok || slotStatus === 'timezone_unavailable') {
+    // As before: when the rule cannot answer, the host is not blocked.
+    logger.warn('Could not check the booking rule (non-fatal):', { status: rule.ok ? slotStatus : rule.status });
+  } else if (slotStatus !== 'ok' && slotStatus !== 'unavailable') {
+    // The limits and the zone are read only to word the refusal.
+    let restConfig = null;
+    try {
+      ({ data: restConfig } = await supabaseAdmin
+        .schema('restaurant')
+        .from('restaurant_config')
+        .select('reservation_settings, timezone')
+        .eq('id', restaurantId)
+        .single());
+    } catch (_) {
+      restConfig = null;
     }
-  } catch (err) {
-    // Log but don't block reservation if config fetch fails
-    logger.warn('Could not validate business hours (non-fatal):', err.message);
+    const refusal = slotRefusal(slotStatus, {
+      timezone: restConfig?.timezone || timezone,
+      limits: restaurantBookingLimits(restConfig || {}),
+      partySize: party_size,
+      time,
+    });
+    return res.status(400).json({ success: false, error: refusal.message });
   }
 
   // ============================================================================

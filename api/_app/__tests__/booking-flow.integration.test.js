@@ -285,10 +285,6 @@ jest.mock('../_lib/validation', () => ({
   sanitizeStringXSS: jest.fn((v) => v),
 }));
 
-jest.mock('../_lib/reservation-validator', () => ({
-  validateReservation: jest.fn(() => ({ valid: true, message: null })),
-}));
-
 jest.mock('../_lib/constants', () => ({
   getDiningDuration: jest.fn(() => 90),
   DEFAULT_DINING_DURATION_MINUTES: 90,

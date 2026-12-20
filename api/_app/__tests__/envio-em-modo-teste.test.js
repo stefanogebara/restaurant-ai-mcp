@@ -64,10 +64,6 @@ jest.mock('../_lib/supabase', () => ({
   bookGuestReservation: (...args) => mockCreate(...args),
   generateReservationId: jest.fn(() => 'RES-1'),
 }));
-jest.mock('../_lib/reservation-validator', () => ({
-  ...jest.requireActual('../_lib/reservation-validator'),
-  validateReservation: jest.fn(() => ({ valid: true })),
-}));
 jest.mock('../_lib/whatsapp-sender', () => ({ sendTemplateMessage: (...args) => mockSend(...args) }));
 jest.mock('../_services/reservationWhatsAppDelivery', () => ({
   beginConfirmation: jest.fn(async () => ({ id: 'tracking' })),

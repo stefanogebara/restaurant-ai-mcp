@@ -188,8 +188,13 @@ jest.mock('../_lib/secure-logger', () => ({
   })),
 }));
 
-jest.mock('../_lib/reservation-validator', () => ({
-  validateReservation: jest.fn(() => ({ valid: true, message: null })),
+// The booking rule (check_guest_slots). 'ok' unless a test says otherwise.
+var mockCheckGuestSlots = jest.fn(async (restaurantId, partySize, starts) => ({
+  ok: true, status: 'ok', slots: starts.map(() => ({ status: 'ok' })),
+}));
+jest.mock('../_lib/guest-slots', () => ({
+  ...jest.requireActual('../_lib/guest-slots'),
+  checkGuestSlots: (...args) => mockCheckGuestSlots(...args),
 }));
 
 jest.mock('../_services/guestMemory', () => ({
@@ -291,6 +296,74 @@ describe('POST /api/reservations?action=create', () => {
     await handler(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
+  });
+});
+
+describe('POST /api/reservations?action=create — the booking rule', () => {
+  const body = { date: '2026-03-20', time: '19:00', party_size: 4, customer_name: 'João Silva', customer_phone: '+5511999999999' };
+  const ruleSays = status => mockCheckGuestSlots.mockResolvedValueOnce({ ok: true, status: 'ok', slots: [{ status }] });
+
+  test('asks the booking rule for the restaurant-local start', async () => {
+    const { req, res } = mockReqRes({ action: 'create', body });
+    await handler(req, res);
+    expect(mockCheckGuestSlots).toHaveBeenCalledWith(RESTAURANT_ID, 4, ['2026-03-20T19:00']);
+    expect(mockCreateReservation).toHaveBeenCalled();
+  });
+
+  test('a full room does not refuse: the host is the authority on the room', async () => {
+    ruleSays('unavailable');
+    const { req, res } = mockReqRes({ action: 'create', body });
+    await handler(req, res);
+    expect(mockCreateReservation).toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  test.each([
+    ['too_late', /after the last seating/],
+    ['outside_hours', /closed at that time/],
+    ['too_soon', /at least 1 hour in advance/],
+  ])('%s is a 400 and nothing is saved', async (status, message) => {
+    ruleSays(status);
+    const { req, res } = mockReqRes({ action: 'create', body });
+    await handler(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringMatching(message) }));
+    expect(mockCreateReservation).not.toHaveBeenCalled();
+  });
+
+  test('a party over the limit names the stored limit', async () => {
+    ruleSays('party_too_large');
+    mockSchemaFromSingle.mockResolvedValueOnce({
+      data: { reservation_settings: { max_party_size: 6 }, timezone: 'America/Sao_Paulo' }, error: null,
+    });
+    const { req, res } = mockReqRes({ action: 'create', body: { ...body, party_size: 7 } });
+    await handler(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('up to 6 guests') }));
+    expect(mockCreateReservation).not.toHaveBeenCalled();
+  });
+
+  test('when the rule cannot answer, the host is not blocked (as before)', async () => {
+    mockCheckGuestSlots.mockResolvedValueOnce({ ok: false, status: 'error', slots: [] });
+    const { req, res } = mockReqRes({ action: 'create', body });
+    await handler(req, res);
+    expect(mockCreateReservation).toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  // Found on the booking page on 20/12/2026: shape-only checks let these reach
+  // the database cast, a 500.
+  test.each([
+    ['an impossible month', { date: '2026-13-01' }, /date is invalid/],
+    ['an impossible day', { date: '2026-02-30' }, /date is invalid/],
+    ['an impossible clock time', { time: '25:99' }, /time is invalid/],
+  ])('%s is a 400 before the rule is asked', async (_, change, message) => {
+    const { req, res } = mockReqRes({ action: 'create', body: { ...body, ...change } });
+    await handler(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringMatching(message) }));
+    expect(mockCheckGuestSlots).not.toHaveBeenCalled();
+    expect(mockCreateReservation).not.toHaveBeenCalled();
   });
 });
 
@@ -475,9 +548,7 @@ describe('WhatsApp confirmation', () => {
   });
 
   test('sends WhatsApp confirmation when enabled and configured', async () => {
-    // First schema call: business hours validation (returns null to skip validation)
-    mockSchemaFromSingle.mockResolvedValueOnce({ data: null, error: null });
-    // Second schema call: WhatsApp config fetch
+    // The schema call on the success path: WhatsApp config fetch
     mockSchemaFromSingle.mockResolvedValueOnce({
       data: { whatsapp_enabled: true, restaurant_name: 'Test Restaurant', agent_language: 'pt' },
       error: null,
@@ -499,7 +570,6 @@ describe('WhatsApp confirmation', () => {
   });
 
   test('test mode: a test restaurant guest gets no WhatsApp confirmation, and the booking still succeeds', async () => {
-    mockSchemaFromSingle.mockResolvedValueOnce({ data: null, error: null });
     mockSchemaFromSingle.mockResolvedValueOnce({
       data: { whatsapp_enabled: true, restaurant_name: 'Test Restaurant', agent_language: 'pt' },
       error: null,
@@ -517,7 +587,6 @@ describe('WhatsApp confirmation', () => {
   });
 
   test('a failed test-mode check sends nothing, is logged once as a failed check, and the booking still succeeds', async () => {
-    mockSchemaFromSingle.mockResolvedValueOnce({ data: null, error: null });
     mockSchemaFromSingle.mockResolvedValueOnce({
       data: { whatsapp_enabled: true, restaurant_name: 'Test Restaurant', agent_language: 'pt' },
       error: null,
@@ -537,9 +606,7 @@ describe('WhatsApp confirmation', () => {
   });
 
   test('falls back to SMS when WhatsApp send fails', async () => {
-    // First schema call: business hours validation (returns null to skip validation)
-    mockSchemaFromSingle.mockResolvedValueOnce({ data: null, error: null });
-    // Second schema call: WhatsApp config fetch
+    // The schema call on the success path: WhatsApp config fetch
     mockSchemaFromSingle.mockResolvedValueOnce({
       data: { whatsapp_enabled: true, restaurant_name: 'Test Restaurant', agent_language: 'en' },
       error: null,

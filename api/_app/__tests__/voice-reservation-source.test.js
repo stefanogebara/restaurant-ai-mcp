@@ -12,10 +12,6 @@ jest.mock('../_lib/supabase', () => ({
   bookGuestReservation: (...args) => mockBookGuestReservation(...args),
   generateReservationId: jest.fn(() => 'RES-VOICE-SOURCE'),
 }));
-jest.mock('../_lib/reservation-validator', () => ({
-  ...jest.requireActual('../_lib/reservation-validator'),
-  validateReservation: jest.fn(() => ({ valid: true })),
-}));
 jest.mock('../_lib/whatsapp-sender', () => ({
   sendTemplateMessage: (...args) => mockSendTemplateMessage(...args),
 }));
@@ -318,11 +314,9 @@ describe('the locked booking function decides the last seats and tables', () => 
   });
 
   // r14: the JavaScript copy refused every time of a service closing after midnight.
-  test('hours, notice, window and limits are left to the booking rule, never the JavaScript validator', async () => {
+  test('hours, notice, window and limits are left to the booking rule, the only rule', async () => {
     mockBookGuestReservation.mockResolvedValueOnce({ success: false, status: 'too_soon', data: { status: 'too_soon' } });
-    const { validateReservation } = require('../_lib/reservation-validator');
     const result = await createReservation('sandbox-restaurant', restaurant, details);
-    expect(validateReservation).not.toHaveBeenCalled();
     expect(result).toMatchObject({ success: false, error: 'TOO_SOON' });
     expect(result.message).toMatch(/at least 1 hour in advance/);
   });
