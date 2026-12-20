@@ -35,8 +35,10 @@ jest.mock('../_lib/sentry', () => ({
 }));
 
 // ── Logger mock ──────────────────────────────────────────────────────────────
+var mockLogWarn = jest.fn();
+var mockLogInfo = jest.fn();
 jest.mock('../_lib/secure-logger', () => ({
-  createSecureLogger: jest.fn(() => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() })),
+  createSecureLogger: jest.fn(() => ({ info: (...a) => mockLogInfo(...a), warn: (...a) => mockLogWarn(...a), error: jest.fn() })),
 }));
 
 // ── Timezone mock ───────────────────────────────────────────────────────────
@@ -271,6 +273,36 @@ describe('send-reminders: happy path', () => {
       expect(json.reminders_sent).toBe(0);
       expect(json.reminders_skipped).toBe(1);
       expect(mockMessagesCreate).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+    }
+  });
+
+  test('a failed test-mode check is counted as failed (not skipped as test_mode), sends nothing and logs a failed check', async () => {
+    mockReservations = [
+      {
+        reservation_id: 'RES-U', restaurant_id: 'rest-t',
+        customer_name: 'Visitante', customer_phone: '+15550030',
+        date: mockTodayUTC, time: '19:30', party_size: 2, status: 'confirmed',
+        ml_risk_level: null, intervention_taken: false,
+      },
+    ];
+    mockRestaurantInfoRows = [{ id: 'rest-t', restaurant_name: 'Casa Teste' }];
+    mockMessagesCreate.mockClear();
+    mockLogWarn.mockClear(); mockLogInfo.mockClear();
+
+    mockGuestAllowed = 'unknown';
+    try {
+      const { req, res } = mockReqRes();
+      await handler(req, res);
+      const json = res.json.mock.calls[0][0];
+      expect(json.reminders_sent).toBe(0);
+      expect(json.reminders_skipped).toBe(0);
+      expect(json.reminders_failed).toBe(1);
+      expect(JSON.stringify(json)).not.toContain('test_mode"');
+      expect(mockMessagesCreate).not.toHaveBeenCalled();
+      expect(mockLogWarn).toHaveBeenCalledWith('Send skipped: test-mode check failed');
+      expect(mockLogInfo).not.toHaveBeenCalledWith('Test mode: guest send suppressed');
     } finally {
       mockGuestAllowed = true;
     }

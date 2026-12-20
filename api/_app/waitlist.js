@@ -177,13 +177,18 @@ async function handleUpdateWaitlist(req, res, entryId, restaurantId) {
   if (status === 'notified' && result.entry) {
     const entry = result.entry;
     // A test restaurant notifies only its visitor's verified phone.
-    const whatsappOk = entry.customer_whatsapp
-      ? (await guestSendAllowed(restaurantId, entry.customer_whatsapp)).allowed : false;
-    const smsOk = entry.customer_phone
-      ? (await guestSendAllowed(restaurantId, entry.customer_phone)).allowed : false;
-    if ((entry.customer_whatsapp && !whatsappOk) || (entry.customer_phone && !smsOk)) {
-      logger.info('Test mode: guest send suppressed');
-    }
+    const whatsappGate = entry.customer_whatsapp
+      ? await guestSendAllowed(restaurantId, entry.customer_whatsapp) : { allowed: false };
+    const smsGate = entry.customer_phone
+      ? await guestSendAllowed(restaurantId, entry.customer_phone) : { allowed: false };
+    const whatsappOk = whatsappGate.allowed;
+    const smsOk = smsGate.allowed;
+    const blocked = [
+      entry.customer_whatsapp && whatsappGate,
+      entry.customer_phone && smsGate,
+    ].filter(g => g && !g.allowed);
+    if (blocked.some(g => g.reason === 'test_mode')) logger.info('Test mode: guest send suppressed');
+    if (blocked.some(g => g.reason === 'unknown')) logger.warn('Send skipped: test-mode check failed');
     // WhatsApp notification (preferred for WhatsApp-sourced entries)
     if (whatsappOk && isWhatsAppConfigured()) {
       const waMessage = 'Sua mesa está pronta! Por favor, dirija-se à recepção. / Your table is ready! Please come to the host stand.';

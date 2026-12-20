@@ -12,6 +12,7 @@
 
 let mockAllowed = true;
 const mockSuppressedLog = jest.fn();
+const mockWarnLog = jest.fn();
 
 jest.mock('../_lib/test-mode', () => ({
   guestSendAllowed: async () => (mockAllowed === true ? { allowed: true } : { allowed: false, reason: mockAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
@@ -20,11 +21,19 @@ jest.mock('../_lib/test-mode', () => ({
 }));
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({
-    info: (...a) => mockSuppressedLog(...a), warn: jest.fn(), error: jest.fn(), debug: jest.fn(),
+    info: (...a) => mockSuppressedLog(...a), warn: (...a) => mockWarnLog(...a), error: jest.fn(), debug: jest.fn(),
   }),
 }));
 
-beforeEach(() => { mockAllowed = true; mockSuppressedLog.mockClear(); });
+beforeEach(() => { mockAllowed = true; mockSuppressedLog.mockClear(); mockWarnLog.mockClear(); });
+
+
+// A failed check is one warning that says so, never the test-mode info line.
+function expectCheckFailedLog() {
+  expect(mockWarnLog).toHaveBeenCalledTimes(1);
+  expect(mockWarnLog).toHaveBeenCalledWith('Send skipped: test-mode check failed');
+  expect(mockSuppressedLog).not.toHaveBeenCalledWith('Test mode: guest send suppressed');
+}
 
 // A chainable, awaitable query that resolves to `result` and records updates.
 function query(result, onUpdate) {
@@ -166,6 +175,13 @@ describe('automatedCampaignService.sendAutomatedMessage', () => {
     expect(mockSendCampaignEmail).not.toHaveBeenCalled();
   });
 
+  test('a failed test-mode check sends nothing and is logged as a failed check, not test mode', async () => {
+    mockAllowed = 'unknown';
+    expect(await sendAutomatedMessage(args)).toBe(false);
+    expect(mockSendCampaignEmail).not.toHaveBeenCalled();
+    expectCheckFailedLog();
+  });
+
   test('a real restaurant guest still gets the automated e-mail', async () => {
     expect(await sendAutomatedMessage(args)).toBe(true);
     expect(mockSendCampaignEmail).toHaveBeenCalledTimes(1);
@@ -205,6 +221,14 @@ describe('dashboard handleCancelReservation', () => {
     const res = await run();
     expect(mockSendCancellationEmail).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, notification_sent: false }));
+  });
+
+  test('a failed test-mode check sends no cancellation e-mail and is logged as a failed check', async () => {
+    mockAllowed = 'unknown';
+    const res = await run();
+    expect(mockSendCancellationEmail).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, notification_sent: false }));
+    expectCheckFailedLog();
   });
 
   test('a real restaurant guest still gets the cancellation e-mail', async () => {
@@ -318,6 +342,14 @@ describe('event-booking-confirm', () => {
     const res = await run();
     expect(res.status).toHaveBeenCalledWith(200);
     expect(mockResendSend).not.toHaveBeenCalled();
+  });
+
+  test('a failed test-mode check sends no e-mail and is logged as a failed check', async () => {
+    mockAllowed = 'unknown';
+    const res = await run();
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(mockResendSend).not.toHaveBeenCalled();
+    expectCheckFailedLog();
   });
 
   test('a real restaurant guest still gets the event confirmation e-mail', async () => {

@@ -7,7 +7,7 @@ const {
 const { logCustomerCancelled } = require('../../_ml/data-logger');
 const { sendReservationCancellationEmail } = require('../../_lib/email');
 const { createSecureLogger } = require('../../_lib/secure-logger');
-const { guestEmailAllowed } = require('../../_lib/test-mode');
+const { guestEmailDecision } = require('../../_lib/test-mode');
 
 const logger = createSecureLogger('HostDashboard');
 
@@ -163,8 +163,12 @@ async function handleCancelReservation(req, res) {
 
   // Send cancellation email if customer has email
   const customerEmail = reservation.customer_email;
-  const emailAllowed = customerEmail ? await guestEmailAllowed(restaurantId) : false;
-  if (customerEmail && !emailAllowed) logger.info('Test mode: guest send suppressed');
+  const emailGate = customerEmail ? await guestEmailDecision(restaurantId) : { allowed: false };
+  const emailAllowed = emailGate.allowed;
+  if (customerEmail && !emailAllowed) {
+    if (emailGate.reason === 'test_mode') logger.info('Test mode: guest send suppressed');
+    else logger.warn('Send skipped: test-mode check failed');
+  }
   if (customerEmail && emailAllowed) {
     sendReservationCancellationEmail({
       customerEmail,

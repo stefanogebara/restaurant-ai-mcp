@@ -100,10 +100,13 @@ jest.mock('../_lib/test-mode', () => ({
   guestEmailDecision: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
 }));
 
+var mockLogWarn = jest.fn();
+var mockLogInfo = jest.fn();
+
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({
-    info: jest.fn(),
-    warn: jest.fn(),
+    info: (...a) => mockLogInfo(...a),
+    warn: (...a) => mockLogWarn(...a),
     error: jest.fn(),
   }),
 }));
@@ -887,6 +890,33 @@ describe('Portal: reserve - email confirmation', () => {
       // The owner contact of a test restaurant was typed by the visitor: no alert either.
       expect(mockSendNewBookingAlertEmail).not.toHaveBeenCalled();
       expect(mockSendNewBookingAlertWhatsApp).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+    }
+  });
+
+  test('a failed test-mode check sends nothing and is logged as a failed check, not as test mode', async () => {
+    setupSuccessfulReserve({ whatsapp_enabled: true, whatsapp_phone_number: '+5511900000000' });
+    mockGuestAllowed = 'unknown';
+    mockLogWarn.mockClear(); mockLogInfo.mockClear();
+    try {
+      const { req, res } = createMockReqRes({
+        method: 'POST',
+        body: {
+          action: 'reserve', restaurant_id: 'r1', customer_name: 'Email User', customer_phone: '+5511999999999',
+          customer_email: 'estranho@example.com', party_size: 2, date: '2027-04-01', time: '19:00',
+        },
+      });
+      await handler(req, res);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(mockSendReservationConfirmationEmail).not.toHaveBeenCalled();
+      expect(mockSendReservationConfirmation).not.toHaveBeenCalled();
+      expect(mockSendNewBookingAlertEmail).not.toHaveBeenCalled();
+      expect(mockSendNewBookingAlertWhatsApp).not.toHaveBeenCalled();
+      // four blocked channels, one warning line each; none is labelled test mode
+      expect(mockLogWarn.mock.calls.filter(c => c[0] === 'Send skipped: test-mode check failed')).toHaveLength(4);
+      expect(mockLogInfo).not.toHaveBeenCalledWith('Test mode: guest send suppressed');
     } finally {
       mockGuestAllowed = true;
     }

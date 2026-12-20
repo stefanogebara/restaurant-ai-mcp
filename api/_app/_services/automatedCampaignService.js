@@ -16,7 +16,7 @@
 const { supabaseAdmin } = require('../_lib/supabase');
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { sendCampaignEmail } = require('./campaignEmailTemplates');
-const { guestEmailAllowed } = require('../_lib/test-mode');
+const { guestEmailDecision } = require('../_lib/test-mode');
 
 const logger = createSecureLogger('AutomatedCampaignService');
 
@@ -143,8 +143,10 @@ async function sendAutomatedMessage({
   // Send via email (WhatsApp can be added later)
   if (channel === 'email' && customerEmail) {
     // A test restaurant never e-mails a guest.
-    if (!(await guestEmailAllowed(restaurantId))) {
-      logger.info('Test mode: guest send suppressed');
+    const emailGate = await guestEmailDecision(restaurantId);
+    if (!emailGate.allowed) {
+      if (emailGate.reason === 'test_mode') logger.info('Test mode: guest send suppressed');
+      else logger.warn('Send skipped: test-mode check failed');
       return false;
     }
     const result = await sendCampaignEmail({

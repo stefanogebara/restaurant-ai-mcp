@@ -99,10 +99,18 @@ jest.mock('../_lib/usage-tracking', () => ({
   trackUsage: jest.fn(),
 }));
 
+var mockLogWarn = jest.fn();
+var mockLogInfo = jest.fn();
+const expectCheckFailedLog = () => {
+  expect(mockLogWarn).toHaveBeenCalledTimes(1);
+  expect(mockLogWarn).toHaveBeenCalledWith('Send skipped: test-mode check failed');
+  expect(mockLogInfo).not.toHaveBeenCalledWith('Test mode: guest send suppressed');
+};
+
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: jest.fn(() => ({
-    info: jest.fn(),
-    warn: jest.fn(),
+    info: (...a) => mockLogInfo(...a),
+    warn: (...a) => mockLogWarn(...a),
     error: jest.fn(),
   })),
 }));
@@ -497,6 +505,28 @@ describe('SMS notification', () => {
       await new Promise(r => setTimeout(r, 20));
       expect(res.status).toHaveBeenCalledWith(200);
       expect(mockTwilioCreate).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+      delete process.env.TWILIO_ACCOUNT_SID;
+      delete process.env.TWILIO_AUTH_TOKEN;
+      delete process.env.TWILIO_PHONE_NUMBER;
+    }
+  });
+
+  test('a failed test-mode check sends no table-ready SMS, is logged once as a failed check, and the status still changes', async () => {
+    process.env.TWILIO_ACCOUNT_SID = 'AC_test_sid';
+    process.env.TWILIO_AUTH_TOKEN = 'test_auth_token';
+    process.env.TWILIO_PHONE_NUMBER = '+12025551234';
+    mockTwilioCreate.mockClear();
+    mockLogWarn.mockClear(); mockLogInfo.mockClear();
+    mockGuestAllowed = 'unknown';
+    try {
+      const { req, res } = mockReqRes({ method: 'PATCH', query: { id: 'w1' }, body: { status: 'notified' } });
+      await handler(req, res);
+      await new Promise(r => setTimeout(r, 20));
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(mockTwilioCreate).not.toHaveBeenCalled();
+      expectCheckFailedLog();
     } finally {
       mockGuestAllowed = true;
       delete process.env.TWILIO_ACCOUNT_SID;

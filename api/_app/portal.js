@@ -18,7 +18,7 @@ const { trackUsage } = require('./_lib/usage-tracking');
 const { sendReservationConfirmationEmail, sendNewBookingAlertEmail } = require('./_lib/email');
 const { sendNewBookingAlertWhatsApp, sendReservationConfirmation, isWhatsAppConfigured } = require('./_lib/whatsapp-sender');
 const { createSecureLogger } = require('./_lib/secure-logger');
-const { guestSendAllowed, guestEmailAllowed } = require('./_lib/test-mode');
+const { guestSendAllowed, guestEmailDecision } = require('./_lib/test-mode');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { sanitizeStringXSS } = require('./_lib/validation');
 const { validateReservation: validateReservationRules } = require('./_lib/reservation-validator');
@@ -31,6 +31,13 @@ const {
   normalizeReservationCreateInput,
 } = require('../../shared/reservation-contract.cjs');
 const logger = createSecureLogger('Portal');
+
+// A blocked guest send: test mode is an info line, a failed check is a warning.
+function logSkippedSend(gate) {
+  if (gate.allowed) return;
+  if (gate.reason === 'test_mode') logger.info('Test mode: guest send suppressed');
+  else logger.warn('Send skipped: test-mode check failed');
+}
 
 module.exports = async (req, res) => {
   // CORS for public portal
@@ -669,8 +676,9 @@ async function handleCreateReservation(req, res) {
     trackUsage(restaurant_id, 'portal_booking'),
   ];
   // A test restaurant never e-mails a guest and WhatsApps only the verified phone.
-  const guestEmailOk = customer_email ? await guestEmailAllowed(restaurant_id) : false;
-  if (customer_email && !guestEmailOk) logger.info('Test mode: guest send suppressed');
+  const guestEmailGate = customer_email ? await guestEmailDecision(restaurant_id) : { allowed: false };
+  const guestEmailOk = guestEmailGate.allowed;
+  if (customer_email) logSkippedSend(guestEmailGate);
   if (customer_email && guestEmailOk) {
     notifications.push(sendReservationConfirmationEmail({
       customerEmail: customer_email.trim(),
@@ -687,8 +695,9 @@ async function handleCreateReservation(req, res) {
   }
   // The contact fields of a test restaurant are typed by the visitor, not
   // verified: the owner alerts are guest sends too.
-  const ownerEmailOk = restaurant.email ? await guestEmailAllowed(restaurant_id) : false;
-  if (restaurant.email && !ownerEmailOk) logger.info('Test mode: guest send suppressed');
+  const ownerEmailGate = restaurant.email ? await guestEmailDecision(restaurant_id) : { allowed: false };
+  const ownerEmailOk = ownerEmailGate.allowed;
+  if (restaurant.email) logSkippedSend(ownerEmailGate);
   if (restaurant.email && ownerEmailOk) {
     notifications.push(sendNewBookingAlertEmail({
       ownerEmail: restaurant.email,
@@ -704,10 +713,11 @@ async function handleCreateReservation(req, res) {
     }).catch(err => logger.error('[Portal] Owner alert email failed:', err.message)));
   }
   const ownerWhatsAppReady = restaurant.whatsapp_enabled && restaurant.whatsapp_phone_number && isWhatsAppConfigured();
-  const ownerWhatsAppOk = ownerWhatsAppReady
-    ? (await guestSendAllowed(restaurant_id, restaurant.whatsapp_phone_number)).allowed
-    : false;
-  if (ownerWhatsAppReady && !ownerWhatsAppOk) logger.info('Test mode: guest send suppressed');
+  const ownerWhatsAppGate = ownerWhatsAppReady
+    ? await guestSendAllowed(restaurant_id, restaurant.whatsapp_phone_number)
+    : { allowed: false };
+  const ownerWhatsAppOk = ownerWhatsAppGate.allowed;
+  if (ownerWhatsAppReady) logSkippedSend(ownerWhatsAppGate);
   if (ownerWhatsAppOk) {
     notifications.push(sendNewBookingAlertWhatsApp(restaurant.whatsapp_phone_number, {
       reservationId,
@@ -718,12 +728,12 @@ async function handleCreateReservation(req, res) {
       time,
     }).catch(err => logger.error('[Portal] Owner WhatsApp alert failed:', err.message)));
   }
-  const guestWhatsAppOk = restaurant.whatsapp_enabled && isWhatsAppConfigured() && customer_phone
-    ? (await guestSendAllowed(restaurant_id, customer_phone.trim())).allowed
-    : false;
-  if (restaurant.whatsapp_enabled && isWhatsAppConfigured() && customer_phone && !guestWhatsAppOk) {
-    logger.info('Test mode: guest send suppressed');
-  }
+  const guestWhatsAppReady = restaurant.whatsapp_enabled && isWhatsAppConfigured() && customer_phone;
+  const guestWhatsAppGate = guestWhatsAppReady
+    ? await guestSendAllowed(restaurant_id, customer_phone.trim())
+    : { allowed: false };
+  const guestWhatsAppOk = guestWhatsAppGate.allowed;
+  if (guestWhatsAppReady) logSkippedSend(guestWhatsAppGate);
   if (guestWhatsAppOk) {
     notifications.push(sendReservationConfirmation(customer_phone.trim(), {
       customerName: sanitizedName,

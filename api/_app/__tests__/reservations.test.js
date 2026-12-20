@@ -172,10 +172,18 @@ jest.mock('../_lib/timezone', () => ({
   getLocalDate: jest.fn(() => '2026-03-15'),
 }));
 
+var mockLogWarn = jest.fn();
+var mockLogInfo = jest.fn();
+const expectCheckFailedLog = () => {
+  expect(mockLogWarn).toHaveBeenCalledTimes(1);
+  expect(mockLogWarn).toHaveBeenCalledWith('Send skipped: test-mode check failed');
+  expect(mockLogInfo).not.toHaveBeenCalledWith('Test mode: guest send suppressed');
+};
+
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: jest.fn(() => ({
-    info: jest.fn(),
-    warn: jest.fn(),
+    info: (...a) => mockLogInfo(...a),
+    warn: (...a) => mockLogWarn(...a),
     error: jest.fn(),
   })),
 }));
@@ -503,6 +511,26 @@ describe('WhatsApp confirmation', () => {
       await handler(req, res);
       expect(res.status).toHaveBeenCalledWith(200);
       expect(mockSendReservationConfirmation).not.toHaveBeenCalled();
+    } finally {
+      mockGuestAllowed = true;
+    }
+  });
+
+  test('a failed test-mode check sends nothing, is logged once as a failed check, and the booking still succeeds', async () => {
+    mockSchemaFromSingle.mockResolvedValueOnce({ data: null, error: null });
+    mockSchemaFromSingle.mockResolvedValueOnce({
+      data: { whatsapp_enabled: true, restaurant_name: 'Test Restaurant', agent_language: 'pt' },
+      error: null,
+    });
+    mockIsWhatsAppConfigured.mockReturnValue(true);
+    mockGuestAllowed = 'unknown';
+    mockLogWarn.mockClear(); mockLogInfo.mockClear();
+    try {
+      const { req, res } = mockReqRes({ action: 'create', body: { ...validCreateBody, customer_email: undefined } });
+      await handler(req, res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(mockSendReservationConfirmation).not.toHaveBeenCalled();
+      expectCheckFailedLog();
     } finally {
       mockGuestAllowed = true;
     }

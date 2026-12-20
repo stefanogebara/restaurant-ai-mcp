@@ -237,9 +237,17 @@ module.exports = async (req, res) => {
       // A test restaurant reminds only its visitor's verified phone.
       const gate = await guestSendAllowed(restaurant_id, customer_phone);
       if (!gate.allowed) {
-        logger.info('Test mode: guest send suppressed');
-        results.skipped++;
-        results.details.push({ reservation_id, status: 'skipped', reason: 'test_mode' });
+        if (gate.reason === 'test_mode') {
+          logger.info('Test mode: guest send suppressed');
+          results.skipped++;
+          results.details.push({ reservation_id, status: 'skipped', reason: 'test_mode' });
+        } else {
+          // Could not tell: a temporary failure, counted as one. Nothing is
+          // marked as reminded, so a later run retries.
+          logger.warn('Send skipped: test-mode check failed');
+          results.failed++;
+          results.details.push({ reservation_id, status: 'failed', error: 'test_mode_check_failed' });
+        }
         continue;
       }
 
