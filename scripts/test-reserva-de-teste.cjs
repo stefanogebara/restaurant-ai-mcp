@@ -29,10 +29,17 @@ async function main() {
     await db.query('BEGIN');
     const restaurant = async (isDemo) => {
       const id = randomUUID();
+      // Every NOT NULL column without a default is given (checked against
+      // production on 20/12/2026). restaurant_type takes the enum's first label.
       await db.query(`INSERT INTO restaurant.restaurant_config
-        (id,is_active,timezone,business_hours,average_dining_duration_minutes,reservation_settings,is_demo)
-        VALUES ($1,true,'Europe/Madrid',$2::jsonb,90,'{"max_party_size":8}',$3)`,
-      [id, JSON.stringify(hours), isDemo]);
+        (id,user_id,restaurant_name,restaurant_type,city,country,email,phone,agent_language,slug,
+         is_active,timezone,business_hours,average_dining_duration_minutes,reservation_settings,is_demo)
+        VALUES ($1,gen_random_uuid(),'Checagem de teste',
+          (SELECT e.enumlabel::public.restaurant_type FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
+            WHERE t.typname = 'restaurant_type' ORDER BY e.enumsortorder LIMIT 1),
+          'São Paulo','BR',$4,'N/A','pt-BR',$5,
+          false,'America/Sao_Paulo',$2::jsonb,90,'{"max_party_size":8}',$3)`,
+      [id, JSON.stringify(hours), isDemo, `checagem+${id.slice(0, 8)}@seatable.one`, `checagem-${id.slice(0, 8)}`]);
       return id;
     };
     const book = async (restaurantId, isTest) => (await db.query(`INSERT INTO public.reservations
