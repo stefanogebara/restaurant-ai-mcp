@@ -21,7 +21,6 @@ module.exports = {
   'campaign-automations': () => require('./campaign-automations'),
   'campaign-unsubscribe': () => require('./campaign-unsubscribe'),
   'capture-deposit': () => require('./capture-deposit'),
-  'check-availability': () => require('./check-availability'),
   'contact': () => require('./contact'),
   'coupons': () => require('./coupons'),
   'create-checkout-session': () => require('./create-checkout-session'),

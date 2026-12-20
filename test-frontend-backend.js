@@ -44,31 +44,9 @@ async function testBackendAPIs() {
     tests.push({ name: 'Host Dashboard API', passed: false });
   }
 
-  // Test 2: Check Availability
+  // Test 2: Get Wait Time
   try {
-    console.log('\n📊 Test 2: POST /api/check-availability');
-    const response = await axios.post(`${API_URL}/check-availability`, {
-      date: '2025-10-30',
-      time: '19:00',
-      party_size: 4
-    }, { timeout: 10000 });
-
-    if (response.status === 200) {
-      console.log('   ✅ Availability check API working');
-      console.log(`   ✅ Available: ${response.data.available}`);
-      tests.push({ name: 'Availability API', passed: true });
-    } else {
-      console.log('   ❌ Unexpected response');
-      tests.push({ name: 'Availability API', passed: false });
-    }
-  } catch (error) {
-    console.log(`   ❌ Error: ${error.message}`);
-    tests.push({ name: 'Availability API', passed: false });
-  }
-
-  // Test 3: Get Wait Time
-  try {
-    console.log('\n📊 Test 3: GET /api/get-wait-time');
+    console.log('\n📊 Test 2: GET /api/get-wait-time');
     const response = await axios.get(`${API_URL}/get-wait-time`, { timeout: 10000 });
 
     if (response.status === 200 && 'wait_time_minutes' in response.data) {

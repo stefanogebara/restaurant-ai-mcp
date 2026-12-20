@@ -19,7 +19,6 @@ const filesToUpdate = [
   'api/_app/cron/check-late-reservations.js',
   'api/_app/elevenlabs-webhook.js',
   'api/_app/analytics.js',
-  'api/_app/check-availability.js',
   'api/_app/get-wait-time.js'
 ];
 

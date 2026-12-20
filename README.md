@@ -15,17 +15,7 @@ AI-powered restaurant management platform that handles reservations 24/7 through
 
 All endpoints accept both GET and POST requests with JSON body or query parameters.
 
-### 1. Check Availability
-**POST** `/check-availability`
-```json
-{
-  "date": "2025-10-15",
-  "time": "19:00",
-  "party_size": 4
-}
-```
-
-### 2. Create Reservation
+### 1. Create Reservation
 **POST** `/create-reservation`
 ```json
 {
@@ -39,7 +29,7 @@ All endpoints accept both GET and POST requests with JSON body or query paramete
 }
 ```
 
-### 3. Lookup Reservation
+### 2. Lookup Reservation
 **POST** `/lookup-reservation`
 ```json
 {
@@ -53,7 +43,7 @@ OR
 }
 ```
 
-### 4. Modify Reservation
+### 3. Modify Reservation
 **POST** `/modify-reservation`
 ```json
 {
@@ -63,7 +53,7 @@ OR
 }
 ```
 
-### 5. Cancel Reservation
+### 4. Cancel Reservation
 **POST** `/cancel-reservation`
 ```json
 {
@@ -71,7 +61,7 @@ OR
 }
 ```
 
-### 6. Get Wait Time
+### 5. Get Wait Time
 **POST** `/get-wait-time`
 ```json
 {}
