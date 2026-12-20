@@ -17,18 +17,19 @@ interface LoginBrandPanelProps {
 export default function LoginBrandPanel({ demo }: LoginBrandPanelProps = {}) {
   const { t } = useTranslation();
   return (
-    <div className="hidden lg:flex lg:flex-[0_0_480px] bg-deep-charcoal relative overflow-hidden">
-      {/* Subtle pattern overlay */}
-      <div className="absolute inset-0 opacity-5">
-        <div className="absolute top-0 left-0 w-full h-full" style={{
-          backgroundImage: 'radial-gradient(circle at 1px 1px, white 1px, transparent 0)',
-          backgroundSize: '40px 40px'
-        }} />
-      </div>
-
-      {/* Decorative accent */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-burgundy/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-      <div className="absolute bottom-0 left-0 w-64 h-64 bg-burgundy/10 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2" />
+    <div className="hidden lg:flex lg:flex-[0_0_480px] bg-[#0a0908] relative overflow-hidden">
+      {/* O salão às 20h32, a mesma foto da página inicial: quem entra reconhece
+          a casa de onde veio. A foto ocupa só a parte de baixo, sob os números;
+          o texto de cima fica sobre fundo liso. */}
+      <img
+        src="/images/landing-glass/room-2.jpg"
+        alt=""
+        className="absolute inset-x-0 bottom-0 h-[62%] w-full object-cover object-[62%_70%]"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-[linear-gradient(180deg,#0a0908_0%,#0a0908_52%,rgba(10,9,8,0.55)_78%,rgba(10,9,8,0.85)_100%)]"
+      />
 
       <div className="relative z-10 flex flex-col justify-between p-12 w-full">
         {/* Logo */}
@@ -101,7 +102,7 @@ export default function LoginBrandPanel({ demo }: LoginBrandPanelProps = {}) {
                 transition={{ delay: 0.6 + i * 0.15 }}
                 className="flex items-start gap-3.5"
               >
-                <div className="w-2 h-2 rounded-full bg-burgundy flex-shrink-0 mt-1.5" />
+                <div className="w-1.5 h-1.5 rounded-full bg-warm-white/50 flex-shrink-0 mt-2" />
                 <div>
                   <h4 className="text-sm font-semibold text-soft-gray mb-1">{feature.title}</h4>
                   <p className="text-[13px] text-warm-stone font-light leading-relaxed">{feature.desc}</p>
@@ -126,7 +127,7 @@ export default function LoginBrandPanel({ demo }: LoginBrandPanelProps = {}) {
           </div>
           <div className="w-px bg-white/10" />
           <div>
-            <div className="text-2xl font-serif text-burgundy">6+</div>
+            <div className="text-2xl font-serif text-white">6+</div>
             <div className="text-xs text-muted-stone uppercase tracking-wider">{t('login.statLanguages')}</div>
           </div>
           <div className="w-px bg-white/10" />

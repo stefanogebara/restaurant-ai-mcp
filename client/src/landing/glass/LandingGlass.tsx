@@ -15,6 +15,7 @@ import { BorderBeam } from 'border-beam';
 import { ThinkingOrb } from 'thinking-orbs';
 import { VoiceBeam } from 'voice-glow';
 import ThiingsIcon from '../../components/common/ThiingsIcon';
+import SiteNav from '../../components/site/SiteNav';
 import { GlassLayer, GlassStyles, type GlassOptics } from '../../vendor/liquid-glass/glass-layer';
 import './landing-glass.css';
 
@@ -481,16 +482,19 @@ function Spine() {
 }
 
 export default function LandingGlass() {
+  // Quem chega de outra página por "/#produto" precisa ser levado até a seção:
+  // o navegador procura a âncora antes de o React desenhar a página.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id) return;
+    const frame = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView());
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
   return (
     <div className="lgx">
       <GlassStyles />
-      <nav className="lgx-nav" aria-label="Principal">
-        <Link to="/" className="lgx-logo"><i />seatable</Link>
-        <a className="lgx-link" href="#produto">Produto</a>
-        <Link className="lgx-link" to="/precos">Planos</Link>
-        <Link className="lgx-link" to="/login">Entrar</Link>
-        <Link to="/demo/setup" className="lgx-cta lgx-cta--nav">Ver meu restaurante</Link>
-      </nav>
+      <SiteNav tone="dark" lng="pt-BR" />
       <Spine />
       <main>
         <Hero />

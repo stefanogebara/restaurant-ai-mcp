@@ -1,83 +1,73 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import SiteNav from '../components/site/SiteNav';
 
+/**
+ * O 404 fala a língua da página inicial: a mesa vazia depois do serviço, o título
+ * em serif sobre a foto escura, a mesma barra de navegação. "Esta mesa está vazia"
+ * é o título; "Página não encontrada" fica no rótulo acima, para quem precisa do sinal.
+ */
 export default function NotFound() {
   const { t } = useTranslation();
+  const chip =
+    'inline-flex min-h-[40px] items-center rounded-[46px] border border-white/15 bg-white/[0.08] px-4 text-[13px] text-warm-white/85 backdrop-blur-md transition-colors hover:bg-white/15';
+
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Nav */}
-      <nav className="flex items-center justify-between px-8 sm:px-16 py-6 border-b border-glass-border-dark">
-        <Link to="/" className="font-serif text-2xl tracking-tight text-deep-charcoal">
-          seatable<span className="text-burgundy">.</span>
-        </Link>
-      </nav>
+    <div className="relative min-h-[100svh] overflow-hidden bg-[#0a0908] text-warm-white">
+      <SiteNav tone="dark" />
 
-      {/* 404 Content */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 text-center">
-        <div className="relative mb-4">
-          <span className="font-serif text-[120px] sm:text-[180px] font-medium leading-none tracking-[-8px] text-border-gray">
-            404
-          </span>
-          <div className="absolute bottom-5 left-1/2 -translate-x-1/2 w-[120px] h-1 bg-burgundy rounded-full" />
-        </div>
+      <img
+        src="/images/landing-glass/close-2.jpg"
+        alt=""
+        className="absolute inset-x-0 bottom-0 h-[40%] w-full object-cover object-[74%_50%] md:inset-y-0 md:left-auto md:right-0 md:h-full md:w-[78%] md:object-[100%_50%]"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-[linear-gradient(180deg,#0a0908_0%,#0a0908_60%,rgba(10,9,8,0)_74%,rgba(8,6,5,0.5)_100%)] md:bg-[linear-gradient(90deg,rgba(8,6,5,0.94)_0%,rgba(8,6,5,0.7)_42%,rgba(8,6,5,0)_72%)]"
+      />
 
-        {/* Restaurant-themed pre-title — softens the 404 from a system error
-            page into a hospitality moment, while the formal "Page not found"
-            headline below preserves the actual signal for users who need it.
-            Falls back to a generic spinner if i18n hasn't loaded yet. */}
-        <p className="text-sm font-medium text-burgundy mb-2">
-          {t('notFound.preTitle', 'Esta mesa está vazia 🍽️')}
+      <main className="relative z-10 mx-auto flex min-h-[100svh] max-w-[1440px] flex-col justify-start px-6 pt-32 sm:px-16 md:justify-center md:pt-0">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-warm-white/60">
+          404 · {t('notFound.title')}
         </p>
-
-        <h1 className="font-serif text-2xl sm:text-4xl font-medium tracking-tight mb-3">
-          {t('notFound.title')}
+        <h1 className="mt-4 max-w-[12ch] font-serif text-[clamp(2.8rem,6vw,5.4rem)] leading-[0.98] tracking-[-0.02em]">
+          {t('notFound.preTitle', 'Esta mesa está vazia')}.
         </h1>
-
-        <p className="text-base text-warm-stone font-light max-w-[400px] leading-relaxed mb-10">
+        <p className="mt-5 max-w-[420px] text-[17px] leading-relaxed text-warm-white/75">
           {t('notFound.description')}
         </p>
 
-        <div className="flex gap-3">
+        <div className="mt-9 flex flex-wrap gap-3">
           <Link
             to="/"
-            className="text-[15px] font-semibold text-white bg-burgundy hover:bg-burgundy-dark px-8 py-3.5 rounded-full transition-colors"
+            className="inline-flex h-[52px] items-center rounded-full bg-burgundy px-7 text-[15px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-colors hover:bg-burgundy-dark"
           >
             {t('notFound.goHome')}
           </Link>
           <button
+            type="button"
             onClick={() => {
-              // history.back() silently does nothing if the user landed here
-              // from an external link or a fresh tab. Fall back to the home
-              // route in that case so the secondary CTA always recovers.
+              // history.back() não faz nada para quem chegou por link externo ou
+              // aba nova: nesse caso volta para o início.
               if (window.history.length > 1) window.history.back();
               else window.location.href = '/';
             }}
-            className="text-[15px] font-medium text-stone-gray border border-glass-border-dark hover:border-muted-stone px-8 py-3.5 rounded-full transition-colors"
+            className="inline-flex h-[52px] items-center rounded-full border border-white/20 px-7 text-[15px] font-medium text-warm-white/85 transition-colors hover:bg-white/10"
           >
             {t('notFound.goBack')}
           </button>
         </div>
 
-        {/* Recovery chips — three common destinations the user may have been
-            after. Keeps the page from being a dead-end when the broken link
-            text didn't quite match what they meant to click. */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mt-8 text-xs text-muted-stone">
-          <span className="text-stone-gray">{t('notFound.suggestionsLabel', 'Procurando algo?')}</span>
-          <Link to="/host-dashboard/simple" className="px-3 py-1.5 rounded-full border border-glass-border-dark bg-white/60 backdrop-blur-glass-chip text-deep-charcoal hover:bg-white/85 transition-colors">
-            {t('notFound.suggestDashboard', 'Painel')}
-          </Link>
-          <Link to="/host-dashboard/settings" className="px-3 py-1.5 rounded-full border border-glass-border-dark bg-white/60 backdrop-blur-glass-chip text-deep-charcoal hover:bg-white/85 transition-colors">
-            {t('notFound.suggestSettings', 'Configurações')}
-          </Link>
-          <Link to="/login" className="px-3 py-1.5 rounded-full border border-glass-border-dark bg-white/60 backdrop-blur-glass-chip text-deep-charcoal hover:bg-white/85 transition-colors">
-            {t('notFound.suggestSignIn', 'Entrar')}
-          </Link>
+        <div className="mt-8 flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-[13px] text-warm-white/55">{t('notFound.suggestionsLabel', 'Procurando algo?')}</span>
+          <Link to="/host-dashboard/simple" className={chip}>{t('notFound.suggestDashboard', 'Painel')}</Link>
+          <Link to="/host-dashboard/settings" className={chip}>{t('notFound.suggestSettings', 'Configurações')}</Link>
+          <Link to="/login" className={chip}>{t('notFound.suggestSignIn', 'Entrar')}</Link>
         </div>
-      </div>
+      </main>
 
-      {/* Footer */}
-      <footer className="px-8 sm:px-16 py-6 border-t border-glass-border-dark text-center">
-        <p className="text-[13px] text-muted-stone">{t('notFound.copyright')}</p>
+      <footer className="absolute inset-x-0 bottom-0 z-10 px-6 pb-6 sm:px-16">
+        <p className="text-[13px] text-warm-white/50">{t('notFound.copyright')}</p>
       </footer>
     </div>
   );

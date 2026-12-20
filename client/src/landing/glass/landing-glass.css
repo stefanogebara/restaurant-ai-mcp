@@ -58,18 +58,6 @@
 }
 
 /* ------------------------------------------------------------- navegação */
-.lgx-nav {
-  position: fixed; z-index: 20; top: calc(14px + env(safe-area-inset-top, 0px)); left: 50%; translate: -50% 0;
-  display: flex; align-items: center; gap: 4px; height: 52px; padding: 6px 6px 6px 20px;
-  border-radius: 999px; max-width: calc(100% - 24px);
-  background: rgba(24, 18, 15, 0.7);
-  -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
-  box-shadow: var(--lgx-rim), 0 10px 30px rgba(0, 0, 0, 0.22);
-}
-.lgx-logo { display: inline-flex; align-items: center; gap: 8px; margin-right: 18px; color: var(--lgx-ink); font-size: 17px; font-weight: 600; letter-spacing: -0.02em; text-decoration: none; }
-.lgx-logo i { width: 8px; height: 8px; border-radius: 50%; background: #e11d48; }
-.lgx-nav a.lgx-link { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border-radius: 999px; color: var(--lgx-ink-2); font-size: 14px; font-weight: 500; text-decoration: none; transition: background-color 200ms var(--lgx-ease), color 200ms var(--lgx-ease); }
-.lgx-nav a.lgx-link:hover { background: rgba(255, 255, 255, 0.1); color: var(--lgx-ink); }
 .lgx-cta {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 52px; padding: 0 26px;
   border: 0; border-radius: 999px; background: #9f1239; color: #fff; white-space: nowrap; font: inherit; font-size: 16px; font-weight: 600; text-decoration: none; cursor: pointer;
@@ -78,7 +66,6 @@
 }
 .lgx-cta:hover { background: #881337; transform: translateY(-1px); }
 .lgx-cta:active { transform: scale(0.98); }
-.lgx-cta--nav { height: 40px; padding: 0 18px; font-size: 14px; margin-left: 8px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28); }
 
 /* ----------------------------------------------------------- peças comuns */
 .lgx-scene { position: relative; overflow: hidden; }
@@ -272,9 +259,6 @@
   .lgx-hero .lgx-body { grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; }
 }
 @media (max-width: 860px) {
-  .lgx-nav { padding-left: 16px; }
-  .lgx-nav a.lgx-link { display: none; }
-  .lgx-logo { margin-right: 6px; }
   .lgx-hero .lgx-veil { background: linear-gradient(180deg, rgba(8, 6, 5, 0.5) 0%, rgba(8, 6, 5, 0.1) 22%, rgba(8, 6, 5, 0.5) 50%, rgba(8, 6, 5, 0.82) 100%); }
   .lgx-hero .lgx-body { grid-template-columns: minmax(0, 1fr); align-content: end; gap: 26px; padding: 96px 16px 20px; }
   .lgx-hero h1 { font-size: clamp(2.9rem, 13.5vw, 4.2rem); }

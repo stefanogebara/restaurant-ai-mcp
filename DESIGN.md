@@ -349,6 +349,27 @@ sobre quem ocupa qual mesa até que horas.
 
 ---
 
+## Camada fotográfica das páginas públicas (2026-12-20)
+
+A página inicial (`client/src/landing/glass/`) estreou uma camada nova por cima do
+Liquid Glass v2: foto e filme escuros, quentes, com títulos em Instrument Serif
+direto sobre a imagem e vidro de verdade (WebGL) só nos objetos. Ela vale para as
+páginas que o visitante vê antes de entrar, não para o painel.
+
+- **Uma marca.** `components/site/Wordmark.tsx`: "seatable" em serif com o ponto
+  em burgundy. É a mesma da sidebar, do login e da reserva pública. Não reescrever
+  a marca à mão, nem trocar por ponto redondo ou fonte sem serifa.
+- **Uma barra.** `components/site/SiteNav.tsx`: a cápsula flutuante com Produto,
+  Planos, Entrar e a ação "Ver meu restaurante". `tone="dark"` sobre foto (início,
+  404); `tone="light"` sobre o canvas creme (planos, calculadora, termos,
+  privacidade), que é a "Floating navbar" da tabela de tiers. Toda página pública
+  nova usa esta barra e o espaçador `SITE_NAV_OFFSET`.
+- **Fotos só da casa.** As imagens vivem em `public/images/landing-glass/` e se
+  reaproveitam: o salão às 20h32 no login, a mesa vazia no 404. Imagem nova ganha
+  nome de arquivo novo, porque o service worker guarda em cache pelo nome.
+- **O WebGL fica na página inicial.** Nas outras páginas o vidro é o CSS de
+  sempre (`.liquid-capsule`, `components/common/glass/`).
+
 ## Rebrand changelog
 
 ### 2026-08-25 — Liquid Glass v2 fully shipped

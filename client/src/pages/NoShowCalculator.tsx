@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import LandingNav from '../landing/components/LandingNav';
+import SiteNav, { SITE_NAV_OFFSET } from '../components/site/SiteNav';
 import Footer from '../landing/components/Footer';
 import CalculatorSliders from '../components/calculator/CalculatorSliders';
 import CalculatorResults from '../components/calculator/CalculatorResults';
@@ -161,7 +161,8 @@ export default function NoShowCalculator() {
       </Helmet>
 
       <div className="min-h-screen bg-warm-white">
-        <LandingNav />
+        <SiteNav showLanguage />
+        <div aria-hidden="true" className={SITE_NAV_OFFSET} />
 
         {/* Hero */}
         <section className="px-6 sm:px-16 pt-16 pb-8 max-w-5xl mx-auto text-center">

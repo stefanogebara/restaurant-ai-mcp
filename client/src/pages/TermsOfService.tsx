@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import SiteNav, { SITE_NAV_OFFSET } from '../components/site/SiteNav';
 
 export default function TermsOfService() {
   const currentYear = new Date().getFullYear();
@@ -8,14 +8,11 @@ export default function TermsOfService() {
 
   return (
     <div className="min-h-screen bg-warm-white">
-      <nav className="flex items-center justify-between px-6 sm:px-16 py-6 border-b border-border-gray">
-        <Link to="/" className="font-serif text-2xl text-deep-charcoal tracking-tight hover:opacity-80 transition-opacity">
-          seatable<span className="text-burgundy">.</span>
-        </Link>
-      </nav>
+      <SiteNav showLanguage />
+      <div aria-hidden="true" className={SITE_NAV_OFFSET} />
 
       <div className="max-w-[720px] mx-auto px-6 py-16">
-        <h1 className="font-serif text-4xl font-medium text-deep-charcoal mb-2">
+        <h1 className="font-serif text-4xl text-deep-charcoal mb-2">
           {showPtNotice ? 'Termos de Serviço' : 'Terms of Service'}
         </h1>
         <p className="text-sm text-warm-stone mb-12">
