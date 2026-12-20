@@ -112,6 +112,7 @@ jest.mock('../_lib/secure-logger', () => ({
 }));
 
 jest.mock('../_lib/reservation-validator', () => ({
+  ...jest.requireActual('../_lib/reservation-validator'),
   validateReservation: jest.fn(() => ({ valid: true, message: null })),
 }));
 
@@ -814,6 +815,20 @@ describe('Portal: reserve - locked booking function', () => {
     const { req, res } = createMockReqRes({ method: 'POST', body: BODY });
     await handler(req, res);
     expect(res.status).toHaveBeenCalledWith(404);
+  });
+
+  // Found live on 20/12/2026 after the JavaScript copy left: these passed the
+  // shape checks and the database cast turned them into a 500.
+  test.each([
+    ['an impossible month', { date: '2026-13-01' }, /Invalid date/],
+    ['an impossible day', { date: '2026-02-30' }, /Invalid date/],
+    ['an impossible clock time', { time: '25:99' }, /Invalid time/],
+  ])('%s is a 400 before any booking', async (_, change, message) => {
+    const { req, res } = createMockReqRes({ method: 'POST', body: { ...BODY, ...change } });
+    await handler(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringMatching(message) }));
+    expect(mockBookGuestReservation).not.toHaveBeenCalled();
   });
 
   test('special requests over 1000 characters are refused before any booking', async () => {

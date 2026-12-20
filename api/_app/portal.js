@@ -21,6 +21,7 @@ const { createSecureLogger } = require('./_lib/secure-logger');
 const { guestSendAllowed, guestEmailDecision } = require('./_lib/test-mode');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { sanitizeStringXSS } = require('./_lib/validation');
+const { validateReservationInput } = require('./_lib/reservation-validator');
 const { releaseRejectedDeposit, verifyPublicDeposit } = require('./_lib/reservation-deposits');
 const {
   getMissingReservationCreateFields,
@@ -471,16 +472,18 @@ async function handleCreateReservation(req, res) {
     });
   }
 
-  // Validate date format
-  if (!isValidReservationDate(date)) {
+  // A real calendar day and a real clock time: the booking rule casts both,
+  // and a failed cast is a 500. The shared checks only test the shape
+  // (2026-13-01 and 25:99 pass); the JavaScript copy of the rule caught the
+  // rest until 20/12/2026.
+  if (!isValidReservationDate(date) || !validateReservationInput({ date, party_size: 1 }).valid) {
     return res.status(400).json({
       success: false,
       message: 'Invalid date format. Use YYYY-MM-DD.'
     });
   }
 
-  // Validate time format
-  if (!isValidReservationTime(time)) {
+  if (!isValidReservationTime(time) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
     return res.status(400).json({
       success: false,
       message: 'Invalid time format. Use HH:MM.'
