@@ -39,7 +39,7 @@ const reqWith = (headers) => ({ headers });
 beforeEach(() => {
   for (const k of ['ELEVENLABS_TEST_TOOL_SECRET', 'CRON_SECRET', 'ELEVENLABS_WEBHOOK_SECRET', 'ELEVENLABS_SHARED_TOOL_SECRET']) delete process.env[k];
   mockQuery.eq = []; mockQuery.gt = []; mockQuery.error = null;
-  mockQuery.row = { id: 'demo-1', is_demo: true, demo_token: 'tok', demo_expires_at: FUTURO };
+  mockQuery.row = { id: 'demo-1', is_demo: true, demo_token: 'aaaaaaaa-1111-4111-8111-111111111111', demo_expires_at: FUTURO };
   mockGetRestaurantById.mockReset().mockImplementation(async id => ({ id, is_demo: true, restaurant_name: 'Cantina' }));
 });
 
@@ -74,39 +74,39 @@ describe('isTestAgentAuth', () => {
 
 describe('resolveTestRestaurant', () => {
   test('valid secret + token of a test restaurant → resolves that restaurant', async () => {
-    const r = await resolveTestRestaurant(reqWith({ 'x-test-token': 'tok' }));
+    const r = await resolveTestRestaurant(reqWith({ 'x-test-token': 'aaaaaaaa-1111-4111-8111-111111111111' }));
     expect(r.id).toBe('demo-1');
-    expect(mockQuery.eq).toEqual(expect.arrayContaining([['demo_token', 'tok'], ['is_demo', true]]));
+    expect(mockQuery.eq).toEqual(expect.arrayContaining([['demo_token', 'aaaaaaaa-1111-4111-8111-111111111111'], ['is_demo', true]]));
     expect(mockQuery.gt[0][0]).toBe('demo_expires_at');
   });
 
   test('token of a REAL restaurant (is_demo false) → throws', async () => {
-    mockQuery.row = { id: 'real-1', is_demo: false, demo_token: 'tok', demo_expires_at: FUTURO };
-    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'tok' }))).rejects.toThrow('Test restaurant not found');
+    mockQuery.row = { id: 'real-1', is_demo: false, demo_token: 'aaaaaaaa-1111-4111-8111-111111111111', demo_expires_at: FUTURO };
+    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'aaaaaaaa-1111-4111-8111-111111111111' }))).rejects.toThrow('Test restaurant not found');
     expect(mockGetRestaurantById).not.toHaveBeenCalled();
   });
 
   test('a loaded row that is not a demo → throws', async () => {
     mockGetRestaurantById.mockResolvedValue({ id: 'demo-1', is_demo: false });
-    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'tok' }))).rejects.toThrow('Test restaurant not found');
+    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'aaaaaaaa-1111-4111-8111-111111111111' }))).rejects.toThrow('Test restaurant not found');
   });
 
   test('expired or null-expiry test restaurant → throws', async () => {
     mockQuery.row.demo_expires_at = PASSADO;
-    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'tok' }))).rejects.toThrow('Test restaurant not found');
+    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'aaaaaaaa-1111-4111-8111-111111111111' }))).rejects.toThrow('Test restaurant not found');
     mockQuery.row.demo_expires_at = null;
-    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'tok' }))).rejects.toThrow('Test restaurant not found');
+    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'aaaaaaaa-1111-4111-8111-111111111111' }))).rejects.toThrow('Test restaurant not found');
   });
 
   test('missing, non-string, oversized or unknown token → throws', async () => {
     await expect(resolveTestRestaurant(reqWith({}))).rejects.toThrow('Test restaurant not found');
-    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': ['tok'] }))).rejects.toThrow('Test restaurant not found');
+    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': ['aaaaaaaa-1111-4111-8111-111111111111'] }))).rejects.toThrow('Test restaurant not found');
     await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'x'.repeat(201) }))).rejects.toThrow('Test restaurant not found');
-    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'outro' }))).rejects.toThrow('Test restaurant not found');
+    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'bbbbbbbb-2222-4222-8222-222222222222' }))).rejects.toThrow('Test restaurant not found');
   });
 
   test('a database error is not turned into "not found"', async () => {
     mockQuery.error = new Error('db down');
-    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'tok' }))).rejects.toThrow('db down');
+    await expect(resolveTestRestaurant(reqWith({ 'x-test-token': 'aaaaaaaa-1111-4111-8111-111111111111' }))).rejects.toThrow('db down');
   });
 });

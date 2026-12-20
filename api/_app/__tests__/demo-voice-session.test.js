@@ -46,7 +46,7 @@ const SECRET = 'segredo-das-ferramentas';
 const FUTURO = new Date(Date.now() + 86400000).toISOString();
 const PASSADO = new Date(Date.now() - 86400000).toISOString();
 
-function chamar(query = { token: 'tok' }, method = 'GET') {
+function chamar(query = { token: 'aaaaaaaa-1111-4111-8111-111111111111' }, method = 'GET') {
   const res = {
     statusCode: 200,
     body: undefined,
@@ -63,7 +63,7 @@ beforeEach(() => {
   process.env.ELEVENLABS_TEST_TOOL_SECRET = SECRET;
   process.env.ELEVENLABS_API_KEY = 'xi-key';
   global.__linha = {
-    id: 'd1', is_demo: true, demo_token: 'tok', demo_expires_at: FUTURO,
+    id: 'd1', is_demo: true, demo_token: 'aaaaaaaa-1111-4111-8111-111111111111', demo_expires_at: FUTURO,
     restaurant_name: 'Cantina', agent_language: 'pt-BR',
   };
   mockQuery.eqCalls = [];
@@ -96,14 +96,14 @@ test('404 for an unknown, expired or real-restaurant token', async () => {
   // Desconhecido ou restaurante real: a consulta (is_demo = true) não acha linha.
   global.__linha = null;
   expect((await chamar()).statusCode).toBe(404);
-  expect(mockQuery.eqCalls).toEqual(expect.arrayContaining([['demo_token', 'tok'], ['is_demo', true]]));
+  expect(mockQuery.eqCalls).toEqual(expect.arrayContaining([['demo_token', 'aaaaaaaa-1111-4111-8111-111111111111'], ['is_demo', true]]));
 
   // Vencido.
-  global.__linha = { id: 'd1', is_demo: true, demo_token: 'tok', demo_expires_at: PASSADO, restaurant_name: 'Cantina' };
+  global.__linha = { id: 'd1', is_demo: true, demo_token: 'aaaaaaaa-1111-4111-8111-111111111111', demo_expires_at: PASSADO, restaurant_name: 'Cantina' };
   expect((await chamar()).statusCode).toBe(404);
 
   // Sem validade (null): não passa, porque o filtro está na consulta.
-  global.__linha = { id: 'd1', is_demo: true, demo_token: 'tok', demo_expires_at: null, restaurant_name: 'Cantina' };
+  global.__linha = { id: 'd1', is_demo: true, demo_token: 'aaaaaaaa-1111-4111-8111-111111111111', demo_expires_at: null, restaurant_name: 'Cantina' };
   expect((await chamar()).statusCode).toBe(404);
   expect(mockQuery.gtCalls.some(([col]) => col === 'demo_expires_at')).toBe(true);
 
@@ -120,7 +120,7 @@ test('returns signed url, prompt override and the secret token variable', async 
   expect(res.body.overrides.agent.prompt.prompt).toContain('Cantina');
   expect(res.body.overrides.agent.language).toBe('pt');
   expect(res.body.overrides.agent.firstMessage).toEqual(expect.any(String));
-  expect(res.body.dynamic_variables).toEqual({ secret__test_token: 'tok' });
+  expect(res.body.dynamic_variables).toEqual({ secret__test_token: 'aaaaaaaa-1111-4111-8111-111111111111' });
   expect(global.fetch.mock.calls[0][0]).toContain('agent_id=agent-teste');
   expect(global.fetch.mock.calls[0][1].headers['xi-api-key']).toBe('xi-key');
 });
@@ -136,7 +136,7 @@ test('never returns the restaurant id or the tool secret', async () => {
 test('uses the demo-voice rate limit and rejects other methods', async () => {
   await chamar();
   expect(checkAndApplyRateLimit).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'demo-voice');
-  expect((await chamar({ token: 'tok' }, 'POST')).statusCode).toBe(405);
+  expect((await chamar({ token: 'aaaaaaaa-1111-4111-8111-111111111111' }, 'POST')).statusCode).toBe(405);
 });
 
 test('11th call in a day for one token: 429 and no ElevenLabs fetch', async () => {
@@ -151,12 +151,12 @@ test('11th call in a day for one token: 429 and no ElevenLabs fetch', async () =
 test('an unknown token does not consume the counter', async () => {
   global.__linha = null;
   for (let i = 0; i < 15; i++) expect((await chamar()).statusCode).toBe(404);
-  global.__linha = { id: 'd1', is_demo: true, demo_token: 'tok', demo_expires_at: FUTURO, restaurant_name: 'Cantina', agent_language: 'pt-BR' };
+  global.__linha = { id: 'd1', is_demo: true, demo_token: 'aaaaaaaa-1111-4111-8111-111111111111', demo_expires_at: FUTURO, restaurant_name: 'Cantina', agent_language: 'pt-BR' };
   for (let i = 0; i < 10; i++) expect((await chamar()).statusCode).toBe(200);
 });
 
 test('another token has its own count', async () => {
   for (let i = 0; i < 10; i++) await chamar();
   expect((await chamar()).statusCode).toBe(429);
-  expect((await chamar({ token: 'outro' })).statusCode).toBe(200);
+  expect((await chamar({ token: 'bbbbbbbb-2222-4222-8222-222222222222' })).statusCode).toBe(200);
 });

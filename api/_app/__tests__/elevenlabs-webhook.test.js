@@ -1857,7 +1857,7 @@ describe('ElevenLabs agent definition', () => {
 describe('Test agent (shared browser agent, test restaurants only)', () => {
   const TEST_SECRET = 't'.repeat(40);
   const TEST_RESTAURANT = { id: 'demo-rest-1', is_demo: true, restaurant_name: 'Cantina Teste', agent_language: 'pt-BR', whatsapp_enabled: true };
-  const baseHeaders = { authorization: `Bearer ${TEST_SECRET}`, 'x-test-token': 'tok', 'x-conversation-id': 'conv_abc123' };
+  const baseHeaders = { authorization: `Bearer ${TEST_SECRET}`, 'x-test-token': 'aaaaaaaa-1111-4111-8111-111111111111', 'x-conversation-id': 'conv_abc123' };
   const booking = {
     date: '2026-12-30', time: '19:00', party_size: 2, customer_name: 'Marcos Teste', customer_phone: '11 99900 2121',
   };

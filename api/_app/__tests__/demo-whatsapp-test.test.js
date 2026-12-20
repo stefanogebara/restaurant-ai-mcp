@@ -30,7 +30,7 @@ jest.mock('../_lib/whatsapp-meta-templates', () => ({
   isTemplateTranslationMissing: (r) => /132001/.test(String(r?.error || '')),
 }));
 
-const TOKEN = 'tok-do-demo';
+const TOKEN = 'aaaaaaaa-1111-4111-8111-111111111111';
 const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const mockCheckRateLimit = jest.fn();
 const mockSendTemplate = jest.fn();

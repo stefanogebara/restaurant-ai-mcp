@@ -19,7 +19,7 @@ const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { createSecureLogger } = require('./_lib/secure-logger');
 const dailyLimit = require('./_lib/demo-daily-limit');
-const { getOrCreateSession, setSessionRestaurant, updateSessionConversationHistory } = require('./_lib/whatsapp-sessions');
+const { getOrCreateSession, updateSessionConversationHistory } = require('./_lib/whatsapp-sessions');
 const { inboundIdentity } = require('./_lib/channels/receiver-identity');
 const { verifiedTestPhone, placeholderPhone, noteTestRestaurant } = require('./_lib/test-mode');
 const { processWithAI, cleanHistoryForStorage } = require('./_services/whatsapp/conversation');
@@ -73,7 +73,9 @@ async function handler(req, res) {
   if (await checkAndApplyRateLimit(req, res, 'demo-web-chat')) return;
 
   const { token, message, message_id: messageId } = req.body || {};
-  if (!token || typeof token !== 'string' || token.length > 200) {
+  // demo_token is a uuid column: any other shape cannot match a row, and the
+  // database answers it with an error (a 500 in production on 20/12/2026).
+  if (typeof token !== 'string' || !UUID_RE.test(token)) {
     return res.status(404).json({ error: 'Demo not found' });
   }
   const text = typeof message === 'string' ? message.trim() : '';
@@ -143,10 +145,12 @@ async function handler(req, res) {
     // Unreachable while the receiver carries the restaurant; if a session of
     // another restaurant ever shows up, its history is never used.
     const foreignSession = Boolean(session.restaurant_id) && session.restaurant_id !== restaurantId;
-    if (session.restaurant_id !== restaurantId) {
-      session = await setSessionRestaurant(session.id, restaurantId);
-      if (!session) return res.status(503).json({ error: 'Session unavailable' });
-    }
+    // The session row is NOT bound with setSessionRestaurant: its restaurant_id
+    // has a foreign key to restaurant_registry, where a test restaurant is not
+    // registered, so the write failed on every message in production
+    // (20/12/2026, two retries and an error log each time). The receiver
+    // `web:<restaurant id>` already ties the row to this restaurant, and the
+    // restaurant used below always comes from the token, never from the row.
     session = {
       ...session,
       restaurant_id: restaurantId,

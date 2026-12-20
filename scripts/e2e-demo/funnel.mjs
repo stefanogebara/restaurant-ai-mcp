@@ -203,7 +203,13 @@ try {
   await input.press('Enter');
 
   // ── 6. PAYOFF ───────────────────────────────────────────────────────
-  await overlay.getByText('Reserva confirmada').waitFor({ timeout: 30_000 });
+  // O motor real lê a reserva de volta e só grava depois de um "sim".
+  const payoff = overlay.getByText('Reserva confirmada');
+  await payoff.waitFor({ timeout: 20_000 }).catch(async () => {
+    await input.fill('Sim, pode confirmar a reserva');
+    await input.press('Enter');
+    await payoff.waitFor({ timeout: 45_000 });
+  });
   const verNoPainel = overlay.getByRole('button', { name: 'Ver no painel' });
   await verNoPainel.waitFor();
   await page.screenshot({ path: SHOTS + '04-payoff.png' });
