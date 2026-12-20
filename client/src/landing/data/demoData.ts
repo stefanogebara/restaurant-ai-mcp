@@ -121,7 +121,7 @@ export const DEMO_RESERVATIONS = [
 export const DEMO_WAITLIST = [
   {
     waitlist_id: "WAIT-001",
-    customer_name: "Joao Pedro Nascimento",
+    customer_name: "João Pedro Nascimento",
     customer_phone: "+55 (11) 99567-8901",
     party_size: 2,
     estimated_wait: 15,

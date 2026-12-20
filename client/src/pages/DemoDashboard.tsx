@@ -297,7 +297,7 @@ export default function DemoDashboard() {
 
       {/* Demo Banner — hidden in embed mode */}
       {!isEmbed && (
-        <div className={`bg-stone-gray text-white ${sidebarCollapsed ? 'lg:ml-[60px]' : 'lg:ml-[220px]'} transition-all duration-300`}>
+        <div className={`bg-stone-gray text-white ${sidebarCollapsed ? 'lg:ml-24' : 'lg:ml-[276px]'} transition-all duration-300`}>
           <div className="max-w-7xl mx-auto pl-16 pr-4 sm:px-6 md:px-8 py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 flex items-center gap-3">
               <div className="hidden sm:flex w-6 h-6 rounded-full bg-white/20 items-center justify-center">
@@ -354,7 +354,7 @@ export default function DemoDashboard() {
           to the default preset, so a user with a broken link saw a generic
           demo and never knew their personalised one had failed to load. */}
       {demoToken && tokenError && !tokenLoading && (
-        <div className={`${sidebarCollapsed ? 'lg:ml-[60px]' : 'lg:ml-[220px]'} px-4 sm:px-8 pt-4 transition-all duration-300`}>
+        <div className={`${sidebarCollapsed ? 'lg:ml-24' : 'lg:ml-[276px]'} px-4 sm:px-8 pt-4 transition-all duration-300`}>
           <div className="max-w-7xl mx-auto bg-amber-50 border border-amber-200 rounded-xl px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-amber-900">{t.tokenErrorTitle}</p>
@@ -371,7 +371,7 @@ export default function DemoDashboard() {
       )}
 
       {/* Page content */}
-      <div className={`max-w-7xl mx-auto px-4 sm:px-8 py-8 pb-24 sm:pb-8 space-y-8 ${sidebarCollapsed ? 'lg:ml-[60px]' : 'lg:ml-[220px]'} transition-all duration-300 ${demoToken && tokenLoading ? 'hidden' : ''}`}>
+      <div className={`max-w-7xl mx-auto px-4 sm:px-8 py-8 pb-24 sm:pb-8 space-y-8 ${sidebarCollapsed ? 'lg:ml-24' : 'lg:ml-[276px]'} transition-all duration-300 ${demoToken && tokenLoading ? 'hidden' : ''}`}>
         {/* Voice call with the shared test agent: only with ?ligar=1 */}
         <DemoCallButton demoToken={demoToken} enabled={searchParams.get('ligar') === '1'} lang={lang} />
 

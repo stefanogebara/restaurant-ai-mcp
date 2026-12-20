@@ -422,8 +422,10 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
     ? { label: tl('atRisk'),    classes: `${chipClassesForStatus('warn')}` }
     : { label: tl('confirmed'), classes: `${chipClassesForStatus('good')}` };
 
-  const hue = (reservation.customer_name?.charCodeAt(0) ?? 65) * 137 % 360;
-  const avatarStyle = { background: `linear-gradient(135deg, hsl(${hue},50%,75%), hsl(${(hue + 40) % 360},50%,65%))` };
+  // Só matizes quentes, de terracota a ocre (12°–52°): a roda inteira dava violeta,
+  // azul e turquesa, cores frias num sistema quente (DESIGN.md, desvio 2).
+  const hue = 12 + ((reservation.customer_name?.charCodeAt(0) ?? 65) * 137) % 41;
+  const avatarStyle = { background: `linear-gradient(135deg, hsl(${hue},48%,80%), hsl(${hue + 10},44%,68%))` };
 
   return (
     <div className={`flex flex-wrap items-center py-3 sm:py-[18px] border-b border-[#F5F5F4] last:border-b-0 gap-2 sm:gap-4 transition-colors ${

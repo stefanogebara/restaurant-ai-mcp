@@ -183,7 +183,7 @@ export interface DemoWaitlistEntry {
 const INITIAL_WAITLIST: DemoWaitlistEntry[] = [
   {
     id: 'w1',
-    customer_name: 'Joao Pedro Nascimento',
+    customer_name: 'João Pedro Nascimento',
     customer_phone: '+55 11 99567-8901',
     party_size: 2,
     estimated_wait: 15,

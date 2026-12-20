@@ -134,14 +134,17 @@ export default function DemoAIInsightsBar({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const langKey = lang === 'pt-BR' ? 'pt-BR' : lang === 'es' ? 'es' : 'en';
   const ui = labels[langKey] ?? labels['en'];
 
+  // Rola só a lista de mensagens. scrollIntoView rolava também a janela: o demo
+  // abria 554 px abaixo do topo, sem o cabeçalho nem os números do dia.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const list = messagesRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [messages, isTyping]);
 
   const handleSend = (e: React.FormEvent) => {
@@ -213,7 +216,7 @@ export default function DemoAIInsightsBar({
           </div>
 
           {/* Messages area */}
-          <div className="flex-1 px-4 py-4 space-y-3 min-h-[160px] max-h-[320px] overflow-y-auto scrollbar-thin">
+          <div ref={messagesRef} className="flex-1 px-4 py-4 space-y-3 min-h-[160px] max-h-[320px] overflow-y-auto scrollbar-thin">
             {messages.length === 0 && (
               <div className="text-center py-4">
                 <p className="text-xs text-muted-stone/70 italic">
@@ -282,7 +285,6 @@ export default function DemoAIInsightsBar({
               </motion.div>
             )}
 
-            <div ref={messagesEndRef} />
           </div>
 
           {/* Input */}
