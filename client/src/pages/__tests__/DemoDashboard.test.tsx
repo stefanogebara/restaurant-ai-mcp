@@ -108,10 +108,10 @@ describe('DemoDashboard', () => {
     renderDemoDashboard();
 
     // PT-BR default label
-    const addButton = screen.getByText('Adicionar Walk-In');
+    const addButton = screen.getByText('Cliente sem reserva');
     fireEvent.click(addButton);
 
-    expect(screen.getByRole('dialog', { name: /adicionar walk-in/i })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /cliente sem reserva/i })).toBeInTheDocument();
   });
 
   it('renders AI Insights Bar inline', () => {

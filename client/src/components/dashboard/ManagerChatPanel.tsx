@@ -22,7 +22,7 @@ interface ManagerChatPanelProps {
 export function ManagerChatPanel({ onClose }: ManagerChatPanelProps) {
   const { t } = useTranslation();
   const [input, setInput] = useState('');
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const qc = useQueryClient();
 
   const { data, isLoading } = useQuery<{ history: Message[] }>({
@@ -80,8 +80,10 @@ export function ManagerChatPanel({ onClose }: ManagerChatPanelProps) {
     },
   });
 
+  // Rola só a lista; scrollIntoView arrastava a página inteira junto.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [messages.length]);
 
   const handleSend = () => {
@@ -101,7 +103,7 @@ export function ManagerChatPanel({ onClose }: ManagerChatPanelProps) {
         <button type="button" aria-label="Close" onClick={onClose} className="text-muted-stone hover:text-deep-charcoal text-lg leading-none">&times;</button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+      <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
         {isLoading && <p className="text-xs text-muted-stone text-center">{t('managerAI.loadingHistory')}</p>}
         {messages.length === 0 && !isLoading && (
           <p className="text-xs text-muted-stone text-center mt-8">{t('dashboard.managerAssistantHint')}</p>
@@ -121,7 +123,6 @@ export function ManagerChatPanel({ onClose }: ManagerChatPanelProps) {
             <div className="bg-soft-gray rounded-xl px-3 py-2 text-sm text-muted-stone animate-pulse">{t('dashboard.thinking')}</div>
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
 
       {sendMutation.isError && (

@@ -15,28 +15,28 @@ const PRESET_ANALYTICS = {
   makoto: {
     week: {
       coversByDay: [8, 14, 12, 16, 24, 28, 20],
-      avgTicket: '€92',
+      avgTicket: 'R$ 420',
       occupancy: '81%',
       noShowRate: '3%',
       peakHour: '21:30 – 22:30',
-      revenue: '€24.500',
+      revenue: 'R$ 51.200',
       satisfaction: '4.6',
     },
     month: {
       coversByDay: [28, 32, 24, 36, 44, 52, 38, 30, 26, 34, 42, 56, 48, 40, 22, 28, 36, 44, 52, 60, 50, 32, 28, 38, 46, 58, 54, 42, 36, 30],
-      avgTicket: '€94',
+      avgTicket: 'R$ 425',
       occupancy: '83%',
       noShowRate: '3%',
       peakHour: '21:30 – 22:30',
-      revenue: '€98.400',
+      revenue: 'R$ 510.000',
       satisfaction: '4.7',
     },
     topDishes: [
-      { name: 'Menú Omakase', pct: 34 },
-      { name: 'Wagyu con yema curada', pct: 22 },
-      { name: 'Rock Shrimp', pct: 18 },
-      { name: 'Nigiri Edomae', pct: 15 },
-      { name: 'Fried Rice con foie', pct: 11 },
+      { name: { pt: 'Omakase', es: 'Omakase', en: 'Omakase' }, pct: 34 },
+      { name: { pt: 'Wagyu com gema curada', es: 'Wagyu con yema curada', en: 'Wagyu with cured yolk' }, pct: 22 },
+      { name: { pt: 'Rock shrimp', es: 'Rock shrimp', en: 'Rock shrimp' }, pct: 18 },
+      { name: { pt: 'Nigiri edomae', es: 'Nigiri edomae', en: 'Edomae nigiri' }, pct: 15 },
+      { name: { pt: 'Arroz frito com foie', es: 'Arroz frito con foie', en: 'Fried rice with foie' }, pct: 11 },
     ],
   },
 };
@@ -44,28 +44,28 @@ const PRESET_ANALYTICS = {
 const DEFAULT_ANALYTICS = {
   week: {
     coversByDay: [22, 30, 28, 35, 48, 56, 40],
-    avgTicket: '€45',
+    avgTicket: 'R$ 145',
     occupancy: '74%',
     noShowRate: '5%',
     peakHour: '20:00 – 21:30',
-    revenue: '€12.600',
+    revenue: 'R$ 37.600',
     satisfaction: '4.3',
   },
   month: {
     coversByDay: [20, 28, 24, 32, 44, 54, 38, 22, 26, 30, 40, 52, 46, 36, 20, 24, 32, 40, 48, 58, 44, 30, 24, 34, 42, 54, 50, 40, 32, 28],
-    avgTicket: '€46',
+    avgTicket: 'R$ 148',
     occupancy: '76%',
     noShowRate: '5%',
     peakHour: '20:00 – 21:30',
-    revenue: '€51.200',
+    revenue: 'R$ 161.600',
     satisfaction: '4.4',
   },
   topDishes: [
-    { name: 'Plato del día', pct: 30 },
-    { name: 'Menú degustación', pct: 25 },
-    { name: 'Ensalada especial', pct: 20 },
-    { name: 'Postre de temporada', pct: 15 },
-    { name: 'Entrante de la casa', pct: 10 },
+    { name: { pt: 'Prato do dia', es: 'Plato del día', en: 'Dish of the day' }, pct: 30 },
+    { name: { pt: 'Menu degustação', es: 'Menú degustación', en: 'Tasting menu' }, pct: 25 },
+    { name: { pt: 'Salada da casa', es: 'Ensalada especial', en: 'House salad' }, pct: 20 },
+    { name: { pt: 'Sobremesa da estação', es: 'Postre de temporada', en: 'Seasonal dessert' }, pct: 15 },
+    { name: { pt: 'Entrada da casa', es: 'Entrante de la casa', en: 'House starter' }, pct: 10 },
   ],
 };
 
@@ -124,6 +124,7 @@ export default function DemoAnalyticsPanel({ restaurantName, lang, presetKey }: 
   const [period, setPeriod] = useState<'7' | '30'>('7');
   const presetData = presetKey ? (PRESET_ANALYTICS[presetKey as keyof typeof PRESET_ANALYTICS] ?? DEFAULT_ANALYTICS) : DEFAULT_ANALYTICS;
   const ui = I18N[lang as keyof typeof I18N] ?? I18N.en;
+  const dishLang: 'pt' | 'es' | 'en' = lang.startsWith('pt') ? 'pt' : lang.startsWith('es') ? 'es' : 'en';
 
   const periodData = period === '7' ? presetData.week : presetData.month;
   const covers = periodData.coversByDay;
@@ -184,17 +185,21 @@ export default function DemoAnalyticsPanel({ restaurantName, lang, presetKey }: 
                 const heightPct = chartMax > 0 ? (bar.value / chartMax) * 100 : 0;
                 const isHighlight = (bar as { isWeekend?: boolean }).isWeekend || (period === '30' && (i === 1 || i === 2));
                 return (
-                  <div key={i} className="flex-1 flex flex-col items-center gap-1.5">
-                    <span className="text-[10px] text-stone-400">{bar.value}</span>
-                    <div
-                      className="w-full rounded-t-sm transition-all duration-500"
-                      style={{
-                        height: `${heightPct}%`,
-                        backgroundColor: isHighlight ? '#9F1239' : '#A8A29E',
-                        minHeight: 4,
-                      }}
-                    />
-                    <span className="text-[10px] text-stone-500">{bar.label}</span>
+                  <div key={i} className="flex h-full flex-1 flex-col items-center gap-1.5">
+                    <span className="text-[10px] text-muted-stone tabular-nums">{bar.value}</span>
+                    {/* A barra mede em % desta caixa, que tem altura: antes a % era da
+                        própria coluna sem altura e toda barra virava um traço de 4 px. */}
+                    <div className="flex w-full flex-1 items-end">
+                      <div
+                        className="w-full rounded-t-sm transition-all duration-500"
+                        style={{
+                          height: `${heightPct}%`,
+                          backgroundColor: isHighlight ? '#1C1917' : '#D6D3D1',
+                          minHeight: 4,
+                        }}
+                      />
+                    </div>
+                    <span className="text-[10px] text-muted-stone">{bar.label}</span>
                   </div>
                 );
               })}
@@ -210,8 +215,8 @@ export default function DemoAnalyticsPanel({ restaurantName, lang, presetKey }: 
               { label: ui.peak, value: periodData.peakHour },
             ].map(({ label, value }) => (
               <div key={label} className="glass-card border-glass-border-dark rounded-lg p-4">
-                <p className="text-[11px] text-stone-400 mb-1">{label}</p>
-                <p className="text-lg font-bold text-stone-900">{value}</p>
+                <p className="text-[11px] text-muted-stone mb-1">{label}</p>
+                <p className="font-serif text-[26px] leading-tight text-deep-charcoal">{value}</p>
               </div>
             ))}
           </div>
@@ -222,12 +227,12 @@ export default function DemoAnalyticsPanel({ restaurantName, lang, presetKey }: 
           {/* Revenue + satisfaction */}
           <div className="grid grid-cols-2 gap-4">
             <div className="glass-card border-glass-border-dark rounded-lg p-4">
-              <p className="text-[11px] text-stone-400 mb-1">{revenueLabel}</p>
-              <p className="text-xl font-bold text-stone-900">{periodData.revenue}</p>
+              <p className="text-[11px] text-muted-stone mb-1">{revenueLabel}</p>
+              <p className="font-serif text-[28px] leading-tight text-deep-charcoal">{periodData.revenue}</p>
             </div>
             <div className="glass-card border-glass-border-dark rounded-lg p-4">
-              <p className="text-[11px] text-stone-400 mb-1">{ui.satisfaction}</p>
-              <p className="text-xl font-bold text-stone-900">{periodData.satisfaction} <span className="text-sm text-stone-400">/5</span></p>
+              <p className="text-[11px] text-muted-stone mb-1">{ui.satisfaction}</p>
+              <p className="font-serif text-[28px] leading-tight text-deep-charcoal">{periodData.satisfaction} <span className="font-sans text-sm text-muted-stone">/5</span></p>
             </div>
           </div>
 
@@ -236,14 +241,14 @@ export default function DemoAnalyticsPanel({ restaurantName, lang, presetKey }: 
             <p className="text-sm font-medium text-warm-stone mb-4">{ui.topDishes}</p>
             <div className="space-y-3">
               {presetData.topDishes.map((dish) => (
-                <div key={dish.name}>
-                  <div className="flex justify-between text-[12px] text-stone-600 mb-1">
-                    <span>{dish.name}</span>
+                <div key={dish.name.en}>
+                  <div className="flex justify-between text-[12px] text-stone-gray mb-1">
+                    <span>{dish.name[dishLang]}</span>
                     <span className="font-medium">{dish.pct}%</span>
                   </div>
-                  <div className="h-1.5 bg-stone-100 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-deep-charcoal/[0.06] rounded-full overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-burgundy"
+                      className="h-full rounded-full bg-deep-charcoal/70"
                       style={{ width: `${dish.pct}%` }}
                     />
                   </div>
