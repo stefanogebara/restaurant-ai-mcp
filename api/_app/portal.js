@@ -685,7 +685,11 @@ async function handleCreateReservation(req, res) {
       language: restaurant.language || 'en',
     }).catch(err => logger.error('[Portal] Customer email failed:', err.message)));
   }
-  if (restaurant.email) {
+  // The contact fields of a test restaurant are typed by the visitor, not
+  // verified: the owner alerts are guest sends too.
+  const ownerEmailOk = restaurant.email ? await guestEmailAllowed(restaurant_id) : false;
+  if (restaurant.email && !ownerEmailOk) logger.info('Test mode: guest send suppressed');
+  if (restaurant.email && ownerEmailOk) {
     notifications.push(sendNewBookingAlertEmail({
       ownerEmail: restaurant.email,
       restaurantName: restaurant.restaurant_name,
@@ -699,7 +703,12 @@ async function handleCreateReservation(req, res) {
       specialRequests: special_requests,
     }).catch(err => logger.error('[Portal] Owner alert email failed:', err.message)));
   }
-  if (restaurant.whatsapp_enabled && restaurant.whatsapp_phone_number && isWhatsAppConfigured()) {
+  const ownerWhatsAppReady = restaurant.whatsapp_enabled && restaurant.whatsapp_phone_number && isWhatsAppConfigured();
+  const ownerWhatsAppOk = ownerWhatsAppReady
+    ? (await guestSendAllowed(restaurant_id, restaurant.whatsapp_phone_number)).allowed
+    : false;
+  if (ownerWhatsAppReady && !ownerWhatsAppOk) logger.info('Test mode: guest send suppressed');
+  if (ownerWhatsAppOk) {
     notifications.push(sendNewBookingAlertWhatsApp(restaurant.whatsapp_phone_number, {
       reservationId,
       customerName: sanitizedName,

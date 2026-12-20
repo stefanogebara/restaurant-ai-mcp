@@ -26,6 +26,7 @@ const TEST_RESTAURANT = 'test-restaurant';
 const REAL_RESTAURANT = 'real-restaurant';
 const VERIFIED = '+5511999002121';
 let mockVerified = VERIFIED;
+let mockUnknown = false;
 
 const mockSend = jest.fn(async () => ({ success: true, messageId: 'wamid-1' }));
 const mockCreate = jest.fn(async (restaurantId, fields) => ({
@@ -36,6 +37,7 @@ jest.mock('../_lib/test-mode', () => {
   const actual = jest.requireActual('../_lib/test-mode');
   return {
     guestSendAllowed: async (restaurantId, to) => {
+      if (mockUnknown) return { allowed: false, reason: 'unknown' };
       if (restaurantId !== 'test-restaurant') return { allowed: true };
       return actual.samePhone(mockVerified, to) ? { allowed: true } : { allowed: false, reason: 'test_mode' };
     },
@@ -83,7 +85,7 @@ const booking = (phone) => ({ date: '2027-11-10', time: '19:00', party_size: 2, 
 const context = { conversationId: 'conv_test_123456' };
 
 describe('voice booking', () => {
-  beforeEach(() => { jest.clearAllMocks(); mockVerified = VERIFIED; });
+  beforeEach(() => { jest.clearAllMocks(); mockVerified = VERIFIED; mockUnknown = false; });
 
   test('voice booking in a test restaurant: no WhatsApp template to an unverified number', async () => {
     const result = await createReservation(TEST_RESTAURANT, restaurant, booking('+5511888001111'), context);
@@ -118,6 +120,15 @@ describe('voice booking', () => {
     expect(result.success).toBe(true);
     expect(mockSend).toHaveBeenCalledTimes(1);
     expect(result.test_mode).toBeUndefined();
+  });
+
+  test('a failed test-mode check sends nothing but is not reported as test mode', async () => {
+    mockUnknown = true;
+    const result = await createReservation(REAL_RESTAURANT, restaurant, booking('+5511888001111'), context);
+    expect(result.success).toBe(true);
+    expect(mockSend).not.toHaveBeenCalled();
+    expect(result.test_mode).toBeUndefined();
+    expect(mockLoggerInfo).not.toHaveBeenCalledWith('Test mode: guest send suppressed');
   });
 
   test('a suppressed send never fails the booking', async () => {
@@ -159,21 +170,21 @@ const ALLOW = {
   // --- the AI answering the person who wrote in
   '_lib/channels/meta-adapter.js': 'channel adapter: the reply goes back to the sender who wrote in',
   // --- messages to the restaurant owner or manager
-  '_crons/health-alert.js': 'cron health alert to the platform owner',
-  '_crons/manager-alerts.js': 'alert to the restaurant manager',
-  '_crons/manager-briefings.js': 'briefing to the restaurant manager',
-  '_crons/monitor-meta-token-expiry.js': 'alert to the platform owner',
-  '_lib/briefing-sender.js': 'delivers manager briefings',
-  '_services/pdfReportService.js': 'report to the restaurant manager',
-  'manager-whatsapp.js': 'manager AI answers the manager who wrote in',
+  '_crons/health-alert.js': 'cron health alert to the platform owner phone; no restaurant, so a test restaurant cannot trigger it',
+  '_crons/manager-alerts.js': 'alert to the manager; runs only for restaurants with manager_whatsapp_verified = true, which only a logged-in owner can set, so a test visitor cannot trigger it',
+  '_crons/manager-briefings.js': 'briefing to the manager; runs only when manager_whatsapp_verified is true (set by a logged-in owner), so a test visitor cannot trigger it',
+  '_crons/monitor-meta-token-expiry.js': 'alert to the platform owner phone about the platform token; no restaurant involved',
+  '_lib/briefing-sender.js': 'delivers manager briefings; its callers only use verified manager phones',
+  '_services/pdfReportService.js': 'report to the manager phone; report-pdf.js requires manager_whatsapp_verified and a logged-in owner',
+  'manager-whatsapp.js': 'answers the verified manager who wrote in (lookup by manager_whatsapp_verified), not a guest path',
   'manager-whatsapp-verify.js': 'verification code to the manager phone being verified',
-  'team-members.js': 'staff invite e-mail to a team member',
+  'team-members.js': 'invite sent by a logged-in owner to a staff member; no guest-reachable path',
   // --- internal transactional mail to the account owner
-  'stripe-webhook.js': 'receipts, payment and trial mail to the account owner',
+  'stripe-webhook.js': 'receipts and trial mail to the paying account owner, triggered by Stripe; a test restaurant has no subscription',
   'demo/index.js': 'welcome e-mail to the person who created the demo',
   'contact.js': 'contact form alert to the Seatable team',
   // --- demo and prospecting
-  '_crons/demo-nurture.js': 'sales nurture e-mail to the demo creator, not a restaurant guest',
+  '_crons/demo-nurture.js': 'sales nurture to the demo creator about the demo itself, not a message the restaurant sends to a guest',
   'demo-send-whatsapp.js': 'the one first test template to the number the demo visitor typed',
   '_crons/prospect-founder-email.js': 'prospecting system',
   '_crons/prospect-handoff-digest.js': 'prospecting system',
@@ -236,7 +247,7 @@ describe('static guard: every guest send asks test-mode.js', () => {
 
   test('every file that sends to a guest asks guestSendAllowed or guestEmailAllowed, or is allow-listed with a reason', () => {
     const unguarded = senders
-      .filter(f => !/guestSendAllowed|guestEmailAllowed/.test(f.code))
+      .filter(f => !/guestSendAllowed|guestEmailAllowed|guestEmailDecision/.test(f.code))
       .filter(f => !allowed(f.rel))
       .map(f => f.rel);
     expect(unguarded).toEqual([]);
@@ -253,7 +264,7 @@ describe('static guard: every guest send asks test-mode.js', () => {
 
   test('a guarded file is not also allow-listed (the allow-list does not hide a guard that was removed)', () => {
     const doubled = senders
-      .filter(f => /guestSendAllowed|guestEmailAllowed/.test(f.code) && ALLOW[f.rel])
+      .filter(f => /guestSendAllowed|guestEmailAllowed|guestEmailDecision/.test(f.code) && ALLOW[f.rel])
       .map(f => f.rel);
     expect(doubled).toEqual([]);
   });

@@ -278,16 +278,22 @@ async function sendCampaignBatch(campaignId, batchSize = 10, restaurantId = null
     let result;
 
     // A test restaurant messages only its visitor's verified phone. A
-    // suppressed recipient is closed as failed, or the batch would return
-    // it forever and the campaign would never complete.
+    // test-mode recipient is closed as failed, or the batch would return
+    // it forever and the campaign would never complete. A failed check is not
+    // test mode: that row stays pending.
     const gate = await guestSendAllowed(campaign.restaurant_id, recipient.customer_phone);
     if (!gate.allowed) {
-      logger.info('Test mode: guest send suppressed');
-      await supabaseAdmin
-        .from('campaign_recipients')
-        .update({ status: 'failed', error: 'Not sent: test mode' })
-        .eq('id', recipient.id)
-        .eq('restaurant_id', campaign.restaurant_id);
+      if (gate.reason === 'test_mode') {
+        logger.info('Test mode: guest send suppressed');
+        await supabaseAdmin
+          .from('campaign_recipients')
+          .update({ status: 'failed', error: 'Not sent: test mode' })
+          .eq('id', recipient.id)
+          .eq('restaurant_id', campaign.restaurant_id);
+      } else {
+        // Could not tell: skip for now and leave the row pending for a later run.
+        logger.warn('Guest send skipped: test mode could not be checked');
+      }
       continue;
     }
 

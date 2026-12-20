@@ -19,8 +19,9 @@ const mockMessagesCreate = jest.fn().mockResolvedValue({ sid: 'SM-test-123' });
 // send is allowed unless a test sets mockGuestAllowed to false.
 var mockGuestAllowed = true;
 jest.mock('../_lib/test-mode', () => ({
-  guestSendAllowed: async () => (mockGuestAllowed ? { allowed: true } : { allowed: false, reason: 'test_mode' }),
-  guestEmailAllowed: async () => mockGuestAllowed,
+  guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed === true,
+  guestEmailDecision: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
 }));
 jest.mock('twilio', () => () => ({
   messages: { create: (...args) => mockMessagesCreate(...args) },

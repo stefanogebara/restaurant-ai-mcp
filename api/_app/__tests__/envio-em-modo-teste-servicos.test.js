@@ -14,8 +14,9 @@ let mockAllowed = true;
 const mockSuppressedLog = jest.fn();
 
 jest.mock('../_lib/test-mode', () => ({
-  guestSendAllowed: async () => (mockAllowed ? { allowed: true } : { allowed: false, reason: 'test_mode' }),
-  guestEmailAllowed: async () => mockAllowed,
+  guestSendAllowed: async () => (mockAllowed === true ? { allowed: true } : { allowed: false, reason: mockAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+  guestEmailAllowed: async () => mockAllowed === true,
+  guestEmailDecision: async () => (mockAllowed === true ? { allowed: true } : { allowed: false, reason: mockAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
 }));
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({
@@ -71,6 +72,13 @@ describe('feedbackService.sendPendingFeedback', () => {
     expect(mockSuppressedLog).toHaveBeenCalledWith('Test mode: guest send suppressed');
   });
 
+  test('a failed test-mode check sends nothing and leaves the row pending (not expired)', async () => {
+    mockAllowed = 'unknown';
+    expect(await sendPendingFeedback()).toBe(0);
+    expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+    expect(updates).toEqual([]);
+  });
+
   test('a real restaurant guest still gets the feedback request', async () => {
     expect(await sendPendingFeedback()).toBe(1);
     expect(mockSendWhatsAppMessage).toHaveBeenCalledTimes(1);
@@ -117,6 +125,13 @@ describe('campaignService.sendCampaignBatch', () => {
     expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
     expect(mockSendTemplateMessage).not.toHaveBeenCalled();
     expect(recipientUpdates[0]).toEqual({ status: 'failed', error: 'Not sent: test mode' });
+  });
+
+  test('a failed test-mode check sends nothing and leaves the recipient pending (not failed)', async () => {
+    mockAllowed = 'unknown';
+    expect(await sendCampaignBatch('c1', 10, 'r1')).toBe(0);
+    expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+    expect(recipientUpdates).toEqual([]);
   });
 
   test('a real restaurant guest still gets the campaign message', async () => {
@@ -237,6 +252,15 @@ describe('WhatsApp assistant tool create_reservation', () => {
     const result = await executeTool('create_reservation', input, session, inbound);
     expect(result.success).toBe(true);
     expect(result.test_mode).toBe(true);
+    expect(mockEmail).not.toHaveBeenCalled();
+    expect(mockButton).not.toHaveBeenCalled();
+  });
+
+  test('a failed test-mode check sends nothing and the result does not say test_mode', async () => {
+    mockAllowed = 'unknown';
+    const result = await executeTool('create_reservation', input, session, inbound);
+    expect(result.success).toBe(true);
+    expect(result.test_mode).toBeUndefined();
     expect(mockEmail).not.toHaveBeenCalled();
     expect(mockButton).not.toHaveBeenCalled();
   });

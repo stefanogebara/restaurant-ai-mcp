@@ -132,7 +132,8 @@ async function sendPendingSurveys() {
       // A test restaurant surveys only its visitor's verified phone.
       const gate = await guestSendAllowed(restaurant.id, svc.customer_phone);
       if (!gate.allowed) {
-        logger.info('Test mode: guest send suppressed');
+        if (gate.reason === 'test_mode') logger.info('Test mode: guest send suppressed');
+        else logger.warn('Guest send skipped: test mode could not be checked');
         continue;
       }
 

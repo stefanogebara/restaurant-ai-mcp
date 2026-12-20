@@ -22,7 +22,7 @@ jest.mock('../_lib/secure-logger', () => ({
 }));
 
 const {
-  isTestRestaurant, peekTestRestaurant, samePhone, guestSendAllowed, guestEmailAllowed,
+  isTestRestaurant, peekTestRestaurant, samePhone, guestSendAllowed, guestEmailAllowed, guestEmailDecision,
   placeholderPhone, _resetCache,
 } = require('../_lib/test-mode');
 
@@ -154,4 +154,16 @@ describe('peekTestRestaurant', () => {
     jest.advanceTimersByTime(61 * 1000);
     expect(peekTestRestaurant('r1')).toBeUndefined();
   });
+});
+
+test('guestEmailDecision tells a test restaurant from a failed check', async () => {
+  mockResult = row(null, null);
+  expect(await guestEmailDecision('r1')).toEqual({ allowed: false, reason: 'test_mode' });
+  _resetCache();
+  mockResult = REAL;
+  expect(await guestEmailDecision('r1')).toEqual({ allowed: true });
+  _resetCache();
+  mockResult = { data: null, error: { message: 'down' } };
+  expect(await guestEmailDecision('r1')).toEqual({ allowed: false, reason: 'unknown' });
+  expect(await guestEmailDecision('')).toEqual({ allowed: false, reason: 'unknown' });
 });

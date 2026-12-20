@@ -66,14 +66,20 @@ async function guestSendAllowed(restaurantId, to) {
   }
 }
 
-async function guestEmailAllowed(restaurantId) {
-  if (!restaurantId || typeof restaurantId !== 'string') return false;
+// Same fail-closed rule as guestSendAllowed, with the reason: 'test_mode' means
+// the restaurant is a test restaurant, 'unknown' means we could not tell.
+async function guestEmailDecision(restaurantId) {
+  if (!restaurantId || typeof restaurantId !== 'string') return { allowed: false, reason: 'unknown' };
   try {
-    return !(await isTestRestaurant(restaurantId));
+    return (await isTestRestaurant(restaurantId)) ? { allowed: false, reason: 'test_mode' } : { allowed: true };
   } catch (err) {
     logger.warn('guest e-mail blocked: test mode could not be checked');
-    return false;
+    return { allowed: false, reason: 'unknown' };
   }
+}
+
+async function guestEmailAllowed(restaurantId) {
+  return (await guestEmailDecision(restaurantId)).allowed;
 }
 
 // '+5500' + 9 digits from the SHA-256 of the token. Area code 00 does not exist.
@@ -96,5 +102,5 @@ function _resetCache() { cache.clear(); }
 
 module.exports = {
   isTestRestaurant, peekTestRestaurant, verifiedTestPhone, samePhone, guestSendAllowed,
-  guestEmailAllowed, placeholderPhone, _resetCache,
+  guestEmailAllowed, guestEmailDecision, placeholderPhone, _resetCache,
 };

@@ -397,8 +397,13 @@ async function handleTest(req, res, restaurantId) {
   // A test restaurant sends only to its visitor's verified phone.
   const gate = await guestSendAllowed(restaurantId, normalizedPhone);
   if (!gate.allowed) {
-    logger.info('Test mode: guest send suppressed');
-    return res.status(409).json({ success: false, code: 'TEST_MODE', error: 'TEST_MODE', test_mode: true });
+    if (gate.reason === 'test_mode') {
+      logger.info('Test mode: guest send suppressed');
+      return res.status(409).json({ success: false, code: 'TEST_MODE', error: 'TEST_MODE', test_mode: true });
+    }
+    // Could not tell: the answer of a temporary send failure, nothing about test mode.
+    logger.warn('Guest send skipped: test mode could not be checked');
+    return res.status(400).json({ success: false, error: 'Could not send the test message right now. Please try again.' });
   }
   let result;
   let usedTemplateName = null;

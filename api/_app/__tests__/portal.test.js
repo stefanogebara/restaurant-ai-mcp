@@ -95,8 +95,9 @@ jest.mock('../_lib/whatsapp-sender', () => ({
 // send is allowed unless a test sets mockGuestAllowed to false.
 var mockGuestAllowed = true;
 jest.mock('../_lib/test-mode', () => ({
-  guestSendAllowed: async () => (mockGuestAllowed ? { allowed: true } : { allowed: false, reason: 'test_mode' }),
-  guestEmailAllowed: async () => mockGuestAllowed,
+  guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
+  guestEmailAllowed: async () => mockGuestAllowed === true,
+  guestEmailDecision: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
 }));
 
 jest.mock('../_lib/secure-logger', () => ({
@@ -860,7 +861,7 @@ describe('Portal: reserve - email confirmation', () => {
     }));
   });
 
-  test('test mode: a test restaurant guest gets no e-mail and no WhatsApp, the owner alerts still go, the booking succeeds', async () => {
+  test('test mode: a test restaurant guest gets no e-mail and no WhatsApp, the owner gets no alert, the booking succeeds', async () => {
     setupSuccessfulReserve({ whatsapp_enabled: true, whatsapp_phone_number: '+5511900000000' });
     mockGuestAllowed = false;
     try {
@@ -883,8 +884,9 @@ describe('Portal: reserve - email confirmation', () => {
       expect(res.status).toHaveBeenCalledWith(201);
       expect(mockSendReservationConfirmationEmail).not.toHaveBeenCalled();
       expect(mockSendReservationConfirmation).not.toHaveBeenCalled();
-      expect(mockSendNewBookingAlertEmail).toHaveBeenCalledTimes(1);
-      expect(mockSendNewBookingAlertWhatsApp).toHaveBeenCalledTimes(1);
+      // The owner contact of a test restaurant was typed by the visitor: no alert either.
+      expect(mockSendNewBookingAlertEmail).not.toHaveBeenCalled();
+      expect(mockSendNewBookingAlertWhatsApp).not.toHaveBeenCalled();
     } finally {
       mockGuestAllowed = true;
     }
@@ -909,6 +911,8 @@ describe('Portal: reserve - email confirmation', () => {
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(mockSendReservationConfirmationEmail).toHaveBeenCalledTimes(1);
     expect(mockSendReservationConfirmation).toHaveBeenCalledWith('+5511999999999', expect.any(Object));
+    expect(mockSendNewBookingAlertEmail).toHaveBeenCalledTimes(1);
+    expect(mockSendNewBookingAlertWhatsApp).toHaveBeenCalledTimes(1);
   });
 
   test('calls sendNewBookingAlertEmail to notify restaurant owner', async () => {

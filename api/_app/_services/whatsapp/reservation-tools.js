@@ -11,7 +11,7 @@ const {
 } = require('../../_lib/whatsapp-sessions');
 const { sendTemplateMessage, sendInteractiveButtonMessage } = require('./message-sender');
 const { sendReservationConfirmationEmail } = require('../../_lib/email');
-const { guestSendAllowed, guestEmailAllowed } = require('../../_lib/test-mode');
+const { guestSendAllowed, guestEmailDecision } = require('../../_lib/test-mode');
 const { addCustomerToQueue, checkQueuePosition } = require('./waitlist-handler');
 const handoff = require('./handoff');
 const { bookingExternalId } = require('./booking-intent');
@@ -639,9 +639,14 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
         let testModeSuppressed = false;
 
         // Send email confirmation if customer provided an email
-        if (customer_email && !(await guestEmailAllowed(session.restaurant.id))) {
-          logger.info('Test mode: guest send suppressed');
-          testModeSuppressed = true;
+        const emailGate = customer_email ? await guestEmailDecision(session.restaurant.id) : { allowed: true };
+        if (!emailGate.allowed) {
+          if (emailGate.reason === 'test_mode') {
+            logger.info('Test mode: guest send suppressed');
+            testModeSuppressed = true;
+          } else {
+            logger.warn('Guest send skipped: test mode could not be checked');
+          }
         } else if (customer_email) {
           try {
             await sendReservationConfirmationEmail({
@@ -702,9 +707,14 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
           ? await guestSendAllowed(session.restaurant.id, customer_phone)
           : { allowed: true };
         if (!buttonGate.allowed) {
-          logger.info('Test mode: guest send suppressed');
-          testModeSuppressed = true;
-          confirmationSubmission = 'suppressed';
+          if (buttonGate.reason === 'test_mode') {
+            logger.info('Test mode: guest send suppressed');
+            testModeSuppressed = true;
+            confirmationSubmission = 'suppressed';
+          } else {
+            logger.warn('Guest send skipped: test mode could not be checked');
+            confirmationSubmission = 'failed';
+          }
         } else if (inboundContext.providerName === 'meta') {
           try {
             const delivery = await sendInteractiveButtonMessage(
@@ -1105,8 +1115,9 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
         // A test restaurant sends only to its visitor's verified phone.
         const handoffGate = await guestSendAllowed(restaurante?.id || session.restaurant_id, cfg.manager_phone);
         if (!handoffGate.allowed) {
-          logger.info('Test mode: guest send suppressed');
-          throw new Error('handoff notification suppressed in test mode');
+          if (handoffGate.reason === 'test_mode') logger.info('Test mode: guest send suppressed');
+          else logger.warn('Guest send skipped: test mode could not be checked');
+          throw new Error('handoff notification not sent');
         }
         const envio = await sendWhatsAppMessage(
           cfg.manager_phone,

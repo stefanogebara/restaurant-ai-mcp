@@ -207,9 +207,15 @@ module.exports = async (req, res) => {
         // before the AI call so a suppressed guest costs no model tokens.
         const gate = await guestSendAllowed(restaurantId, customer_phone);
         if (!gate.allowed) {
-          logger.info('Test mode: guest send suppressed');
-          results.skipped++;
-          await logToUpsellMessages(restaurantId, reservation_id, customer_phone, null, null, 'skipped');
+          if (gate.reason === 'test_mode') {
+            logger.info('Test mode: guest send suppressed');
+            results.skipped++;
+            await logToUpsellMessages(restaurantId, reservation_id, customer_phone, null, null, 'skipped');
+          } else {
+            // Could not tell: no row, so a later run retries.
+            logger.warn('Guest send skipped: test mode could not be checked');
+            results.skipped++;
+          }
           continue;
         }
 

@@ -146,7 +146,8 @@ async function sendPendingFeedback(batchSize = 50) {
     // oldest-first batch and starve real restaurants.
     const gate = await guestSendAllowed(feedback.restaurant_id, feedback.customer_phone);
     if (!gate.allowed) {
-      logger.info('Test mode: guest send suppressed');
+      if (gate.reason !== 'test_mode') logger.warn('Guest send skipped: test mode could not be checked');
+      else logger.info('Test mode: guest send suppressed');
       if (gate.reason === 'test_mode') {
         await supabaseAdmin.from('guest_feedback').update({ status: 'expired' })
           .eq('id', feedback.id).eq('restaurant_id', feedback.restaurant_id);

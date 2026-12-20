@@ -428,17 +428,24 @@ async function createReservation(restaurantId, restaurant, params, trustedContex
     // Older internal callers without this flag retain their existing behavior.
     let whatsappResult;
     let testModeSuppressed = false;
-    if (restaurant.whatsapp_enabled !== false) {
-      const normalizedPhone = customer_phone.startsWith('+') ? customer_phone : `+${customer_phone}`;
+    let sendSkipped = false;
+    const whatsappOn = restaurant.whatsapp_enabled !== false;
+    const normalizedPhone = customer_phone.startsWith('+') ? customer_phone : `+${customer_phone}`;
+    if (whatsappOn) {
       // A test restaurant sends only to its visitor's verified phone.
       const gate = await guestSendAllowed(restaurantId, normalizedPhone);
       if (!gate.allowed) {
-        logger.info('Test mode: guest send suppressed');
-        testModeSuppressed = true;
+        sendSkipped = true;
+        if (gate.reason === 'test_mode') {
+          logger.info('Test mode: guest send suppressed');
+          testModeSuppressed = true;
+        } else {
+          // Could not tell: no send, and nothing is reported as test mode.
+          logger.warn('Guest send skipped: test mode could not be checked');
+        }
       }
     }
-    if (restaurant.whatsapp_enabled !== false && !testModeSuppressed) {
-      const normalizedPhone = customer_phone.startsWith('+') ? customer_phone : `+${customer_phone}`;
+    if (whatsappOn && !sendSkipped) {
       let confirmationTimeout;
       whatsappResult = await Promise.race([
         sendVoiceReservationWhatsApp({
