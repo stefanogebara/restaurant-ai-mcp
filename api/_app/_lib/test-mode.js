@@ -52,6 +52,38 @@ async function verifiedTestPhone(restaurantId) {
   return data.demo_test_phone;
 }
 
+// The only way a phone becomes the visitor's: an inbound message that the message
+// processor resolved to a session bound to THIS test restaurant, from the phone
+// stored in demo_test_phone. Typing a number never verifies it. The write is
+// conditional (still a demo, still the same phone, still unverified), so it
+// happens once and cannot verify a phone that was replaced in the meantime.
+// A failure never breaks message processing.
+async function verifyTestPhoneOnReply(restaurantId, sender) {
+  try {
+    if (!restaurantId || typeof restaurantId !== 'string' || !sender) return false;
+    if (!(await isTestRestaurant(restaurantId))) return false;
+    const { data, error } = await configTable()
+      .select('is_demo, demo_test_phone, demo_test_phone_verified_at')
+      .eq('id', restaurantId)
+      .maybeSingle();
+    if (error) throw new Error('read failed');
+    if (data?.is_demo !== true || !data.demo_test_phone || data.demo_test_phone_verified_at) return false;
+    if (!samePhone(data.demo_test_phone, sender)) return false;
+    const { data: rows, error: updateError } = await configTable()
+      .update({ demo_test_phone_verified_at: new Date().toISOString() })
+      .eq('id', restaurantId)
+      .eq('is_demo', true)
+      .eq('demo_test_phone', data.demo_test_phone)
+      .is('demo_test_phone_verified_at', null)
+      .select('id');
+    if (updateError) throw new Error('update failed');
+    return Array.isArray(rows) && rows.length > 0;
+  } catch (err) {
+    logger.warn('test phone could not be verified on reply');
+    return false;
+  }
+}
+
 // Fails closed: when the database cannot answer, nothing is sent.
 async function guestSendAllowed(restaurantId, to) {
   if (!restaurantId || typeof restaurantId !== 'string') return { allowed: false, reason: 'unknown' };
@@ -101,6 +133,6 @@ function peekTestRestaurant(restaurantId) {
 function _resetCache() { cache.clear(); }
 
 module.exports = {
-  isTestRestaurant, peekTestRestaurant, verifiedTestPhone, samePhone, guestSendAllowed,
+  isTestRestaurant, peekTestRestaurant, verifiedTestPhone, verifyTestPhoneOnReply, samePhone, guestSendAllowed,
   guestEmailAllowed, guestEmailDecision, placeholderPhone, _resetCache,
 };

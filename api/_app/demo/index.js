@@ -495,7 +495,7 @@ async function handleSession(req, res) {
   const { data: config, error } = await supabaseAdmin
     .schema('restaurant')
     .from('restaurant_config')
-    .select('id, restaurant_name, restaurant_type, city, country, timezone, phone, email, slug, business_hours, reservation_settings, is_active, is_demo, demo_token, demo_expires_at, demo_contact_email, demo_contact_name, onboarding_completed, scraped_data')
+    .select('id, restaurant_name, restaurant_type, city, country, timezone, phone, email, slug, business_hours, reservation_settings, is_active, is_demo, demo_token, demo_expires_at, demo_contact_email, demo_contact_name, onboarding_completed, scraped_data, demo_test_phone_verified_at')
     .eq('demo_token', token)
     .gt('demo_expires_at', now)
     .single();
@@ -522,12 +522,16 @@ async function handleSession(req, res) {
     (new Date(config.demo_expires_at) - Date.now()) / 86400000
   );
 
+  // Never return the phone itself, only whether it has replied.
+  const { demo_test_phone_verified_at: testPhoneVerifiedAt, ...restaurant } = config;
+
   return res.status(200).json({
     success: true,
-    restaurant: config,
+    restaurant,
     tables,
     reservations,
     daysLeft,
+    test_phone_verified: Boolean(testPhoneVerifiedAt),
   });
 }
 

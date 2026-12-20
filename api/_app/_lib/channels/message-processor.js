@@ -32,6 +32,7 @@ const { inboundIdentity, lockKey, resolveReceiver, normalizedReceiver,
   demoConversationId } = require('./receiver-identity');
 const { randomUUID } = require('node:crypto');
 const { lerNota } = require('../rating-reply');
+const { verifyTestPhoneOnReply } = require('../test-mode');
 
 const logger = createSecureLogger('MessageProcessor');
 
@@ -457,6 +458,12 @@ async function processMessage(adapter, msg, options = {}) {
   }
 
   sendAttempt.restaurantId = session.restaurant_id || session.restaurant?.id || null;
+
+  // In a test restaurant, a phone becomes the visitor's only by replying here.
+  // Never throws; a failure is logged inside without the phone.
+  if (sendAttempt.restaurantId) {
+    await verifyTestPhoneOnReply(sendAttempt.restaurantId, from);
+  }
 
   // 8c. Template keyword handling (MODIFY, CANCEL, CONFIRM, BOOK, HELP, STOP, RELATORIO).
   //     Runs AFTER session management so keywords that need restaurant_id (RELATORIO,

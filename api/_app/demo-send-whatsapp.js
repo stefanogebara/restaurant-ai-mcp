@@ -47,6 +47,7 @@ const {
   isTemplateTranslationMissing,
 } = require('./_lib/whatsapp-meta-templates');
 const { vincularTelefoneAoDemo } = require('./_lib/demo-whatsapp-link');
+const { samePhone } = require('./_lib/test-mode');
 
 const logger = createSecureLogger('DemoWhatsAppTest');
 
@@ -148,7 +149,7 @@ module.exports = async function handler(req, res) {
       const { data } = await supabaseAdmin
         .schema('restaurant')
         .from('restaurant_config')
-        .select('id, restaurant_name, agent_language, demo_expires_at')
+        .select('id, restaurant_name, agent_language, demo_expires_at, demo_test_phone, demo_test_phone_verified_at')
         .eq('id', restaurant_id)
         .eq('is_demo', true)
         .maybeSingle();
@@ -226,6 +227,32 @@ module.exports = async function handler(req, res) {
     restaurante: nome,
   });
 
+  // ── 5b. Guarda o telefone digitado como NÃO verificado, ANTES do vínculo da
+  //      sessão: a resposta só chega depois dele, e ela precisa achar o telefone. Só uma resposta dele
+  //      no WhatsApp o verifica (message-processor). Um número DIFERENTE do
+  //      guardado limpa a verificação antiga; reenviar o teste ao MESMO número
+  //      mantém o que já estava verificado. ──
+  let verificado = false;
+  if (restaurante_do_demo) {
+    const mesmoTelefone = samePhone(restaurante_do_demo.demo_test_phone, telefone);
+    verificado = mesmoTelefone && Boolean(restaurante_do_demo.demo_test_phone_verified_at);
+    const campos = mesmoTelefone
+      ? { demo_test_phone: telefone }
+      : { demo_test_phone: telefone, demo_test_phone_verified_at: null };
+    try {
+      const { error } = await supabaseAdmin
+        .schema('restaurant')
+        .from('restaurant_config')
+        .update(campos)
+        .eq('id', restaurante_do_demo.id)
+        .eq('is_demo', true);
+      if (error) throw new Error('update failed');
+    } catch (err) {
+      verificado = false;
+      logger.warn('Não foi possível guardar o telefone do teste', { demoId: restaurante_do_demo.id });
+    }
+  }
+
   // ── 6. Vincula o telefone ao demo, para que a RESPOSTA dele seja atendida
   //      pela IA do demo dele. Depois do envio, de propósito: se o vínculo
   //      falhar, a mensagem já saiu e o teste continua tendo valor — o dono só
@@ -249,6 +276,7 @@ module.exports = async function handler(req, res) {
   return res.status(200).json({
     success: true,
     data: {
+      verified: verificado,
       sent_to: mascarar(telefone),
       // O cliente não recebe o messageId: é identificador interno da Meta e
       // não serve para nada na UI.
