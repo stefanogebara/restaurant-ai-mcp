@@ -79,9 +79,10 @@ function validateReservation(params, restaurant) {
   const { partySize } = input;
   const errors = [];
 
-  // Get restaurant config with defaults. Callers that load the stored config
-  // (voice) pass reservation_settings; the portal and the dashboard pass the
-  // same values as max_party_size / max_advance_days.
+  // Get restaurant config with defaults. Since 20/12/2026 the only caller is
+  // the host's reservations API (reservations.js), which passes the stored
+  // limits as max_party_size / max_advance_days. Guest channels ask the
+  // booking rule instead (guest_slot_status).
   const limits = restaurantBookingLimits(restaurant);
   const config = {
     business_hours: restaurant.business_hours || getDefaultBusinessHours(),
@@ -90,10 +91,11 @@ function validateReservation(params, restaurant) {
     // max_party_size is only enforced when explicitly set by the restaurant.
     // Physical capacity limits are enforced by canAccommodateParty() using real table data.
     max_party_size: restaurant.max_party_size || limits.maxPartySize || null,
-    // Guest channels pass 0: their notice is the booking rule's (too_soon in
-    // guest_slot_status). The host's reservations API keeps this one hour.
+    // The host's reservations API keeps one hour of notice.
     min_advance_hours: restaurant.min_advance_hours ?? 1,
-    max_advance_days: restaurant.max_advance_days || (limits.advanceBookingDays ?? 90)
+    // No window when the restaurant set none, as in the booking rule (it
+    // was 90 days here until 20/12/2026).
+    max_advance_days: restaurant.max_advance_days || limits.advanceBookingDays
   };
 
   // The slot is a wall-clock time in the restaurant's zone. Parsing it with

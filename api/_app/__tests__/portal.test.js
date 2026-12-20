@@ -622,7 +622,8 @@ describe('Portal: top-level catch block', () => {
 // Party size limit (line 352)
 // ============================================================
 describe('Portal: reserve - party size limit', () => {
-  test('returns 400 when party size exceeds max_party_size (line 352)', async () => {
+  test('a party over max_party_size is refused by the booking rule, with the stored limit', async () => {
+    mockBookGuestReservation.mockResolvedValueOnce({ success: false, status: 'party_too_large', data: { status: 'party_too_large' } });
     mockSingle.mockResolvedValueOnce({
       data: {
         id: 'r1',
@@ -648,10 +649,28 @@ describe('Portal: reserve - party size limit', () => {
     });
     await handler(req, res);
 
+    expect(mockBookGuestReservation).toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      message: expect.stringContaining('Maximum party size'),
+      message: expect.stringContaining('Maximum party size is 5'),
     }));
+  });
+
+  // Until 20/12/2026 the page refused parties over 12 when the restaurant set
+  // no limit, while the time list, voice and WhatsApp (the booking rule) took them.
+  test('with no party limit set, a party of 14 reaches the booking rule', async () => {
+    mockBookGuestReservation.mockResolvedValueOnce({ success: false, status: 'unavailable', data: { status: 'unavailable', seats_available: 4 } });
+    mockSingle.mockResolvedValueOnce({
+      data: { id: 'r1', restaurant_name: 'Test Restaurant', reservation_settings: {}, business_hours: {}, average_dining_duration_minutes: 90 },
+      error: null,
+    });
+    const { req, res } = createMockReqRes({
+      method: 'POST',
+      body: { action: 'reserve', restaurant_id: 'r1', customer_name: 'Big Group', customer_phone: '+5511999999999', party_size: 14, date: '2027-04-01', time: '19:00' },
+    });
+    await handler(req, res);
+    expect(mockBookGuestReservation).toHaveBeenCalledWith('r1', expect.objectContaining({ party_size: 14 }), expect.anything());
+    expect(res.status).toHaveBeenCalledWith(409);
   });
 });
 
@@ -777,13 +796,15 @@ describe('Portal: reserve - locked booking function', () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: false, message: expect.stringMatching(message) }));
   });
 
-  test('the hour of notice is left to the booking rule, not the JavaScript validator', async () => {
+  // r14: the JavaScript copy refused every time of a service closing after midnight.
+  test('hours, notice, window and limits are left to the booking rule, never the JavaScript validator', async () => {
     setupPreChecksPass();
     mockBookGuestReservation.mockResolvedValueOnce({ success: false, status: 'too_soon', data: { status: 'too_soon' } });
     const { req, res } = createMockReqRes({ method: 'POST', body: BODY });
     await handler(req, res);
     const { validateReservation } = require('../_lib/reservation-validator');
-    expect(validateReservation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ min_advance_hours: 0 }));
+    expect(validateReservation).not.toHaveBeenCalled();
+    expect(mockBookGuestReservation).toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
   });
 

@@ -21,7 +21,6 @@ const { createSecureLogger } = require('./_lib/secure-logger');
 const { guestSendAllowed, guestEmailDecision } = require('./_lib/test-mode');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { sanitizeStringXSS } = require('./_lib/validation');
-const { validateReservation: validateReservationRules } = require('./_lib/reservation-validator');
 const { releaseRejectedDeposit, verifyPublicDeposit } = require('./_lib/reservation-deposits');
 const {
   getMissingReservationCreateFields,
@@ -527,35 +526,13 @@ async function handleCreateReservation(req, res) {
     });
   }
 
-  // Check party size limits
+  // Hours, window and party limit belong to the booking rule (guest_slot_status
+  // inside book_guest_reservation), which the time list asks too. Until
+  // 20/12/2026 this step ran a JavaScript copy first, plus its own limit of 12
+  // when the restaurant set none: the copy read a close after midnight (00:30)
+  // as closing before opening and refused every time the list offered
+  // (scripts/auditoria-reservas/r14-copia-do-validador.cjs).
   const settings = restaurant.reservation_settings || {};
-  const maxParty = settings.max_party_size || 12;
-  if (!quoteId && partySize > maxParty) {
-    return res.status(400).json({
-      success: false,
-      message: `Maximum party size is ${maxParty}. Please call us for larger groups.`
-    });
-  }
-
-  // Validate against business hours
-  const validation = validateReservationRules(
-    { date, time, party_size: partySize },
-    {
-      business_hours: restaurant.business_hours,
-      timezone: restaurant.timezone,
-      max_party_size: settings.max_party_size,
-      max_advance_days: settings.advance_booking_days,
-      // The hour of notice belongs to the booking rule (too_soon).
-      min_advance_hours: 0,
-    }
-  );
-
-  if (!quoteId && !validation.valid) {
-    return res.status(400).json({
-      success: false,
-      message: validation.message
-    });
-  }
 
   let deposit;
   if (quoteId !== undefined && quoteId !== null) {
@@ -631,7 +608,7 @@ async function handleCreateReservation(req, res) {
       too_far: `Reservations can only be made up to ${settings.advance_booking_days} days in advance.`,
       outside_hours: 'The restaurant does not take bookings at that time. Please choose another time.',
       too_late: 'That time is after the last seating. Please choose an earlier time.',
-      party_too_large: `Maximum party size is ${maxParty}. Please call us for larger groups.`,
+      party_too_large: `Maximum party size is ${settings.max_party_size}. Please call us for larger groups.`,
       invalid_input: 'Invalid reservation details. Please check the form and try again.',
       timezone_unavailable: 'Could not verify the restaurant time zone. Please call the restaurant directly.',
     }[booked.status];

@@ -589,7 +589,7 @@ async function handleCreateReservation(req, res) {
   let restaurant = req.multiTenantRestaurant || req.restaurant || {};
   if (!restaurant.id && (data.restaurant_id || _createRestaurantIdFromQuery)) {
     const rid = data.restaurant_id || _createRestaurantIdFromQuery;
-    // Fetch full config so validateReservation gets real business_hours, timezone, max_party_size
+    // Fetch the config so refusals name today and the limits in the restaurant's zone
     try {
       const { data: rc } = await supabaseAdmin
         .schema('restaurant')

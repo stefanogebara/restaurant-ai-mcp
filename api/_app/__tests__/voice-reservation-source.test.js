@@ -27,6 +27,16 @@ jest.mock('../_services/reservationWhatsAppDelivery', () => ({
 const { createReservation } = require('../_lib/tool-handlers');
 const { buildVoiceConfirmation } = require('../_lib/reservation-validator');
 
+// The bookings below are for 9 November 2026. Voice creation refuses a date
+// before the restaurant's today, so the clock is set the day before; only Date
+// is faked, timers stay real.
+const TEST_NOW = new Date('2026-11-08T12:00:00Z');
+beforeAll(() => {
+  jest.useFakeTimers({ now: TEST_NOW, doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout',
+    'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'] });
+});
+afterAll(() => { jest.useRealTimers(); });
+
 beforeEach(() => {
   require('../_services/reservationWhatsAppDelivery').beginConfirmation.mockResolvedValue({id:'tracking',sender_id:'sender',recipient_phone:'5511'});
   mockBookGuestReservation.mockClear();
@@ -307,12 +317,32 @@ describe('the locked booking function decides the last seats and tables', () => 
     else expect(result.message).not.toMatch(/Today at the restaurant/);
   });
 
-  test('the hour of notice is left to the booking rule, not the JavaScript validator', async () => {
+  // r14: the JavaScript copy refused every time of a service closing after midnight.
+  test('hours, notice, window and limits are left to the booking rule, never the JavaScript validator', async () => {
     mockBookGuestReservation.mockResolvedValueOnce({ success: false, status: 'too_soon', data: { status: 'too_soon' } });
     const { validateReservation } = require('../_lib/reservation-validator');
     const result = await createReservation('sandbox-restaurant', restaurant, details);
-    expect(validateReservation).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ min_advance_hours: 0 }));
+    expect(validateReservation).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ success: false, error: 'TOO_SOON' });
     expect(result.message).toMatch(/at least 1 hour in advance/);
+  });
+
+  test.each([
+    ['outside_hours', 'CLOSED'], ['too_late', 'TOO_LATE'], ['party_too_large', 'PARTY_TOO_LARGE'],
+    ['timezone_unavailable', 'TIMEZONE_UNAVAILABLE'],
+  ])('a %s refusal of the booking rule is %s, never a generic failure', async (status, code) => {
+    mockBookGuestReservation.mockResolvedValueOnce({ success: false, status, data: { status } });
+    const result = await createReservation('sandbox-restaurant', restaurant, details);
+    expect(result).toMatchObject({ success: false, error: code });
+  });
+
+  test.each([
+    ['a time that is not HH:MM', { time: '7pm' }, 'INVALID_TIME'],
+    ['an impossible date', { date: '2026-02-30' }, 'INVALID_DATE'],
+  ])('%s is refused before any booking', async (_, change, code) => {
+    const result = await createReservation('sandbox-restaurant', restaurant, { ...details, ...change });
+    expect(result).toMatchObject({ success: false, error: code });
+    expect(mockBookGuestReservation).not.toHaveBeenCalled();
   });
 
   test('a database error is a generic failure, never a confirmation', async () => {

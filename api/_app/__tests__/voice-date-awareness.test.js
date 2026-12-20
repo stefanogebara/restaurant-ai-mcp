@@ -11,16 +11,18 @@ jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({ info: jest.fn(), debug: jest.fn(), warn: jest.fn(), error: jest.fn() }),
 }));
 // Availability asks the booking rule (check_guest_slots); here it answers past_slot.
+// Creation books through book_guest_reservation; here it answers per test.
 jest.mock('../_lib/supabase', () => ({
-  getReservations: jest.fn(), canAccommodateParty: jest.fn(),
+  getReservations: jest.fn(), canAccommodateParty: jest.fn(async () => ({ can_accommodate: true, table_ids: [] })),
+  bookGuestReservation: jest.fn(), generateReservationId: jest.fn(() => 'RES-20261112-PROVA0000001'),
   supabaseAdmin: { rpc: jest.fn(async (_, args) => ({ data: { status: 'ok', slots: args.p_starts.map(start => ({
     date: start.slice(0, 10), time: start.slice(11), status: 'past_slot' })) }, error: null })) },
 }));
 jest.mock('../_lib/db/tables', () => ({ getAllTables: jest.fn() }));
 
 const { restaurantTodayHint } = require('../_lib/timezone');
-const { validateReservation } = require('../_lib/reservation-validator');
-const { checkAvailability } = require('../_lib/tool-handlers');
+const { bookGuestReservation } = require('../_lib/supabase');
+const { checkAvailability, createReservation } = require('../_lib/tool-handlers');
 const { buildPersonaPrompt } = require('../_lib/persona-prompt-builder');
 
 const LIVE_TEST = new Date('2026-11-12T19:26:00Z');
@@ -54,16 +56,25 @@ describe('restaurantTodayHint', () => {
 describe('date refusals name today', () => {
   beforeEach(() => { jest.useFakeTimers({ now: LIVE_TEST }); });
 
-  test('create: the guessed 2023 date is refused with today in São Paulo', () => {
-    const result = validateReservation({ date: '2023-11-14', time: '19:30', party_size: 2 }, trattoria);
-    expect(result.errors[0].code).toBe('PAST_DATE');
+  // Since 20/12/2026 creation leaves dates to the booking rule (r14); its
+  // refusal still names today.
+  const guest = { customer_name: 'Prova', customer_phone: '+5511900000000' };
+
+  beforeEach(() => { bookGuestReservation.mockReset(); });
+
+  test('create: the guessed 2023 date is refused with today in São Paulo, before any booking', async () => {
+    const result = await createReservation(trattoria.id, trattoria, { date: '2023-11-14', time: '19:30', party_size: 2, ...guest });
+    expect(bookGuestReservation).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ success: false, error: 'PAST_DATE' });
     expect(result.message).toMatch(/^The requested date and time is in the past\. Today at the restaurant is Thursday, 2026-11-12, 16:26/);
   });
 
-  test('create: a date beyond the booking window also names today', () => {
-    const result = validateReservation({ date: '2027-11-13', time: '19:30', party_size: 2 }, trattoria);
-    expect(result.errors.map(error => error.code)).toContain('TOO_FAR');
-    expect(result.errors.find(error => error.code === 'TOO_FAR').message).toMatch(/Today at the restaurant is Thursday, 2026-11-12/);
+  test('create: a date beyond the booking window also names today', async () => {
+    bookGuestReservation.mockResolvedValueOnce({ success: false, status: 'too_far', data: { status: 'too_far' } });
+    const withWindow = { ...trattoria, reservation_settings: { advance_booking_days: 30 } };
+    const result = await createReservation(trattoria.id, withWindow, { date: '2027-11-13', time: '19:30', party_size: 2, ...guest });
+    expect(result).toMatchObject({ success: false, error: 'TOO_FAR' });
+    expect(result.message).toMatch(/^Reservations can only be made up to 30 days in advance\. Today at the restaurant is Thursday, 2026-11-12/);
   });
 
   test('availability: the guessed 2023 date is refused with today in São Paulo', async () => {
