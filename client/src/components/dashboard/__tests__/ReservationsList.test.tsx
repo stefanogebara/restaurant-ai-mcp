@@ -42,6 +42,7 @@ const enTranslations: Record<string, string> = {
   'dashboard.reservationsList.showingResults': 'Showing {{shown}} of {{total}}',
   'dashboard.reservationsList.noResults': 'No matches',
   'dashboard.reservationsList.noResultsHint': 'Try a different search or filter',
+  'dashboard.reservationsList.thisWeek': 'This Week',
   'dashboard.reservationsList.seedChip': 'example',
   'dashboard.reservationsList.testChip': 'test',
 };
@@ -505,6 +506,15 @@ describe('ReservationsList', () => {
     it('restaurante real (sem as marcas, ou ambas false) não mostra chip nenhum', () => {
       renderRows([base, { ...todayReservations[1], is_test: false, is_seed: false }]);
       expect(screen.queryByTestId('reservation-test-chip')).toBeNull();
+    });
+
+    it('uma reserva de teste daqui a 3 dias aparece na aba da semana, com o chip "test"', () => {
+      const emTresDias = { ...base, reservation_id: 'R-WEEK', customer_name: 'Marina Semana', is_test: true };
+      render(<ReservationsList {...defaultProps} weekReservations={[emTresDias]} />);
+      expect(screen.queryByText('Marina Semana')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /This Week/ }));
+      expect(screen.getByText('Marina Semana')).toBeInTheDocument();
+      expect(screen.getByTestId('reservation-test-chip')).toHaveTextContent('test');
     });
 
     it('o chip usa tom neutro, nunca a cor de ação', () => {

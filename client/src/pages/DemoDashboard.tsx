@@ -569,6 +569,7 @@ export default function DemoDashboard() {
             <ReservationsList
               todayReservations={demo.todayReservations}
               tomorrowReservations={demo.tomorrowReservations}
+              weekReservations={demo.weekReservations}
               onCheckIn={handleCheckIn}
               onCancel={handleCancelReservation}
               onIntervention={() => {}}
