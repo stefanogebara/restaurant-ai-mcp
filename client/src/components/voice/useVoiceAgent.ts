@@ -8,15 +8,27 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 
 export type AgentState = 'idle' | 'ready' | 'connecting' | 'listening' | 'thinking' | 'talking';
 
+/** What a custom session source hands back (the shared test agent's session). */
+export interface VoiceSession {
+  signed_url: string;
+  overrides?: object;
+  dynamic_variables?: Record<string, string>;
+}
+
 interface UseVoiceAgentOptions {
   agentId: string;
   /** If true, fetch signed URL from /api/elevenlabs-signed-url */
   useSignedUrl?: boolean;
   /** If true, show "Ready to call?" confirmation before requesting mic (default: true) */
   requireConfirmation?: boolean;
+  /**
+   * Replaces the signed-URL fetch: the session (URL, overrides, variables)
+   * comes from the caller, with no sign-in. A rejection shows the usual error.
+   */
+  sessionSource?: () => Promise<VoiceSession>;
 }
 
-export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmation = true }: UseVoiceAgentOptions) {
+export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmation = true, sessionSource }: UseVoiceAgentOptions) {
   const [agentState, setAgentState] = useState<AgentState>('idle');
   const [error, setError] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<Array<{ role: 'user' | 'agent'; text: string }>>([]);
@@ -73,7 +85,17 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
         },
       };
 
-      if (useSignedUrl) {
+      if (sessionSource) {
+        const session = await sessionSource();
+        await conversation.startSession({
+          signedUrl: session.signed_url,
+          connectionType: 'websocket',
+          ...(session.overrides ? { overrides: session.overrides } : {}),
+          ...(session.dynamic_variables ? { dynamicVariables: session.dynamic_variables } : {}),
+          ...sessionOpts,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } as any);
+      } else if (useSignedUrl) {
         // Signed in (the endpoint answers 401 without the token) and naming the
         // agent: the endpoint then refuses with 403 instead of quietly falling
         // back to the public demo agent when it cannot match the owner.
@@ -104,7 +126,7 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
       setError(msg);
       setAgentState('idle');
     }
-  }, [conversation, agentId, useSignedUrl]);
+  }, [conversation, agentId, useSignedUrl, sessionSource]);
 
   /** Show pre-flight confirmation, or connect directly if confirmation disabled */
   const start = useCallback(async () => {
