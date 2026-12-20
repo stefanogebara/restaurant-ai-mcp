@@ -47,6 +47,7 @@ module.exports = async function handler(req, res) {
       .select('*')
       .eq('demo_token', token)
       .eq('is_demo', true)
+      .gt('demo_expires_at', new Date().toISOString())
       .maybeSingle();
     if (error) throw error;
     config = data;
@@ -55,8 +56,7 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ error: 'Internal error' });
   }
 
-  const expired = config?.demo_expires_at && new Date(config.demo_expires_at) <= new Date();
-  if (!config || expired) {
+  if (!config) {
     return res.status(404).json({ error: 'Demo not found' });
   }
 

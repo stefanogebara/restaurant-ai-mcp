@@ -16,7 +16,7 @@ jest.mock('../_lib/cors', () => ({
 }));
 jest.mock('../_lib/rate-limit', () => ({ checkAndApplyRateLimit: jest.fn().mockResolvedValue(false) }));
 
-const mockQuery = { eqCalls: [] };
+const mockQuery = { eqCalls: [], gtCalls: [] };
 jest.mock('../_lib/supabase', () => ({
   supabaseAdmin: {
     schema: () => ({
@@ -24,7 +24,13 @@ jest.mock('../_lib/supabase', () => ({
         const chain = {
           select: () => chain,
           eq: (col, val) => { mockQuery.eqCalls.push([col, val]); return chain; },
-          maybeSingle: async () => ({ data: global.__linha, error: null }),
+          // O filtro de validade fica na consulta: a linha só volta se o banco a aprovar.
+          gt: (col, val) => { mockQuery.gtCalls.push([col, val]); return chain; },
+          maybeSingle: async () => {
+            const linha = global.__linha;
+            const aprovada = mockQuery.gtCalls.every(([col, val]) => linha && linha[col] != null && linha[col] > val);
+            return { data: aprovada ? linha : null, error: null };
+          },
         };
         return chain;
       },
@@ -59,6 +65,7 @@ beforeEach(() => {
     restaurant_name: 'Cantina', agent_language: 'pt-BR',
   };
   mockQuery.eqCalls = [];
+  mockQuery.gtCalls = [];
   global.fetch = jest.fn().mockResolvedValue({
     ok: true,
     json: async () => ({ signed_url: 'wss://signed' }),
@@ -92,6 +99,11 @@ test('404 for an unknown, expired or real-restaurant token', async () => {
   // Vencido.
   global.__linha = { id: 'd1', is_demo: true, demo_token: 'tok', demo_expires_at: PASSADO, restaurant_name: 'Cantina' };
   expect((await chamar()).statusCode).toBe(404);
+
+  // Sem validade (null): não passa, porque o filtro está na consulta.
+  global.__linha = { id: 'd1', is_demo: true, demo_token: 'tok', demo_expires_at: null, restaurant_name: 'Cantina' };
+  expect((await chamar()).statusCode).toBe(404);
+  expect(mockQuery.gtCalls.some(([col]) => col === 'demo_expires_at')).toBe(true);
 
   // Sem token.
   expect((await chamar({})).statusCode).toBe(404);
