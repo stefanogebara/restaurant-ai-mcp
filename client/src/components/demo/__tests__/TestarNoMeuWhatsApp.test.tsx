@@ -149,4 +149,31 @@ describe('TestarNoMeuWhatsApp', () => {
     await waitFor(() => expect(screen.getByText(/3 minutos/i)).toBeInTheDocument());
     expect(screen.queryByText(/aguarde para tentar/i)).not.toBeInTheDocument();
   });
+
+  it('demo vencido (404 do servidor): mostra a linha de erro do próprio box, sem travar o botão', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve({
+      ok: false, status: 404,
+      json: () => Promise.resolve({ success: false, code: 'DEMO_NOT_FOUND', error: 'Demo não encontrado.' }),
+    } as Response));
+    renderizar();
+
+    await userEvent.type(screen.getByLabelText(/seu número/i), '5511999998888');
+    await userEvent.click(screen.getByRole('button', { name: /enviar/i }));
+
+    await waitFor(() => expect(screen.getByText('Demo não encontrado.')).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: /enviar/i })).toBeEnabled();
+  });
+
+  it('demo vencido em inglês: texto traduzido, não o português do servidor', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => Promise.resolve({
+      ok: false, status: 404,
+      json: () => Promise.resolve({ success: false, code: 'DEMO_NOT_FOUND', error: 'Demo não encontrado.' }),
+    } as Response));
+    render(<TestarNoMeuWhatsApp demoToken="tok-secreto" restaurantName="Casa" lang="en" />);
+
+    await userEvent.type(screen.getByLabelText(/your whatsapp number/i), '15551234567');
+    await userEvent.click(screen.getByRole('button', { name: /send/i }));
+
+    await waitFor(() => expect(screen.getByText(/demo link expired/i)).toBeInTheDocument());
+  });
 });
