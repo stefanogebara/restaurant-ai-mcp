@@ -20,6 +20,10 @@ interface ConversaPrimeiroProps {
   lang: string;
   restaurantId?: string;
   presetKey?: string;
+  /** Token do demo: o chat roda no motor real e a reserva é gravada. */
+  demoToken?: string;
+  /** Pede ao painel que busque o demo de novo (reserva gravada ou demo vencido). */
+  onRefreshDemo?: () => void;
   t: DemoStrings;
   /** Chamado UMA vez, no fim: booking se a IA fechou reserva, null se pulou. */
   onDone: (booking: DemoChatBooking | null) => void;
@@ -30,6 +34,8 @@ export default function ConversaPrimeiro({
   lang,
   restaurantId,
   presetKey,
+  demoToken,
+  onRefreshDemo,
   t,
   onDone,
 }: ConversaPrimeiroProps) {
@@ -63,6 +69,8 @@ export default function ConversaPrimeiro({
             lang={lang}
             restaurantId={restaurantId}
             presetKey={presetKey}
+            demoToken={demoToken}
+            onRefreshDemo={onRefreshDemo}
             onBooking={setBooking}
           />
 

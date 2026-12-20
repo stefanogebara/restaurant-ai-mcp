@@ -42,6 +42,8 @@ const enTranslations: Record<string, string> = {
   'dashboard.reservationsList.showingResults': 'Showing {{shown}} of {{total}}',
   'dashboard.reservationsList.noResults': 'No matches',
   'dashboard.reservationsList.noResultsHint': 'Try a different search or filter',
+  'dashboard.reservationsList.seedChip': 'example',
+  'dashboard.reservationsList.testChip': 'test',
 };
 
 const esTranslations: Record<string, string> = {
@@ -483,5 +485,33 @@ describe('ReservationsList', () => {
     expect(screen.getByText('Try a different search or filter')).toBeInTheDocument();
 
     vi.useRealTimers();
+  });
+
+  describe('chips de demo (exemplo / teste)', () => {
+    const base = todayReservations[0];
+    const renderRows = (rows: UpcomingReservation[]) =>
+      render(<ReservationsList {...defaultProps} todayReservations={rows} />);
+
+    it('is_seed mostra "example"', () => {
+      renderRows([{ ...base, is_test: true, is_seed: true }]);
+      expect(screen.getByTestId('reservation-test-chip')).toHaveTextContent('example');
+    });
+
+    it('is_test sem is_seed mostra "test"', () => {
+      renderRows([{ ...base, is_test: true, is_seed: false }]);
+      expect(screen.getByTestId('reservation-test-chip')).toHaveTextContent('test');
+    });
+
+    it('restaurante real (sem as marcas, ou ambas false) não mostra chip nenhum', () => {
+      renderRows([base, { ...todayReservations[1], is_test: false, is_seed: false }]);
+      expect(screen.queryByTestId('reservation-test-chip')).toBeNull();
+    });
+
+    it('o chip usa tom neutro, nunca a cor de ação', () => {
+      renderRows([{ ...base, is_test: true }]);
+      const cls = screen.getByTestId('reservation-test-chip').className;
+      expect(cls).toContain('bg-stone-100');
+      expect(cls).not.toMatch(/burgundy|rose-|9F1239/);
+    });
   });
 });

@@ -308,6 +308,8 @@
       "actionTaken": "Ação realizada",
       "byPhone": "Por telefone",
       "addedByStaff": "Adicionado pela equipe",
+      "seedChip": "exemplo",
+      "testChip": "teste",
       "expectedSpendShort": "Gasto esperado",
       "expectedSpendHint": "Estimado com base em reservas similares anteriores e no seu gasto médio por cliente.",
       "people": "pessoas",

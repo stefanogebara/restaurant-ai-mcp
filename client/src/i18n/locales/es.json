@@ -279,6 +279,8 @@
       "actionTaken": "Acción tomada",
       "byPhone": "Por teléfono",
       "addedByStaff": "Agregado por el equipo",
+      "seedChip": "ejemplo",
+      "testChip": "prueba",
       "expectedSpendShort": "Gasto previsto",
       "expectedSpendHint": "Estimado a partir de reservas similares pasadas y tu gasto promedio por cliente.",
       "people": "personas",

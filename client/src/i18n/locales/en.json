@@ -308,6 +308,8 @@
       "actionTaken": "Action taken",
       "byPhone": "By phone",
       "addedByStaff": "Added by staff",
+      "seedChip": "example",
+      "testChip": "test",
       "expectedSpendShort": "Expected spend",
       "expectedSpendHint": "Estimated based on similar past reservations and your average spend per guest.",
       "people": "people",

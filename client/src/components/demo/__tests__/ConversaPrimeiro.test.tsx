@@ -21,12 +21,16 @@ const BOOKING: DemoChatBooking = {
 };
 
 // O sim real chama /api/demo-chat; aqui só precisamos do gatilho onBooking.
+const simProps = vi.fn();
 vi.mock('../DemoWhatsAppSim', () => ({
-  default: ({ onBooking }: { onBooking?: (b: DemoChatBooking) => void }) => (
-    <button type="button" onClick={() => onBooking?.(BOOKING)}>
-      simular booking
-    </button>
-  ),
+  default: (props: { onBooking?: (b: DemoChatBooking) => void }) => {
+    simProps(props);
+    return (
+      <button type="button" onClick={() => props.onBooking?.(BOOKING)}>
+        simular booking
+      </button>
+    );
+  },
 }));
 
 const t = {
@@ -51,6 +55,24 @@ function renderOverlay(onDone = vi.fn()) {
 }
 
 describe('ConversaPrimeiro', () => {
+  it('repassa o token e o pedido de atualização do painel ao chat', () => {
+    const onRefreshDemo = vi.fn();
+    render(
+      <ConversaPrimeiro
+        restaurantName="Cantina da Praça"
+        lang="pt-BR"
+        restaurantId="rest-1"
+        demoToken="tok-1"
+        onRefreshDemo={onRefreshDemo}
+        t={t}
+        onDone={vi.fn()}
+      />,
+    );
+    expect(simProps).toHaveBeenCalledWith(
+      expect.objectContaining({ demoToken: 'tok-1', onRefreshDemo }),
+    );
+  });
+
   it('mostra a conversa com saída de escape sempre visível', () => {
     const onDone = renderOverlay();
     expect(screen.getByText(t.convTitle)).toBeInTheDocument();
