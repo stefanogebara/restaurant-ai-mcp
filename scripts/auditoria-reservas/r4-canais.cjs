@@ -1,6 +1,6 @@
 'use strict';
 // R4 — cross-channel capacity. Restaurant: two combinable tables of 4 (8 seats),
-// open 18:00-23:00, 90-minute sittings. Slot: 2026-11-26 19:00 (no clock issue).
+// open 18:00-23:00, 90-minute sittings. Slot: 8 days ahead, 19:00 (no clock issue).
 // Oracle (manual): once 8 seats are booked at 19:00, any further booking that
 // overlaps 19:00 must be refused, whichever channel took the first 8 seats.
 // R4a: WhatsApp books 8 (no table assignment) -> voice asks for 4. Expected: refused.
@@ -8,7 +8,7 @@
 const h = require('./harness.cjs');
 const tools = h.load('api/_app/_lib/tool-handlers.js');
 const T2 = '22222222-2222-4222-8222-222222222222';
-const DAY = '2026-11-26';
+const DAY = new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10); // never in the past
 const hours = Object.fromEntries(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
   .map(d => [d, { is_open: true, open_time: '18:00', close_time: '23:00' }]));
 const restaurant = { id: h.R, restaurant_name: 'Casa Teste', business_hours: hours, timezone: 'America/Sao_Paulo',

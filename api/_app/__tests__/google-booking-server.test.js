@@ -177,9 +177,9 @@ describe('UpdateBooking', () => {
     expect(res.body.booking.status).toBe('CONFIRMED');
   });
 
-  test('a change onto a full sitting is a SLOT_UNAVAILABLE failure', async () => {
+  test.each(['unavailable', 'too_soon', 'past_slot'])('a %s change refusal is a SLOT_UNAVAILABLE failure', async code => {
     mockExisting = google;
-    mockMutations.modifyGuestReservation.mockResolvedValue({ success: false, changed: false, reservation: null, error: { code: 'unavailable' } });
+    mockMutations.modifyGuestReservation.mockResolvedValue({ success: false, changed: false, reservation: null, error: { code } });
     const res = await call({ action: 'UpdateBooking', body: { booking: { booking_id: ROW, start_time: '2026-11-19T21:30:00-03:00' } } });
     expect(res.statusCode).toBe(200);
     expect(res.body.booking_failure.cause).toBe('SLOT_UNAVAILABLE');

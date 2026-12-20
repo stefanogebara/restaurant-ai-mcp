@@ -13,6 +13,7 @@ const ERRORS = {
   restaurant_unavailable: 'The restaurant is not available for reservation changes.',
   timezone_unavailable: 'Could not verify the restaurant timezone. No change was made.',
   past_slot: 'That time has passed. Please choose a future time.',
+  too_soon: 'That time is less than one hour away. Please choose a time at least one hour from now.',
   outside_hours: 'The restaurant is closed at that time. Please choose another time.',
   too_late: 'That time is after the last seating. Please choose an earlier time.',
   too_far: 'That date is beyond the advance-booking window.',

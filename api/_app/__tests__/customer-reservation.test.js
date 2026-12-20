@@ -204,7 +204,7 @@ describe('customer-reservation: modify', () => {
   });
 
   test.each([
-    ['unavailable', 409], ['outside_hours', 409], ['too_late', 409], ['past_slot', 409], ['too_far', 409],
+    ['unavailable', 409], ['outside_hours', 409], ['too_late', 409], ['past_slot', 409], ['too_soon', 409], ['too_far', 409],
     ['party_too_large', 409], ['invalid_status', 400], ['invalid_time', 400], ['mutation_unavailable', 503],
   ])('a %s refusal from the transition is %i and writes nothing', async (code, status) => {
     mockMaybeSingle.mockResolvedValueOnce({ data: { restaurant_id: TENANT }, error: null });

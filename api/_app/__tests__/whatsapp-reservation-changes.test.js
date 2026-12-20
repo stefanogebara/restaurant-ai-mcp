@@ -46,7 +46,7 @@ test('WhatsApp retains its existing party limit of 50 before the RPC', async () 
   expect(mockRpc).not.toHaveBeenCalled();
 });
 
-test.each(['past_slot', 'outside_hours', 'unavailable', 'timezone_unavailable', 'invalid_status'])(
+test.each(['past_slot', 'too_soon', 'outside_hours', 'unavailable', 'timezone_unavailable', 'invalid_status'])(
   'atomic %s refusal reaches the tool result without a false success', async code => {
     mockRpc.mockResolvedValue({ data: { success: false, changed: false, reservation: null, error: { code } }, error: null });
     const result = await modify({ new_time: '20:00' });
