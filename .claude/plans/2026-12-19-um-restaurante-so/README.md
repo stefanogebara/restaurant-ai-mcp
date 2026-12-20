@@ -103,6 +103,8 @@ Stefano chose **A** on 19 December 2026. It is also the direction he set on 24 A
 
 The web chat becomes one more channel in front of `processWithAI`, with a session keyed by the demo token. The `[[BOOKED|…]]` marker and the separate prompt in `demo-chat.js` go away once this ships. The guest tools (`create_reservation` and the rest) write real rows, which 5.3 marks as tests.
 
+**Whose phone is on a web-chat booking.** The real engine takes the guest's phone from the session sender and refuses a booking without it (`reservation-tools.js:525-526`); that rule does not change. The web-chat adapter supplies the sender: the visitor's verified WhatsApp phone (5.6) when there is one, otherwise a reserved placeholder that is not a dialable number, one per token. The AI does not ask the visitor for a phone in the web chat, the same as on WhatsApp. Because of 5.6, nothing is ever sent to the placeholder.
+
 Limits per token: a cap on messages per hour and per day, and the fast model. The builder sets the numbers from today's `demo-chat` rate limit.
 
 ### 5.5 Browser call in test mode: one shared test agent
@@ -122,20 +124,20 @@ At promotion the restaurant gets its own agent, as onboarding does today.
 
 ### 5.6 No message leaves a test to a stranger
 
-In test mode, outbound WhatsApp (confirmation, reminder, any template) is sent **only** to the phone the visitor bound through "No meu WhatsApp". For any other number, the send is suppressed, and the panel shows "em produção, a confirmação iria para (número)". E-mail confirmations to guests are suppressed the same way. This rule lives in one place in the send path and has its own test.
+In test mode, outbound WhatsApp (confirmation, reminder, any template) is sent **only** to the visitor's **verified** phone. A phone is verified when it has **replied** to the first test message of "No meu WhatsApp". Typing a number is not enough: today `demo-send-whatsapp.js:229-236` binds the number as soon as the template is sent, and that changes. The first template to a typed number stays as it is today (one message, rate-limited); until that phone replies, the panel shows "responda no WhatsApp para continuar o teste" and nothing else is sent. For any other number, the send is suppressed, and the panel shows "em produção, a confirmação iria para (número)". E-mail confirmations to guests are suppressed the same way. This rule lives in one place in the send path and has its own test.
 
 ### 5.7 Promotion
 
 `POST /api/demo/promote` (login required) replaces the role of `convert`:
 
-1. Validate the token; the row must be `is_demo = true` and not expired.
+1. Validate the token; the row must be `is_demo = true` and still exist. **Expiry does not block promotion.** After day 7 the three test doors close, but the page still loads with the visitor's test history and "Ficar com ela", until the cleanup cron removes the row (about day 37). This keeps today's rule that sign-up works on day 8 (`complete.js:337-339`) and avoids a second row.
 2. If the account already owns a real restaurant, stop with a clear message (the unique rule "one real restaurant per user" stays).
 3. Take the missing required fields from the confirmation sheet (phone, e-mail, country).
-4. One database function, atomic: set the owner, `is_demo = false`, a real slug, clear the demo token and expiry, delete the `is_test` bookings and the seed bookings of this restaurant, and keep the tables and every confirmed setting.
+4. One database function, atomic: set the owner, `is_demo = false`, a real slug, clear the demo token and expiry, delete every test artefact of this restaurant (see below), and keep the tables and every confirmed setting.
 5. Then run the existing setup steps against the same row, with the existing scorecard and recovery: WhatsApp registry, own voice agent, knowledge base, subscription.
 6. The response is the same live progress the onboarding shows today (SSE), ending in the panel with the checklist of 5.2 step 6.
 
-Deleting test and example bookings at promotion is product behaviour, approved with this document. It deletes only rows with `is_test = true` of that one restaurant.
+**Test artefacts.** In test mode no usage is tracked or billed (`reservation-tools.js:601`, `elevenlabs-webhook.js:650` skip `is_demo` restaurants), and no customer record (history, LTV, guest memory) is written for an `is_test` booking. At promotion the function deletes, for that one restaurant only: `is_test` bookings, seed bookings, and the chat, WhatsApp and call logs made in test mode. The builder traces the full list of tables these paths write to before phase 4 and adds it to this file. This deletion is product behaviour, approved with this document.
 
 `/api/demo/convert` and the copy code in `complete.js` stay until the last pre-change demo has expired (37 days after release), then they are removed in their own pull request.
 
@@ -176,7 +178,10 @@ Phase 4 is the centre. Phases 1 to 3 already improve the demo if the work stops 
 
 ## 9. Calls made by the designer (Stefano can overrule each)
 
-1. Test and example bookings are deleted at promotion, not hidden.
+1. Test and example bookings, and the chat and call logs of the tests, are deleted at promotion, not hidden. No usage is tracked in test mode.
+7. A phone counts as the visitor's only after it replies on WhatsApp.
+8. A web-chat booking carries the verified phone or a non-dialable placeholder; the engine's phone rule does not change.
+9. An expired test restaurant can still be promoted until the cleanup removes it; only the test doors close.
 2. Login comes after the tests, at "Ficar com ela".
 3. The shared test agent is the first choice; a lazy per-restaurant agent is the fallback.
 4. The column `is_demo` keeps its name.
