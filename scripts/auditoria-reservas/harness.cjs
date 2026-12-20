@@ -46,7 +46,9 @@ function call(handler, { method = 'POST', query = {}, body = {}, headers = {} } 
 
 const R = '0761e937-6eec-44be-b1d7-000000000001';
 const T1 = '11111111-1111-4111-8111-111111111111';
-const DAY = '2026-11-25';
+// A week ahead, so the cases never fall into the past (a fixed 2026-11-25
+// turned every move in r1 into past_slot from that day on).
+const DAY = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
 const HOURS = JSON.stringify(Object.fromEntries(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
   .map(d => [d, { is_open: true, open_time: '18:00', close_time: '23:00' }])));
 const GUESTS = {

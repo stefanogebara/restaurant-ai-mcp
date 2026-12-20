@@ -152,7 +152,7 @@ async function handleLookup(req, res) {
 const GENERIC_NOT_FOUND = 'Reservation not found or phone number does not match';
 const REFUSAL_STATUS = {
   invalid_input: 400, invalid_date: 400, invalid_time: 400, invalid_party_size: 400, invalid_status: 400,
-  past_slot: 409, outside_hours: 409, too_late: 409, too_far: 409, party_too_large: 409, unavailable: 409,
+  past_slot: 409, too_soon: 409, outside_hours: 409, too_late: 409, too_far: 409, party_too_large: 409, unavailable: 409,
   restaurant_unavailable: 409, timezone_unavailable: 503, mutation_unavailable: 503,
 };
 const CHANGEABLE = ['confirmed', 'pending', 'Confirmed', 'Pending'];

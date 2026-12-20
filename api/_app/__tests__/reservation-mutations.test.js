@@ -52,7 +52,7 @@ test.each([
   expect(mockRpc).not.toHaveBeenCalled();
 });
 
-test.each(['verification_failed', 'invalid_status', 'past_slot', 'outside_hours', 'too_late', 'too_far', 'unavailable']) (
+test.each(['verification_failed', 'invalid_status', 'past_slot', 'too_soon', 'outside_hours', 'too_late', 'too_far', 'unavailable']) (
   'returns a normalized %s refusal without leaking returned row/error details', async code => {
     mockRpc.mockResolvedValue({ data: { success: false, changed: true, reservation: row, error: { code, message: 'private provider/DB details' } }, error: null });
     const result = await modifyGuestReservation({ ...actor, newTime: '20:30' });
