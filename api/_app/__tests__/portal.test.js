@@ -111,10 +111,6 @@ jest.mock('../_lib/secure-logger', () => ({
   }),
 }));
 
-jest.mock('../_lib/reservation-validator', () => ({
-  ...jest.requireActual('../_lib/reservation-validator'),
-  validateReservation: jest.fn(() => ({ valid: true, message: null })),
-}));
 
 const handler = require('../portal');
 
@@ -798,13 +794,11 @@ describe('Portal: reserve - locked booking function', () => {
   });
 
   // r14: the JavaScript copy refused every time of a service closing after midnight.
-  test('hours, notice, window and limits are left to the booking rule, never the JavaScript validator', async () => {
+  test('hours, notice, window and limits are left to the booking rule, the only rule', async () => {
     setupPreChecksPass();
     mockBookGuestReservation.mockResolvedValueOnce({ success: false, status: 'too_soon', data: { status: 'too_soon' } });
     const { req, res } = createMockReqRes({ method: 'POST', body: BODY });
     await handler(req, res);
-    const { validateReservation } = require('../_lib/reservation-validator');
-    expect(validateReservation).not.toHaveBeenCalled();
     expect(mockBookGuestReservation).toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(400);
   });
