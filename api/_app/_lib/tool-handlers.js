@@ -265,16 +265,10 @@ async function checkAvailability(restaurantId, restaurant, { date, time, party_s
 // CREATE RESERVATION
 // ============================================================================
 
-// Refusals of public.book_guest_reservation that the JavaScript validator did
-// not already catch (the SQL rule is the final one, checked under the lock).
-const BOOKING_REFUSALS = {
-  past_slot: ['PAST_DATE', 'The requested date and time is in the past. Please choose a future date.'],
-  too_soon: ['TOO_SOON', 'Reservations must be made at least 1 hour in advance. Please choose a later time.'],
-  too_far: ['TOO_FAR', 'That date is further ahead than the restaurant takes bookings. Please choose an earlier date.'],
-  outside_hours: ['CLOSED', 'The restaurant is closed at that time. Please choose another time.'],
-  too_late: ['TOO_LATE', 'That time is after the last seating. Please choose an earlier time.'],
-  party_too_large: ['PARTY_TOO_LARGE', 'That party is larger than the restaurant books. For larger groups, please contact the restaurant directly.'],
-};
+// The booking rule's refusals (guest_slot_status inside book_guest_reservation).
+// They use the same words as check_availability (slotRefusal), so the agent
+// hears one reason per slot whichever tool asked.
+const RULE_REFUSALS = new Set(['past_slot', 'too_soon', 'too_far', 'outside_hours', 'too_late', 'party_too_large', 'timezone_unavailable']);
 
 /**
  * Create a new reservation. The tables are chosen here; the booking itself is
@@ -286,7 +280,8 @@ const BOOKING_REFUSALS = {
  * @returns {object} Reservation result
  */
 async function createReservation(restaurantId, restaurant, params, trustedContext = {}) {
-  const { validateReservation, buildVoiceConfirmation } = require('./reservation-validator');
+  const { validateReservationInput, restaurantBookingLimits, buildVoiceConfirmation } = require('./reservation-validator');
+  const { slotRefusal } = require('./guest-slots');
   const {
     canAccommodateParty,
     bookGuestReservation,
@@ -319,20 +314,38 @@ async function createReservation(restaurantId, restaurant, params, trustedContex
     };
     const replay = await replayCommittedBooking();
     if (replay) return replay;
-    // Validate reservation against restaurant configuration. The hour of
-    // notice belongs to the booking rule (too_soon), not to this copy.
-    const validation = validateReservation({ date, time, party_size }, { ...restaurant, min_advance_hours: 0 });
-
-    if (!validation.valid) {
+    // Only the form of the input is checked here. Hours, notice, window and
+    // party limit belong to the booking rule below. Until 20/12/2026 a
+    // JavaScript copy ran first: it read a close after midnight (00:30) as
+    // closing before opening and refused every time check_availability had
+    // offered, and it set a 90-day window where the restaurant set none
+    // (scripts/auditoria-reservas/r14-copia-do-validador.cjs).
+    const input = validateReservationInput({ date, party_size });
+    // HH:MM, or HH:MM:00 as the old check accepted (timezone.localSlotToInstant).
+    const badTime = typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d(?::00)?$/.test(time);
+    if (!input.valid || badTime) {
       const committed = await replayCommittedBooking();
       if (committed) return committed;
-      logger.info(`CreateReservation: Validation failed:`, validation.errors);
+      const error = input.valid ? 'INVALID_TIME' : input.errors[0].code;
+      logger.info('CreateReservation: invalid input:', { error });
       return {
         success: false,
-        error: validation.errors[0].code,
-        message: validation.message,
+        error,
+        message: input.valid ? 'Please provide a valid time in HH:MM format.' : input.message,
         restaurant_name: restaurantName
       };
+    }
+    // A date before today in the restaurant's zone is past in the rule too
+    // (past_slot), so it is refused here without a table check or a booking
+    // call, as the booking page does. A missing or unreadable zone is left to
+    // the rule, so this can never refuse what the rule accepts.
+    let localToday = null;
+    try { localToday = restaurant.timezone ? require('./timezone').getLocalDate(restaurant.timezone) : null; } catch (_) { localToday = null; }
+    if (localToday && date < localToday) {
+      const committed = await replayCommittedBooking();
+      if (committed) return committed;
+      const refusal = slotRefusal('past_slot', { timezone: restaurant.timezone });
+      return { success: false, error: refusal.code, message: refusal.message, restaurant_name: restaurantName };
     }
 
     const durationMinutes = restaurant.average_dining_duration_minutes || restaurant.avg_dining_duration_minutes || 90;
@@ -399,13 +412,18 @@ async function createReservation(restaurantId, restaurant, params, trustedContex
           restaurant_name: restaurantName
         };
       }
-      const refusal = BOOKING_REFUSALS[booked.status];
-      if (refusal) {
+      if (RULE_REFUSALS.has(booked.status)) {
+        const committed = await replayCommittedBooking();
+        if (committed) return committed;
         // A date refusal names today, so the agent can correct a guessed year.
-        const message = ['PAST_DATE', 'TOO_FAR'].includes(refusal[0])
-          ? `${refusal[1]} ${require('./timezone').restaurantTodayHint(restaurant.timezone || 'America/Sao_Paulo')}`
-          : refusal[1];
-        return { success: false, error: refusal[0], message, restaurant_name: restaurantName };
+        const refusal = slotRefusal(booked.status, {
+          timezone: restaurant.timezone || 'America/Sao_Paulo',
+          limits: restaurantBookingLimits(restaurant),
+          partySize: parseInt(party_size),
+          time,
+        });
+        logger.info('CreateReservation: refused by the booking rule:', { status: booked.status });
+        return { success: false, error: refusal.code, message: refusal.message, restaurant_name: restaurantName };
       }
       logger.error('CreateReservation: booking failed:', { status: booked.status, error: booked.error });
       return {
