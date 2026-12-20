@@ -1,0 +1,124 @@
+'use strict';
+
+/**
+ * A IA não pode dizer "reserva confirmada" sem ter gravado a reserva.
+ * Visto em produção em 20/12/2026, no chat do demo: o modelo respondeu
+ * "Sua reserva foi confirmada!" depois do "sim" do cliente e nunca chamou
+ * create_reservation. Nenhuma linha no banco, cliente achando que tinha mesa.
+ */
+
+const mockCreate = jest.fn();
+const mockExecute = jest.fn();
+let mockConfig;
+jest.mock('../_lib/ai-client', () => ({
+  getAI: () => ({ messages: { create: mockCreate } }), AI_MODEL: 'test', AI_MODEL_FAST: 'test-fast',
+}));
+jest.mock('../_lib/secure-logger', () => ({ createSecureLogger: () => ({ info() {}, warn() {}, error() {} }) }));
+jest.mock('../_lib/supabase', () => ({ supabaseAdmin: {
+  schema: () => ({ from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: mockConfig }) }) }) }) }),
+  from: () => ({ select: () => ({ eq: () => ({ limit: async () => ({ data: [] }), then: resolve => resolve({ data: [] }) }) }) }),
+} }));
+jest.mock('../_services/guestMemory', () => ({ buildGuestContext: async () => '' }));
+jest.mock('../_lib/whatsapp-sessions', () => ({ getSessionByPhone: jest.fn() }));
+jest.mock('../_services/whatsapp/handoff', () => ({ isHandoffEnabled: () => false }));
+jest.mock('../_services/whatsapp/reservation-tools', () => ({
+  RESERVATION_TOOLS: ['check_availability', 'lookup_reservation', 'create_reservation', 'modify_reservation', 'cancel_reservation']
+    .map(name => ({ type: 'function', function: { name, parameters: { type: 'object' } } })),
+  executeTool: (...args) => mockExecute(...args),
+  getCurrentDateTime: () => ({ date: '2026-12-20', dayOfWeek: 'Sunday', formatted: '20 December 2026 20:00' }),
+}));
+
+const { processWithAI } = require('../_services/whatsapp/conversation');
+const CODE = 'RES-20261220-LE4Q92aTJk4v';
+const session = { sender_phone: '+5500368772880', restaurant: { id: 'tenant-a', language: 'pt' } };
+const inbound = { providerMessageId: 'm-1', provider: 'web', receiver: 'web:tenant-a' };
+const text = value => ({ content: [{ type: 'text', text: value }] });
+const call = (name, input = {}) => ({ type: 'tool_use', id: `call-${name}`, name, input });
+const tools = (...calls) => ({ content: calls });
+const run = (message = 'Sim, pode confirmar a reserva', history = []) => processWithAI(message, session, history, inbound);
+
+const FALSA = 'Perfeito! 🎉 Sua reserva foi confirmada!\n\n**Confirmação:** Cantina | 2 pessoas | Sexta, 25 de dezembro às 20h';
+const CLAIM = /reserva[^.?\n]{0,60}confirmada|reservation[^.?\n]{0,60}confirmed/i;
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  mockConfig = { id: 'tenant-a', restaurant_name: 'Cantina', timezone: 'America/Sao_Paulo', agent_language: 'pt-BR' };
+  mockExecute.mockResolvedValue({ success: true, reservation: { reservation_id: CODE } });
+});
+
+test('a confirmation with no create_reservation gets one corrective round, and the booking is then really made', async () => {
+  mockCreate
+    .mockResolvedValueOnce(text(FALSA))
+    .mockResolvedValueOnce(tools(call('create_reservation', { date: '2026-12-25', time: '20:00', party_size: 2 })))
+    .mockResolvedValueOnce(text(`Pronto! Sua reserva tá confirmada. Código ${CODE}`));
+  const reply = await run();
+  expect(mockExecute).toHaveBeenCalledTimes(1);
+  expect(mockExecute.mock.calls[0][0]).toBe('create_reservation');
+  expect(reply).toContain(CODE);
+  // A rodada corretiva diz ao modelo o que faltou, sem repetir a resposta falsa ao cliente.
+  const corretiva = JSON.stringify(mockCreate.mock.calls[1][0]);
+  expect(corretiva).toMatch(/create_reservation/);
+});
+
+test('if the model still claims a booking it never made, the guest gets an honest answer', async () => {
+  mockCreate.mockResolvedValue(text(FALSA));
+  const reply = await run();
+  expect(mockExecute).not.toHaveBeenCalled();
+  expect(mockCreate).toHaveBeenCalledTimes(2); // a resposta e UMA rodada corretiva, nunca um laço
+  expect(reply).not.toMatch(CLAIM);
+  expect(reply).toMatch(/ainda não/i);
+});
+
+test('the corrective round never books twice', async () => {
+  mockCreate
+    .mockResolvedValueOnce(text(FALSA))
+    .mockResolvedValueOnce(tools(call('create_reservation'), call('create_reservation')))
+    .mockResolvedValue(text('Feito!'));
+  await run();
+  expect(mockExecute).toHaveBeenCalledTimes(1);
+});
+
+test('a real booking in this turn is left alone', async () => {
+  mockCreate
+    .mockResolvedValueOnce(tools(call('create_reservation')))
+    .mockResolvedValueOnce(text(`Sua reserva está confirmada! Código ${CODE}`));
+  const reply = await run();
+  expect(mockCreate).toHaveBeenCalledTimes(2);
+  expect(reply).toContain('confirmada');
+});
+
+test.each([
+  ['the reminder button', '[BUTTON_ACTION: confirm_reservation id=abc]', [], null],
+  ['a status reply after lookup_reservation', `Qual o status da ${CODE}?`, [], 'lookup_reservation'],
+  ['small talk after a booking already made in this conversation', 'Obrigada!',
+    [{ role: 'user', content: 'sim' }, { role: 'assistant', content: `Sua reserva está confirmada. Código ${CODE}` }], null],
+])('%s may say "confirmada" with no create_reservation', async (_n, message, history, tool) => {
+  const final = 'Sua reserva está confirmada, até sexta!';
+  if (tool) mockCreate.mockResolvedValueOnce(tools(call(tool, { reservation_id: CODE })));
+  mockCreate.mockResolvedValueOnce(text(final));
+  const reply = await run(message, history);
+  expect(reply).toBe(final);
+  expect(mockCreate).toHaveBeenCalledTimes(tool ? 2 : 1);
+});
+
+test.each([
+  'Tudo certo? Posso confirmar a reserva? ✅',
+  'Qual é o seu nome completo?',
+  'Sua reserva ainda não foi confirmada: falta o seu nome.',
+  'Para a reserva ser confirmada, preciso do nome completo.',
+  'A gente abre às 18h todos os dias.',
+])('a reply that claims nothing is never touched: %s', async reply => {
+  mockCreate.mockResolvedValueOnce(text(reply));
+  expect(await run('oi')).toBe(reply);
+  expect(mockCreate).toHaveBeenCalledTimes(1);
+});
+
+test('the same guard works in English', async () => {
+  session.restaurant.language = 'en';
+  mockConfig.agent_language = 'en';
+  mockCreate.mockResolvedValue(text('Great! Your reservation is confirmed for Friday at 8pm.'));
+  const reply = await run('Yes, book it');
+  session.restaurant.language = 'pt';
+  expect(reply).not.toMatch(CLAIM);
+  expect(reply).toMatch(/not.*(booked|recorded)/i);
+});

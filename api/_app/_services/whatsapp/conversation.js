@@ -27,6 +27,47 @@ EXISTING RESERVATION CHANGES AND RESULT HONESTY:
 - Do not claim an email or WhatsApp was sent or delivered unless the tool explicitly proves that outcome.
 `;
 
+// ── A confirmation with no booking behind it ────────────────────────────
+// Seen in production on 20/12/2026: after the guest's "yes" the model answered
+// "Sua reserva foi confirmada!" and never called create_reservation. No row,
+// and a guest who believes they have a table. A reply that announces a booking
+// in a turn that made none gets ONE corrective round; if the model still
+// claims it, the guest gets an honest answer instead.
+const BOOKING_CLAIM = new RegExp([
+  String.raw`\breserva\b[^.?\n]{0,60}\b(confirmada|feita|criada|garantida|realizada|registrada)\b`,
+  String.raw`\breservation\b[^.?\n]{0,60}\b(confirmed|booked|all set)\b`,
+  String.raw`\byou(?:'re| are) (?:all )?(?:booked|confirmed)\b`,
+].join('|'), 'i');
+const CONFIRMATION_CODE = /\bRES-\d{8}-/;
+const NOT_A_CLAIM = /\b(não|nao|ainda|ser|seja|será|sera|for|antes|no|not|yet|to be|will be|once|before|todavía|aún|aun)\b/i;
+
+const CLAIM_CORRECTION = '[SYSTEM_CHECK — not written by the guest] Your last message told the guest the reservation is confirmed, '
+  + 'but create_reservation was NOT called, so nothing was booked. If the guest has already said yes to your full readback, '
+  + 'call create_reservation now. Otherwise answer again without saying or implying that a reservation exists: '
+  + 'ask for what is missing or do the readback and wait for a yes. Never mention this check to the guest.';
+
+const CLAIM_FALLBACK = {
+  en: 'Sorry, your reservation is not booked yet: I could not record it just now. Can you confirm once more that you want me to book it?',
+  es: 'Perdona, todavía no pude registrar tu reserva. ¿Me confirmas otra vez que quieres que la haga?',
+  pt: 'Desculpa, ainda não consegui registrar a sua reserva. Pode me confirmar de novo que é pra reservar?',
+};
+
+// True when the reply announces a booking that this turn cannot account for.
+// Left alone on purpose: a turn that booked, modified or looked a reservation
+// up; the reminder's confirm button (no tool needed); and a conversation that
+// already holds a confirmation code, where "confirmada" refers to it.
+function isUnbackedBookingClaim(reply, { userMessage, turnTouchedReservation, historyText }) {
+  if (typeof reply !== 'string') return false;
+  const claim = reply.match(BOOKING_CLAIM);
+  if (!claim) return false;
+  // "ainda não foi confirmada", "para a reserva ser confirmada" announce nothing.
+  if (NOT_A_CLAIM.test(claim[0])) return false;
+  if (turnTouchedReservation) return false;
+  if (String(userMessage || '').includes('[BUTTON_ACTION:')) return false;
+  if (CONFIRMATION_CODE.test(historyText || '')) return false;
+  return true;
+}
+
 // Used when no reliable final model reply is available. A confirmed write stays
 // confirmed; an ambiguous write must not become an invitation to repeat it.
 function mutationFallback(language, mutation) {
@@ -536,13 +577,19 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
   let mutationAttempted = false;
   let lastMutation = null;
   let bookingMutationAttempted = false;
+  let reservationLookedUp = false;
+  let claimCorrected = false;
+  const historyText = [historySummary, ...(conversationHistory || []).map(m => (typeof m?.content === 'string' ? m.content : ''))].join('\n');
+  const langKey = String(language).toLowerCase().startsWith('en') ? 'en' : String(language).toLowerCase().startsWith('es') ? 'es' : 'pt';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const msgs = [...baseMessages];
       let data = await callChatCompletions(msgs, tools);
       let choice = data.choices?.[0];
 
-      // Handle tool use loop
+      // Handle tool use loop. The outer loop runs a second time only for the
+      // one corrective round of an unbacked booking claim.
+      for (;;) {
       while (choice?.finish_reason === 'tool_calls') {
         if (toolRounds >= MAX_TOOL_ROUNDS) return mutationFallback(language, lastMutation);
         const toolCalls = choice.message.tool_calls;
@@ -559,6 +606,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
           if (BOOKING_MUTATIONS.has(toolName) && bookingMutationAttempted) {
             return mutationFallback(language, lastMutation);
           }
+          if (toolName === 'lookup_reservation') reservationLookedUp = true;
           if (MUTATION_TOOLS.has(toolName)) {
             mutationAttempted = true;
             if (BOOKING_MUTATIONS.has(toolName)) {
@@ -596,6 +644,22 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
 
         data = await callChatCompletions(msgs, tools);
         choice = data.choices?.[0];
+      }
+
+      const unbacked = isUnbackedBookingClaim(choice?.message?.content, {
+        userMessage, historyText, turnTouchedReservation: bookingMutationAttempted || reservationLookedUp,
+      });
+      if (!unbacked) break;
+      if (claimCorrected) {
+        logger.error('[CLAIM_GUARD] model still announced a booking it never made; honest fallback sent');
+        return CLAIM_FALLBACK[langKey];
+      }
+      claimCorrected = true;
+      logger.warn('[CLAIM_GUARD] reply announced a booking with no create_reservation; corrective round');
+      msgs.push({ role: 'assistant', content: choice.message.content });
+      msgs.push({ role: 'user', content: CLAIM_CORRECTION });
+      data = await callChatCompletions(msgs, tools);
+      choice = data.choices?.[0];
       }
 
       return choice?.message?.content || (mutationAttempted ? mutationFallback(language, lastMutation)
