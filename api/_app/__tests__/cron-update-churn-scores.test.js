@@ -77,6 +77,7 @@ describe('cron/update-churn-scores', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
+            eq: jest.fn().mockReturnValue({
             order: jest.fn().mockReturnValue({
               limit: jest.fn().mockResolvedValue({
                 data: [
@@ -85,6 +86,7 @@ describe('cron/update-churn-scores', () => {
                 ],
                 error: null,
               }),
+            }),
             }),
           }),
         }),
@@ -134,8 +136,10 @@ describe('cron/update-churn-scores', () => {
       select: jest.fn().mockReturnValue({
         eq: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            order: jest.fn().mockReturnValue({
-              limit: jest.fn().mockResolvedValue({ data: reservas, error: null }),
+            eq: jest.fn().mockReturnValue({
+              order: jest.fn().mockReturnValue({
+                limit: jest.fn().mockResolvedValue({ data: reservas, error: null }),
+              }),
             }),
           }),
         }),

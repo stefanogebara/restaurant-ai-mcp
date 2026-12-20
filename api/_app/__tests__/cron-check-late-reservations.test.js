@@ -81,7 +81,9 @@ function comReservas(reservas, updated = { id: reservas[0]?.id }) {
         select: jest.fn().mockReturnValue({
           in: jest.fn().mockReturnValue({
             eq: jest.fn().mockReturnValue({
-              is: jest.fn().mockResolvedValue({ data: reservas, error: null }),
+              eq: jest.fn().mockReturnValue({
+                is: jest.fn().mockResolvedValue({ data: reservas, error: null }),
+              }),
             }),
           }),
         }),
@@ -112,7 +114,9 @@ describe('cron/check-late-reservations', () => {
       select: jest.fn().mockReturnValue({
         in: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            is: jest.fn().mockResolvedValue({ data: [], error: null }),
+            eq: jest.fn().mockReturnValue({
+              is: jest.fn().mockResolvedValue({ data: [], error: null }),
+            }),
           }),
         }),
       }),
@@ -197,7 +201,9 @@ describe('cron/check-late-reservations', () => {
       select: jest.fn().mockReturnValue({
         in: jest.fn().mockReturnValue({
           eq: jest.fn().mockReturnValue({
-            is: jest.fn().mockResolvedValue({ data: null, error: { message: 'Connection lost' } }),
+            eq: jest.fn().mockReturnValue({
+              is: jest.fn().mockResolvedValue({ data: null, error: { message: 'Connection lost' } }),
+            }),
           }),
         }),
       }),

@@ -6,8 +6,9 @@
 var mockCompileWikiForRestaurant = jest.fn();
 var mockLogCronRun = jest.fn().mockResolvedValue(undefined);
 
-var mockReservationsChain = { select: jest.fn(), gte: jest.fn(), limit: jest.fn() };
+var mockReservationsChain = { select: jest.fn(), eq: jest.fn(), gte: jest.fn(), limit: jest.fn() };
 mockReservationsChain.select.mockReturnValue(mockReservationsChain);
+mockReservationsChain.eq.mockReturnValue(mockReservationsChain);
 mockReservationsChain.gte.mockReturnValue(mockReservationsChain);
 mockReservationsChain.limit.mockResolvedValue({ data: [], error: null });
 

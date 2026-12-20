@@ -130,6 +130,7 @@ module.exports = async (req, res) => {
       const { data: reservations, error: resError } = await supabaseAdmin
         .from('reservations')
         .select('id, reservation_id, customer_name, customer_phone, date, time, party_size')
+        .eq('is_test', false)
         .eq('restaurant_id', restaurantId)
         .eq('date', tomorrowStr)
         .eq('status', 'confirmed')

@@ -135,6 +135,7 @@ async function checkTrigger(alertType, restaurant) {
       supabaseAdmin
         .from('reservations')
         .select('party_size')
+        .eq('is_test', false)
         .eq('restaurant_id', restaurantId)
         .eq('date', today)
         .not('status', 'in', '("cancelled","no_show")'),
@@ -152,6 +153,7 @@ async function checkTrigger(alertType, restaurant) {
     const { data: highRisk } = await supabaseAdmin
       .from('reservations')
       .select('id')
+      .eq('is_test', false)
       .eq('restaurant_id', restaurantId)
       .eq('date', today)
       .not('status', 'in', '("cancelled","no_show")')
@@ -166,6 +168,7 @@ async function checkTrigger(alertType, restaurant) {
       supabaseAdmin
         .from('reservations')
         .select('id')
+        .eq('is_test', false)
         .eq('restaurant_id', restaurantId)
         .eq('date', today)
         .eq('status', 'cancelled')
@@ -173,6 +176,7 @@ async function checkTrigger(alertType, restaurant) {
       supabaseAdmin
         .from('reservations')
         .select('party_size')
+        .eq('is_test', false)
         .eq('restaurant_id', restaurantId)
         .eq('date', today)
         .not('status', 'in', '("cancelled","no_show")'),

@@ -122,6 +122,7 @@ module.exports = async (req, res) => {
     const { data: allReservations, error } = await supabaseAdmin
       .from('reservations')
       .select('id, reservation_id, restaurant_id, customer_name, customer_phone, date, time, party_size, ml_risk_level, ml_risk_score')
+      .eq('is_test', false)
       .in('date', [yesterday, todayUTC, tomorrow])
       .eq('status', 'confirmed')
       .not('customer_phone', 'is', null)

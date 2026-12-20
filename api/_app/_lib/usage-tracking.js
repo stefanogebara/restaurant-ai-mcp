@@ -12,6 +12,7 @@
 
 const { supabaseAdmin } = require('./supabase');
 const { createSecureLogger } = require('./secure-logger');
+const { isTestRestaurant } = require('./test-mode');
 
 const logger = createSecureLogger('UsageTracking');
 
@@ -68,6 +69,14 @@ function trackUsage(restaurantId, metricType) {
     return Promise.resolve();
   }
 
+  // A test restaurant is never billed. If the lookup fails, track as before:
+  // a real restaurant's usage must not be lost.
+  return isTestRestaurant(restaurantId)
+    .catch(() => false)
+    .then((isTest) => (isTest ? undefined : recordUsage(restaurantId, metricType)));
+}
+
+function recordUsage(restaurantId, metricType) {
   const period = getTodayUTC();
 
   // Returns the underlying promise. Callers that don't care can keep
