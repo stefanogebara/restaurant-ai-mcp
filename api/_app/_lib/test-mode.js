@@ -11,20 +11,13 @@
 const crypto = require('crypto');
 const { supabaseAdmin } = require('./supabase');
 const { createSecureLogger } = require('./secure-logger');
+const { normalizePhone } = require('./normalize-phone');
 
 const logger = createSecureLogger('TestMode');
 const CACHE_MS = 60 * 1000;
 const cache = new Map(); // restaurantId -> { value: boolean, at: number }
 
 const configTable = () => supabaseAdmin.schema('restaurant').from('restaurant_config');
-
-// Same rule as normalizePhone in _services/reservationWhatsAppDelivery.js:
-// Meta can return Brazilian mobiles without the ninth digit.
-function normalizePhone(value) {
-  const digits = String(value || '').replace(/\D/g, '');
-  return /^55[1-9][0-9]9[0-9]{8}$/.test(digits)
-    ? digits.slice(0, 4) + digits.slice(5) : digits;
-}
 
 function samePhone(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
@@ -61,6 +54,7 @@ async function verifiedTestPhone(restaurantId) {
 
 // Fails closed: when the database cannot answer, nothing is sent.
 async function guestSendAllowed(restaurantId, to) {
+  if (!restaurantId || typeof restaurantId !== 'string') return { allowed: false, reason: 'unknown' };
   try {
     if (!(await isTestRestaurant(restaurantId))) return { allowed: true };
     const verified = await verifiedTestPhone(restaurantId);
@@ -73,6 +67,7 @@ async function guestSendAllowed(restaurantId, to) {
 }
 
 async function guestEmailAllowed(restaurantId) {
+  if (!restaurantId || typeof restaurantId !== 'string') return false;
   try {
     return !(await isTestRestaurant(restaurantId));
   } catch (err) {

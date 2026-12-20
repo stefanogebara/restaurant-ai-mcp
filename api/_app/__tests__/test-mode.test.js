@@ -97,6 +97,14 @@ test('isTestRestaurant caches the answer for 60 s', async () => {
   expect(mockSelect).toHaveBeenCalledTimes(1);
 });
 
+test.each([undefined, null, '', 42])('missing or invalid restaurant id %p fails closed', async (id) => {
+  mockResult = REAL;
+  expect(await guestSendAllowed(id, '+5511999002121')).toEqual({ allowed: false, reason: 'unknown' });
+  expect(await guestEmailAllowed(id)).toBe(false);
+  expect(await isTestRestaurant(id)).toBe(false);
+  expect(mockSelect).not.toHaveBeenCalled();
+});
+
 describe('database error', () => {
   const FAIL = { data: null, error: { message: 'boom' } };
 
