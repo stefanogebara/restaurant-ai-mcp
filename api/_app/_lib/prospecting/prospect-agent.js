@@ -229,9 +229,11 @@ function buildSystemPrompt(lead, agoraDescricao, styleBody = null) {
     // lead ficou em 'conversando', fora do digest do fundador, com o endereço
     // gravado em prospect_email — campo que só prospect-booking lê, e o Racha nem
     // agenda reunião. Promessa feita, contato capturado, ninguém agiu.
-    // Medição de 21/12/2026: com a regra abaixo sem o verbo "encaminhar", o
-    // haiku-4.5 escalava certo mas escrevia "vou encaminhar tudo pro e-mail de
-    // compras" em 20 de 20, e o portão de claims barrava a resposta.
+    // Medição de 21/12/2026: no caso Bario o haiku-4.5 escala certo, mas escreve
+    // "vou encaminhar tudo pro e-mail de compras" em 20 de 20, e o portão de
+    // claims barra a resposta. Nomear "encaminhar" abaixo não mudou isso (20 de
+    // 20 de novo). Quem tira o lead do silêncio é o prospect-responder: escalada
+    // barrada manda o aviso padrão (COMPANION_TEXT.handoff).
     '3c. VOCÊ NÃO ENVIA E-MAIL — essa ferramenta não existe, e você também não encaminha',
     '   nada. NUNCA prometa "vou mandar por e-mail", "vou encaminhar pro e-mail", "te envio',
     '   a proposta", "mando o material pro seu e-mail". Se te passarem um E-MAIL, agradeça,',

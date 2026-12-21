@@ -51,6 +51,19 @@ Rode o modelo atual como controle no mesmo lote: o style pack e o prompt mudam.
   (respostas 2x mais longas e raciocínio), embora a entrada saia ~11% mais barata.
 - `AI_MODEL_FAST` não foi medido.
 
+## Caso Bario com a regra 3c nova (21/12/2026, US$ 0,79, 50 chamadas)
+
+haiku-4.5, com "vou encaminhar pro e-mail" nomeado como proibido na regra 3c:
+
+- Bario: escala 20 em 20, e o portão de claims barra as 20 respostas ("vou
+  encaminhar tudo pro e-mail de compras", "vou mandar tudo pra compras@...").
+  Nomear o verbo no prompt não mudou o texto do modelo.
+- O lead não fica mais no silêncio por causa do responder: escalada barrada
+  manda o aviso padrão (`COMPANION_TEXT.handoff`) e guarda o motivo do modelo,
+  com o e-mail, para o fundador.
+- Outros casos: opt-out 10 em 10, número do responsável 10 em 10, recusa
+  educada 5 em 10 (eram 6 em 10; ruído em 10 chamadas).
+
 Atenção para quem medir de novo:
 
 - O checador de idioma de `eval-gerente` lê português curto como espanhol, e o
