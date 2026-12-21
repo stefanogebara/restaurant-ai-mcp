@@ -92,6 +92,11 @@ jobs:
       - name: Audit phantom column references
         run: npm run audit:phantom-columns
 
+      # Modelos aposentados — roda também aqui porque este workflow tem
+      # agendamento diário: a OpenRouter aposenta modelo sem push nenhum.
+      - name: Audit AI models still served
+        run: npm run audit:ai-models
+
       # Drift check — every CREATE TABLE in supabase/migrations/ must exist
       # in prod. Caught whatsapp_test_messages + voice_experiments missing
       # on 2026-04-26: migrations in repo but never applied → cooldown
