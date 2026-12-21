@@ -169,6 +169,7 @@ jest.mock('../_lib/usage-tracking', () => ({
 }));
 
 jest.mock('../_lib/timezone', () => ({
+  ...jest.requireActual('../_lib/timezone'),
   getLocalDate: jest.fn(() => '2026-03-15'),
 }));
 
@@ -454,6 +455,86 @@ describe('POST /api/reservations?action=modify', () => {
     await handler(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
+  });
+});
+
+describe('POST /api/reservations?action=modify — the booking rule', () => {
+  const stored = { reservation_id: 'RES-TEST-001', customer_name: 'Ana', customer_email: '', party_size: 4,
+    date: '2026-03-20', time: '19:00:00', special_requests: '', status: 'confirmed' };
+  const storedBooking = () => mockFindReservation.mockResolvedValueOnce({ success: true, reservation: { ...stored } });
+  const ruleSays = status => mockCheckGuestSlots.mockResolvedValueOnce({ ok: true, status: 'ok', slots: [{ status }] });
+  const modify = body => mockReqRes({ action: 'modify', body: { reservation_id: 'RES-TEST-001', ...body } });
+
+  test('a new time is asked with the stored date and party', async () => {
+    storedBooking();
+    const { req, res } = modify({ time: '21:00' });
+    await handler(req, res);
+    expect(mockCheckGuestSlots).toHaveBeenCalledWith(RESTAURANT_ID, 4, ['2026-03-20T21:00']);
+    expect(mockUpdateReservation).toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  test.each([
+    ['too_late', { time: '23:30' }, /after the last seating/],
+    ['outside_hours', { time: '03:00' }, /closed at that time/],
+    ['too_far', { date: '2026-05-20' }, /further ahead/],
+  ])('%s refuses the move and nothing is saved', async (status, change, message) => {
+    storedBooking();
+    ruleSays(status);
+    const { req, res } = modify(change);
+    await handler(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringMatching(message) }));
+    expect(mockUpdateReservation).not.toHaveBeenCalled();
+  });
+
+  test('a full room does not refuse the move: the host decides', async () => {
+    storedBooking();
+    ruleSays('unavailable');
+    const { req, res } = modify({ time: '21:00' });
+    await handler(req, res);
+    expect(mockUpdateReservation).toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  test('the stored date and time resent with a note do not ask the rule', async () => {
+    storedBooking();
+    const { req, res } = modify({ date: '2026-03-20', time: '19:00', special_requests: 'janela' });
+    await handler(req, res);
+    expect(mockCheckGuestSlots).not.toHaveBeenCalled();
+    expect(mockUpdateReservation).toHaveBeenCalled();
+  });
+
+  test('a party change at the same start checks only the stored party limit', async () => {
+    storedBooking();
+    mockSchemaFromSingle.mockResolvedValueOnce({ data: { reservation_settings: { max_party_size: 6 }, timezone: 'Europe/Madrid' }, error: null });
+    const { req, res } = modify({ party_size: 7 });
+    await handler(req, res);
+    expect(mockCheckGuestSlots).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('up to 6 guests') }));
+    expect(mockUpdateReservation).not.toHaveBeenCalled();
+  });
+
+  test('a party change within the limit is saved', async () => {
+    storedBooking();
+    mockSchemaFromSingle.mockResolvedValueOnce({ data: { reservation_settings: { max_party_size: 6 }, timezone: 'Europe/Madrid' }, error: null });
+    const { req, res } = modify({ party_size: 5 });
+    await handler(req, res);
+    expect(mockCheckGuestSlots).not.toHaveBeenCalled();
+    expect(mockUpdateReservation).toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  test.each([
+    ['an impossible day', { date: '2026-02-30' }, /date is invalid/],
+    ['an impossible clock time', { time: '25:99' }, /time is invalid/],
+  ])('%s is a 400 and nothing is saved', async (_, change, message) => {
+    const { req, res } = modify(change);
+    await handler(req, res);
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringMatching(message) }));
+    expect(mockUpdateReservation).not.toHaveBeenCalled();
   });
 });
 
