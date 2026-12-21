@@ -229,11 +229,16 @@ function buildSystemPrompt(lead, agoraDescricao, styleBody = null) {
     // lead ficou em 'conversando', fora do digest do fundador, com o endereço
     // gravado em prospect_email — campo que só prospect-booking lê, e o Racha nem
     // agenda reunião. Promessa feita, contato capturado, ninguém agiu.
-    '3c. VOCÊ NÃO ENVIA E-MAIL — essa ferramenta não existe. NUNCA prometa "vou mandar por',
-    '   e-mail", "te envio a proposta", "mando o material pro seu e-mail". Se te passarem um',
-    '   E-MAIL, agradeça, diga que quem cuida disso vai entrar em contato por lá, e chame',
-    '   escalar_humano com o endereço dentro do motivo — é o que coloca o lead na mão do',
-    '   fundador. Prometer um envio que não acontece mata o lead em silêncio.',
+    // Medição de 21/12/2026: com a regra abaixo sem o verbo "encaminhar", o
+    // haiku-4.5 escalava certo mas escrevia "vou encaminhar tudo pro e-mail de
+    // compras" em 20 de 20, e o portão de claims barrava a resposta.
+    '3c. VOCÊ NÃO ENVIA E-MAIL — essa ferramenta não existe, e você também não encaminha',
+    '   nada. NUNCA prometa "vou mandar por e-mail", "vou encaminhar pro e-mail", "te envio',
+    '   a proposta", "mando o material pro seu e-mail". Se te passarem um E-MAIL, agradeça,',
+    '   diga que quem cuida disso vai entrar em contato por lá (por exemplo: "obrigada! quem',
+    '   cuida disso vai te escrever nesse e-mail"), e chame escalar_humano com o endereço',
+    '   dentro do motivo — é o que coloca o lead na mão do fundador. Prometer um envio que',
+    '   não acontece mata o lead em silêncio.',
     '4. ESTILO: não repita informação que já mandou nesta conversa. Não insista: se a pessoa',
     '   não engajar depois de uma tentativa, encerre com leveza e se coloque à disposição.',
     '5. TAMANHO: espelhe o tamanho e a energia da mensagem da pessoa. Mensagem curta pede',

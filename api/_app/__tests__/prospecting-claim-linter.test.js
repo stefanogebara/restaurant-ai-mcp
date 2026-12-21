@@ -47,6 +47,15 @@ describe('os três incidentes de 07-08/08 são bloqueados', () => {
     expect(r.violations.map((v) => v.id)).toContain('promessa-de-envio');
   });
 
+  // Medição de 21/12/2026: o haiku-4.5 escalava o caso Bario certo, mas com este
+  // texto, 20 de 20. O portão tem que continuar barrando (o responder manda o
+  // aviso padrão no lugar).
+  test('"vou encaminhar tudo pro e-mail de compras" também é promessa de envio', () => {
+    const r = lintOutbound('Tranquilo, Leo! Vou encaminhar tudo pro e-mail de compras e o time avalia com calma.');
+    expect(r.ok).toBe(false);
+    expect(r.violations.map((v) => v.id)).toContain('promessa-de-envio');
+  });
+
   test('abertura antiga: o garçom ainda recebe mais gorjeta', () => {
     const r = lintOutbound(INCIDENTES.aberturaAntiga);
     expect(r.ok).toBe(false);
@@ -70,6 +79,12 @@ describe('a copy corrigida em produção passa limpa', () => {
       'de vocês, pela folha, como já é feita hoje. Não há repasse direto a funcionário, ' +
       'justamente para não criar exposição trabalhista (Lei 13.419/2017).';
     expect(lintOutbound(trecho).ok).toBe(true);
+  });
+
+  // O exemplo que a regra 3c do prompt manda usar quando passam um e-mail. Se um
+  // padrão novo barrar esta frase, o prompt e o portão se contradizem.
+  test('a frase da regra 3c para quem passa um e-mail', () => {
+    expect(lintOutbound('obrigada! quem cuida disso vai te escrever nesse e-mail').ok).toBe(true);
   });
 
   test('o piloto sem número de adoção prometido', () => {
