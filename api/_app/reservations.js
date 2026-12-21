@@ -185,6 +185,60 @@ module.exports = async (req, res) => {
   }
 };
 
+// ============================================================================
+// THE BOOKING RULE, FOR THE HOST
+// ============================================================================
+// A real calendar day and a real clock time. The shared checks only test the
+// shape (2026-13-01 and 25:99 pass), and the database casts both.
+const isRealDate = date => isValidReservationDate(date) && validateReservationInput({ date, party_size: 1 }).valid;
+const isRealTime = time => isValidReservationTime(time) && /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
+
+// The restaurant's stored limits and zone, read only to word a refusal or to
+// check a party change. null when they cannot be read.
+async function readBookingSettings(restaurantId) {
+  try {
+    const { data } = await supabaseAdmin
+      .schema('restaurant')
+      .from('restaurant_config')
+      .select('reservation_settings, timezone')
+      .eq('id', restaurantId)
+      .single();
+    return data || null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function refusalMessage(restaurantId, status, { timezone, partySize, time }) {
+  const settings = await readBookingSettings(restaurantId);
+  return slotRefusal(status, {
+    timezone: settings?.timezone || timezone,
+    limits: restaurantBookingLimits(settings || {}),
+    partySize,
+    time,
+  }).message;
+}
+
+/**
+ * A new start for the host, asked of the rule every guest channel asks
+ * (guest_slot_status, through check_guest_slots): hours per service period,
+ * overnight services included, one hour of notice, the restaurant's window
+ * and party limit. Seats are the rule's last check and the host is the
+ * authority on the room, so a full room ('unavailable') does not refuse.
+ * When the rule cannot answer, the host is not blocked.
+ * @returns {Promise<string|null>} the refusal message, or null when the host may book
+ */
+async function hostSlotRefusal(restaurantId, { date, time, partySize, timezone }) {
+  const rule = await checkGuestSlots(restaurantId, partySize, [`${date}T${time}`]);
+  const status = rule.ok ? rule.slots[0].status : null;
+  if (!rule.ok || status === 'timezone_unavailable') {
+    logger.warn('Could not check the booking rule (non-fatal):', { status: rule.ok ? status : rule.status });
+    return null;
+  }
+  if (status === 'ok' || status === 'unavailable') return null;
+  return refusalMessage(restaurantId, status, { timezone, partySize, time });
+}
+
 async function handleCreate(req, res, restaurantId, timezone) {
   const input = normalizeReservationCreateInput(req.method === 'POST' ? req.body : req.query);
   const missingFields = getMissingReservationCreateFields(input);
@@ -213,16 +267,14 @@ async function handleCreate(req, res, restaurantId, timezone) {
     });
   }
 
-  // A real calendar day and a real clock time: the shared checks only test the
-  // shape (2026-13-01 and 25:99 pass), and the booking rule casts both.
-  if (!isValidReservationDate(date) || !validateReservationInput({ date, party_size: 1 }).valid) {
+  if (!isRealDate(date)) {
     return res.status(400).json({
       success: false,
       error: 'The reservation date is invalid. Please use YYYY-MM-DD.'
     });
   }
 
-  if (!isValidReservationTime(time) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+  if (!isRealTime(time)) {
     return res.status(400).json({
       success: false,
       error: 'The reservation time is invalid. Please use HH:MM.'
@@ -246,40 +298,14 @@ async function handleCreate(req, res, restaurantId, timezone) {
   // ============================================================================
   // BOOKING RULE (hours, notice, window, party limit)
   // ============================================================================
-  // The host follows the rule every guest channel asks (guest_slot_status,
-  // through check_guest_slots): hours per service period, overnight services
-  // included, one hour of notice, the restaurant's window and party limit.
-  // Seats are the rule's last check and the host is the authority on the room,
-  // so a full room ('unavailable') does not refuse. Until 20/12/2026 a
-  // JavaScript copy of the rule ran here. It read a close after midnight as
-  // closing before opening ("Last reservations are accepted at -1:00 AM") and
-  // never looked at an overnight service opened the day before
+  // The host follows the rule every guest channel asks (hostSlotRefusal). Until
+  // 20/12/2026 a JavaScript copy of the rule ran here. It read a close after
+  // midnight as closing before opening ("Last reservations are accepted at
+  // -1:00 AM") and never looked at an overnight service opened the day before
   // (scripts/auditoria-reservas/r15-anfitriao-pos-meia-noite.cjs).
-  const rule = await checkGuestSlots(restaurantId, party_size, [`${date}T${time}`]);
-  const slotStatus = rule.ok ? rule.slots[0].status : null;
-  if (!rule.ok || slotStatus === 'timezone_unavailable') {
-    // As before: when the rule cannot answer, the host is not blocked.
-    logger.warn('Could not check the booking rule (non-fatal):', { status: rule.ok ? slotStatus : rule.status });
-  } else if (slotStatus !== 'ok' && slotStatus !== 'unavailable') {
-    // The limits and the zone are read only to word the refusal.
-    let restConfig = null;
-    try {
-      ({ data: restConfig } = await supabaseAdmin
-        .schema('restaurant')
-        .from('restaurant_config')
-        .select('reservation_settings, timezone')
-        .eq('id', restaurantId)
-        .single());
-    } catch (_) {
-      restConfig = null;
-    }
-    const refusal = slotRefusal(slotStatus, {
-      timezone: restConfig?.timezone || timezone,
-      limits: restaurantBookingLimits(restConfig || {}),
-      partySize: party_size,
-      time,
-    });
-    return res.status(400).json({ success: false, error: refusal.message });
+  const refusal = await hostSlotRefusal(restaurantId, { date, time, partySize: party_size, timezone });
+  if (refusal) {
+    return res.status(400).json({ success: false, error: refusal });
   }
 
   // ============================================================================
@@ -676,14 +702,14 @@ async function handleModify(req, res, restaurantId) {
     });
   }
 
-  if (date && !isValidReservationDate(date)) {
+  if (date && !isRealDate(date)) {
     return res.status(400).json({
       success: false,
       error: 'The reservation date is invalid. Please use YYYY-MM-DD.'
     });
   }
 
-  if (time && !isValidReservationTime(time)) {
+  if (time && !isRealTime(time)) {
     return res.status(400).json({
       success: false,
       error: 'The reservation time is invalid. Please use HH:MM.'
@@ -702,6 +728,37 @@ async function handleModify(req, res, restaurantId) {
   const existingReservation = findResult.success ? findResult.reservation : null;
 
   const timezone = req.user.timezone || 'UTC';
+
+  // The booking rule, as for a new booking. Until 20/12/2026 only the shape of
+  // the input was checked here: a booking could move to 03:00 with the
+  // restaurant closed, past the window or over the party limit, and 25:99
+  // reached the database (scripts/auditoria-reservas/r16-anfitriao-alteracao.cjs).
+  // Values are compared with the stored booking, so a resent unchanged value
+  // never asks. When the booking cannot be read, nothing is asked, as before.
+  if (existingReservation) {
+    const currentTime = String(existingReservation.time || '').slice(0, 5);
+    const nextDate = date || existingReservation.date;
+    const nextTime = time || currentTime;
+    const nextParty = party_size ?? existingReservation.party_size;
+    if (nextDate !== existingReservation.date || nextTime !== currentTime) {
+      // A new start: the whole rule.
+      const refusal = await hostSlotRefusal(restaurantId, { date: nextDate, time: nextTime, partySize: nextParty, timezone });
+      if (refusal) {
+        return res.status(400).json({ success: false, error: refusal });
+      }
+    } else if (nextParty !== existingReservation.party_size) {
+      // The same start with another party: only the party limit. The start is
+      // not new, so hours and notice do not apply, as in a guest's own change
+      // (mutate_guest_reservation).
+      const settings = await readBookingSettings(restaurantId);
+      const limits = restaurantBookingLimits(settings || {});
+      if (limits.maxPartySize != null && nextParty > limits.maxPartySize) {
+        const refusal = slotRefusal('party_too_large', { timezone: settings?.timezone || timezone, limits, partySize: nextParty });
+        return res.status(400).json({ success: false, error: refusal.message });
+      }
+    }
+  }
+
   const updateFields = {
     updated_at: getLocalDate(timezone)
   };
