@@ -151,10 +151,11 @@ async function conferirReservaGravada(esperado) {
 try {
   // ── 1. Hero ──────────────────────────────────────────────────────────
   await page.goto('https://seatable.one', { waitUntil: 'domcontentloaded' });
-  const heroCta = page.getByRole('link', { name: /Veja com o seu restaurante/ });
+  // Home Liquid Glass (dez/2026): o CTA do herói é "Ver com o meu restaurante".
+  const heroCta = page.getByRole('link', { name: /Ver com o meu restaurante/ }).first();
   await heroCta.waitFor();
   await page.screenshot({ path: SHOTS + '01-hero.png' });
-  ok('hero novo com CTA "Veja com o seu restaurante →"');
+  ok('herói com CTA "Ver com o meu restaurante"');
   await heroCta.click();
 
   // ── 2. Setup: busca + confirmação explícita ─────────────────────────
@@ -204,7 +205,7 @@ try {
 
   // ── 6. PAYOFF ───────────────────────────────────────────────────────
   // O motor real lê a reserva de volta e só grava depois de um "sim".
-  const payoff = overlay.getByText('Reserva confirmada');
+  const payoff = overlay.getByText('Reserva de demonstração criada');
   await payoff.waitFor({ timeout: 20_000 }).catch(async () => {
     await input.fill('Sim, pode confirmar a reserva');
     await input.press('Enter');
@@ -218,8 +219,8 @@ try {
   await verNoPainel.click();
 
   // ── 7. Painel: card de payoff + captura ─────────────────────────────
-  await page.getByText('Sua IA acabou de fechar esta reserva').waitFor({ timeout: 15_000 });
-  await page.getByText('via WhatsApp · agora').first().waitFor();
+  await page.getByText('Sua IA criou esta reserva de demonstração').waitFor({ timeout: 15_000 });
+  await page.getByText('demo web · agora').first().waitFor();
   await page.getByText('Stefano Gebara').first().waitFor();
   ok('painel: card "Sua IA acabou de fechar esta reserva" com a reserva');
 
