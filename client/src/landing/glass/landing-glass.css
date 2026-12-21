@@ -205,6 +205,13 @@
 .lgx-title p { margin-top: 16px; max-width: 440px; color: var(--lgx-ink-2); font-size: clamp(1rem, 1.4vw, 1.15rem); line-height: 1.45; text-wrap: pretty; }
 .lgx-pin { position: absolute; z-index: 2; translate: -50% -50%; display: inline-flex; align-items: center; gap: 9px; height: 44px; padding: 0 18px 0 14px; border: 0; border-radius: 999px; font-size: 13.5px; color: var(--lgx-ink-2); white-space: nowrap; cursor: pointer; transition: scale 300ms var(--lgx-spring); }
 .lgx-pin:hover { scale: 1.04; }
+/* O anel da mesa escolhida: diâmetro um pouco maior que a toalha (≈11% da foto), na cor do estado. */
+.lgx-ring { position: absolute; z-index: 1; width: 12.4%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none; --c: var(--lgx-ok); border: 1.5px solid color-mix(in srgb, var(--c) 85%, transparent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 14%, transparent), 0 0 38px color-mix(in srgb, var(--c) 30%, transparent); animation: lgx-ring-in 520ms var(--lgx-spring) both; }
+.lgx-ring[data-state='warn'] { --c: var(--lgx-warn); }
+.lgx-ring[data-state='late'] { --c: var(--lgx-late); }
+.lgx-ring[data-state='free'] { --c: rgba(255, 255, 255, 0.9); border-style: dashed; }
+@keyframes lgx-ring-in { from { opacity: 0; scale: 0.86; } to { opacity: 1; scale: 1; } }
+@media (prefers-reduced-motion: reduce) { .lgx-ring { animation: none; } }
 .lgx-pin[aria-pressed='true'] { outline: 1.5px solid rgba(255, 255, 255, 0.85); outline-offset: 3px; }
 .lgx-pin b { color: var(--lgx-ink); font-weight: 600; }
 .lgx-pin i, .lgx-picked .lgx-cap i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--lgx-ok); }
