@@ -51,4 +51,10 @@ function summaryLanguageFor(language, currentSummary, restaurant) {
   return base;
 }
 
-module.exports = { AGENT_TTS_MODEL, agentTtsModel, compatibleTtsModel, summaryLanguageFor };
+// Speech recognition for every agent we create or update. ElevenLabs removed
+// the 'elevenlabs' (Original ASR) provider on 21/12/2026 and refuses any PATCH
+// that still sends it: "Use 'scribe_realtime' instead."
+const AGENT_ASR = Object.freeze({ quality: 'high', provider: 'scribe_realtime' });
+
+module.exports = {
+  AGENT_ASR, AGENT_TTS_MODEL, agentTtsModel, compatibleTtsModel, summaryLanguageFor };
