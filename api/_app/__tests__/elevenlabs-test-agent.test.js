@@ -101,3 +101,12 @@ test('a secret the webhook would refuse is refused before anything is created', 
   await expect(ensureTestAgent({ key: 'k', secret: 'short', fetchImpl: el.fetchImpl })).rejects.toThrow('not usable');
   expect(el.calls).toHaveLength(0);
 });
+
+test('a secret with a trailing line break is trimmed before it reaches a tool header', async () => {
+  const el = fakeElevenLabs();
+  const result = await ensureTestAgent({ key: 'k', secret: `${SECRET}\n`, fetchImpl: el.fetchImpl });
+  expect(result.ok).toBe(true);
+  for (const tool of el.tools.values()) {
+    expect(tool.tool_config.api_schema.request_headers.Authorization).toBe(`Bearer ${SECRET}`);
+  }
+});

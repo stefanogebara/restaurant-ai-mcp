@@ -64,6 +64,11 @@ describe('isTestAgentAuth', () => {
     }
   });
 
+  test('a secret pasted with a trailing line break still authenticates with the trimmed value', () => {
+    process.env.ELEVENLABS_TEST_TOOL_SECRET = `${SECRET}\n`;
+    expect(isTestAgentAuth(reqWith({ authorization: `Bearer ${SECRET}` }))).toBe(true);
+  });
+
   test('the right Bearer authenticates; a wrong one does not', () => {
     process.env.ELEVENLABS_TEST_TOOL_SECRET = SECRET;
     expect(isTestAgentAuth(reqWith({ authorization: `Bearer ${SECRET}` }))).toBe(true);

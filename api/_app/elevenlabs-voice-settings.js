@@ -449,7 +449,7 @@ async function handleAdminOrphanAgents(req, res, action, { key }) {
 // secret never leaves the server: only its presence is reported.
 async function handleAdminTestAgent(req, res, { key }) {
   const testAgent = require('./_lib/elevenlabs-test-agent');
-  const secret = process.env.ELEVENLABS_TEST_TOOL_SECRET;
+  const secret = require('./_lib/voice-test-agent').testToolSecret();
   const agentId = String(process.env.ELEVENLABS_TEST_AGENT_ID || '').trim();
   const settings = { secret_set: testAgent.usableSecret(secret), agent_id_set: Boolean(agentId) };
   try {

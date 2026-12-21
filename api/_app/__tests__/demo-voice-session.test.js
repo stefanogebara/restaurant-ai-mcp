@@ -160,3 +160,21 @@ test('another token has its own count', async () => {
   expect((await chamar()).statusCode).toBe(429);
   expect((await chamar({ token: 'bbbbbbbb-2222-4222-8222-222222222222' })).statusCode).toBe(200);
 });
+
+test('the greeting names the restaurant in its language, not the seeded English line', async () => {
+  global.__linha = { ...global.__linha, ai_config: { greeting_message: 'Thank you for calling! How may I assist you today?' } };
+  const res = await chamar();
+  expect(res.body.overrides.agent.firstMessage).toContain('Cantina');
+  expect(res.body.overrides.agent.firstMessage).not.toMatch(/Thank you/);
+});
+
+test('a greeting the owner wrote still wins', async () => {
+  global.__linha = { ...global.__linha, agent_greeting: 'Oi, aqui é a Cantina!' };
+  const res = await chamar();
+  expect(res.body.overrides.agent.firstMessage).toBe('Oi, aqui é a Cantina!');
+});
+
+test('a tool secret with a trailing line break still counts as configured', async () => {
+  process.env.ELEVENLABS_TEST_TOOL_SECRET = `${SECRET}\n`;
+  expect((await chamar()).statusCode).toBe(200);
+});
