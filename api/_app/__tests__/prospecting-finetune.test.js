@@ -217,6 +217,9 @@ describe('e-mail entregue pelo porteiro — a Olímpia não promete o que não p
   test('o prompt proíbe prometer envio de e-mail', () => {
     expect(prompt).toMatch(/VOC[ÊE] N[ÃA]O ENVIA E-MAIL/);
     expect(prompt).toMatch(/NUNCA prometa "vou mandar por/);
+    // 21/12/2026: sem o verbo nomeado, o haiku-4.5 escrevia "vou encaminhar tudo
+    // pro e-mail de compras" em 20 de 20 escaladas do caso Bario.
+    expect(prompt).toMatch(/"vou encaminhar pro e-mail"/);
   });
 
   test('o prompt roteia e-mail pra escalar_humano, não pra registrar_responsavel', () => {
