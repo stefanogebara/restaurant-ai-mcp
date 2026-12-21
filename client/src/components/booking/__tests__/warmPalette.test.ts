@@ -59,7 +59,7 @@ describe('reserva + onboarding seguem a paleta quente', () => {
   });
 
   it.each(SURFACE)('%s não pede bold no serif', (file) => {
-    // Instrument Serif só tem peso 400 e o index.css bloqueia font-synthesis,
+    // A Coconat é servida só no peso 400 e o index.css bloqueia font-synthesis,
     // então font-bold aqui nunca renderizou — só mentia sobre a intenção.
     const serifBold = code(file).match(/font-serif[^"'`]*font-bold|font-bold[^"'`]*font-serif/g);
     expect(serifBold).toBeNull();

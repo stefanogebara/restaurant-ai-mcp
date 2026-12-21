@@ -76,7 +76,7 @@ reviews:
         DESIGN.md manda. Os quatro desvios recorrentes: burgundy (e o disfarce
         rose-600) usado como ESTADO em vez de AÇÃO; cor fria num sistema quente
         (violet, blue, slate, cinza azulado do Tailwind como hex cru);
-        font-bold em font-serif (Instrument Serif não tem bold e font-synthesis
+        font-bold em font-serif (a Coconat é servida só no 400 e font-synthesis
         está bloqueado); emoji no lugar de ThiingsIcon.
     - path: 'supabase/migrations/**/*.sql'
       instructions: >-

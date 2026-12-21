@@ -99,12 +99,12 @@ async function sendDemoWelcomeEmail({ contactName, contactEmail, restaurantName,
       to: contactEmail,
       subject: copy.subject(restaurantName),
       html: `
-        <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+        <div style="font-family: 'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
           <div style="text-align: center; margin-bottom: 32px;">
-            <h1 style="font-size: 28px; color: #1C1917; margin: 0;">Seatable<span style="color: #9F1239;">.</span></h1>
+            <h1 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 28px; color: #1C1917; margin: 0;">Seatable<span style="color: #9F1239;">.</span></h1>
           </div>
           <div style="background: #FAFAF9; border: 1px solid #E7E5E4; border-radius: 16px; padding: 32px;">
-            <h2 style="font-size: 22px; color: #1C1917; margin: 0 0 16px 0;">${copy.title(nome)}</h2>
+            <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #1C1917; margin: 0 0 16px 0;">${copy.title(nome)}</h2>
             <p style="color: #57534E; margin: 0 0 24px 0; line-height: 1.7;">${copy.body(rest)}</p>
             <div style="text-align: center;">
               <a href="${demoUrl}"

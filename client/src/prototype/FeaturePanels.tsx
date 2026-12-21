@@ -200,7 +200,7 @@ export function VoiceScene() {
     <AbsoluteFill
       style={{
         background: "#ecece8",
-        fontFamily: "Instrument Sans, sans-serif",
+        fontFamily: '"Helvetica Neue", "Geist", Helvetica, Arial, system-ui, sans-serif',
         padding: compact ? "26px 24px" : "30px 42px",
         color: "#383c36",
       }}

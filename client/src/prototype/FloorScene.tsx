@@ -34,7 +34,7 @@ export function FloorScene() {
         overflow: "hidden",
         background: "#eaece5",
         color: ink,
-        fontFamily: '"Instrument Sans", "Inter", sans-serif',
+        fontFamily: '"Helvetica Neue", "Geist", Helvetica, Arial, system-ui, sans-serif',
         fontWeight: 400,
       }}
     >

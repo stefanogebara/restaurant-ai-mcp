@@ -1,5 +1,5 @@
 /**
- * A marca da Seatable: "seatable" em Instrument Serif com o ponto em burgundy.
+ * A marca da Seatable: "seatable" em Coconat com o ponto em burgundy.
  * É a mesma da sidebar, do login e da reserva pública; toda página nova usa este
  * componente em vez de reescrever a marca à mão.
  */

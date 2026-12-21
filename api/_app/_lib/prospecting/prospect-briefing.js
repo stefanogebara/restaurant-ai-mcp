@@ -108,9 +108,9 @@ function montarBriefingReuniao(lead, reuniao) {
     : '';
 
   const html = [
-    '<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:560px;margin:0 auto;color:#111827">',
+    '<div style="font-family:\'Helvetica Neue\',\'Geist\',Helvetica,Arial,system-ui,sans-serif;max-width:560px;margin:0 auto;color:#111827">',
     `<p style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9CA3AF;margin:0 0 4px">Briefing da ${escapeHtml(AGENT_NAME)}</p>`,
-    `<h2 style="font-size:20px;margin:0 0 4px">${escapeHtml(marca)}</h2>`,
+    `<h2 style="font-family:'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-0.02em;font-size:20px;margin:0 0 4px">${escapeHtml(marca)}</h2>`,
     `<p style="margin:0 0 18px;color:#6B7280;font-size:14px">Reunião agendada automaticamente pela ${escapeHtml(AGENT_NAME)}. Contexto do cliente abaixo.</p>`,
     `<table style="border-collapse:collapse;font-size:14.5px">${rows}</table>`,
     botaoMeet,

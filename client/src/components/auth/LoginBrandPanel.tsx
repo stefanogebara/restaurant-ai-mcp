@@ -84,7 +84,7 @@ export default function LoginBrandPanel({ demo }: LoginBrandPanelProps = {}) {
             </div>
           ) : (
           <>
-          <p className="font-serif text-4xl xl:text-[36px] font-normal italic leading-[1.35] tracking-tight text-soft-gray mb-10">
+          <p className="font-serif text-4xl xl:text-[36px] font-normal leading-[1.35] tracking-tight text-soft-gray mb-10">
             &ldquo;{t('login.brandTagline')}&rdquo;
           </p>
 

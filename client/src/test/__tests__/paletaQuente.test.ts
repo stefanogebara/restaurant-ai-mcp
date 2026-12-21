@@ -32,7 +32,7 @@ const congelado = divida as Record<string, Medida>;
 const ROTULO: Record<Desvio, string> = {
   cinzaFrio: 'hex de cinza AZULADO (use soft-gray #F5F5F4, border-gray #E7E5E4, warm-stone, deep-charcoal)',
   classeFria: 'classe de cor fria (o sistema é quente; para ESTADO use emerald/amber/red)',
-  serifComPeso: 'peso em font-serif (Instrument Serif só tem 400 — não renderiza, só mente)',
+  serifComPeso: 'peso em font-serif (a Coconat é servida só no 400 — não renderiza, só mente)',
   emojiComoIcone: 'emoji fazendo trabalho de ícone (use ThiingsIcon; emoji só como ilustração)',
 };
 

@@ -44,7 +44,7 @@ body .escuro-s .t-secao.escuro h2 .grad {
 }
 body .escuro-s .t-secao p,
 body .humano .quem {
-  font-family: "DM Sans", var(--ui);
+  font-family: var(--ui);
   color: var(--landing-on-dark-muted);
 }
 
@@ -66,7 +66,7 @@ body .escuro-s .bento .c h3 {
   font: 400 28px/1.12 var(--serif);
 }
 body .escuro-s .bento .c p {
-  font: 400 16px/1.5 "DM Sans", var(--ui);
+  font: 400 16px/1.5 var(--ui);
   color: var(--landing-on-dark-muted);
 }
 body .escuro-s .bento .c:not(.grande):not(.largo) .baixo {
@@ -87,7 +87,7 @@ body .balcao .t-secao h2 {
 body .recursos .t-secao p,
 body .balcao .t-secao p,
 body .balcao .par p {
-  font: 400 16px/1.5 "DM Sans", var(--ui);
+  font: 400 16px/1.5 var(--ui);
   color: var(--demo-muted);
 }
 body .recursos .mobile-feature-nav button {
@@ -112,7 +112,7 @@ body .recursos .pontos .numero {
   color: var(--demo-muted);
 }
 body .recursos .pontos .nome {
-  font-family: "DM Sans", var(--ui);
+  font-family: var(--ui);
 }
 
 body .humano {
@@ -126,7 +126,7 @@ body .humano .pill {
   border-radius: 0;
   background: transparent;
   color: var(--landing-on-dark-muted);
-  font: 600 12px/1.4 "DM Sans", var(--ui);
+  font: 600 12px/1.4 var(--ui);
   letter-spacing: .14em;
   text-transform: uppercase;
 }
@@ -160,7 +160,7 @@ body .fecho h2 {
   color: var(--demo-paper);
 }
 body .fecho .sub2 {
-  font-family: "DM Sans", var(--ui);
+  font-family: var(--ui);
   color: var(--landing-on-dark-soft);
 }
 body .fecho .fecho-primaria {

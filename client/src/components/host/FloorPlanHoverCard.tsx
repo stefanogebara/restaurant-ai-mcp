@@ -62,7 +62,7 @@ export default function FloorPlanHoverCard({
         borderRadius: 14,
         padding: '10px 13px',
         boxShadow: '0 8px 28px rgba(0,0,0,0.10), 0 2px 6px rgba(0,0,0,0.05)',
-        fontFamily: 'Inter,-apple-system,sans-serif',
+        fontFamily: 'var(--font-body)',
         color: '#1C1917',
         fontSize: 12,
         lineHeight: 1.5,

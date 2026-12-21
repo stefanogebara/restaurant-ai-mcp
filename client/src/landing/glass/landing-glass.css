@@ -32,13 +32,13 @@
   /* O fundo da página é a tela clara: as cenas escuras cobrem a si mesmas. */
   background: var(--lgx-canvas);
   color: var(--lgx-ink);
-  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: var(--font-body);
   font-synthesis: none;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 .lgx *, .lgx *::before, .lgx *::after { box-sizing: border-box; }
-.lgx h1, .lgx h2 { font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; margin: 0; text-wrap: balance; }
+.lgx h1, .lgx h2 { font-family: var(--font-display); font-weight: 400; margin: 0; text-wrap: balance; }
 .lgx p { margin: 0; }
 .lgx button { font: inherit; }
 .lgx :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
@@ -92,7 +92,7 @@
 
 .lgx-tally { display: flex; gap: 22px; padding-top: 12px; border-top: 1px solid var(--lgx-hair); }
 .lgx-tally div { font-size: 12.5px; color: var(--lgx-ink-2); }
-.lgx-tally b { display: block; color: var(--lgx-ink); font-family: 'Instrument Serif', Georgia, serif; font-size: 34px; font-weight: 400; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.lgx-tally b { display: block; color: var(--lgx-ink); font-family: var(--font-display); font-size: 34px; font-weight: 400; line-height: 1.05; font-variant-numeric: tabular-nums; }
 
 /* --------------------------------------------------------------- o herói */
 .lgx-hero { min-height: 100svh; }
@@ -115,7 +115,7 @@
 /* ------------------------------------------------------------ tela calma */
 .lgx-calm { background: var(--lgx-canvas); color: var(--lgx-dark); }
 .lgx-ask-scene { display: grid; place-items: center; min-height: 92svh; padding: clamp(120px, 20vh, 240px) var(--lgx-gutter); }
-.lgx-say { max-width: 19ch; font-family: 'Instrument Serif', Georgia, serif; font-size: clamp(2.5rem, 6vw, 5.6rem); line-height: 1.03; letter-spacing: -0.02em; text-align: center; text-wrap: balance; }
+.lgx-say { max-width: 19ch; font-family: var(--font-display); font-size: clamp(2.5rem, 6vw, 5.6rem); line-height: 1.03; letter-spacing: -0.02em; text-align: center; text-wrap: balance; }
 .lgx-say span { color: rgba(28, 25, 23, 0.16); transition: color 500ms var(--lgx-ease); }
 .lgx-say span[data-on] { color: rgba(28, 25, 23, 0.56); }
 .lgx-say em { display: block; margin-top: 0.42em; font-style: italic; }
@@ -126,7 +126,7 @@
 .lgx-calm:has(+ .lgx-chap) { padding-bottom: 0; }
 .lgx-calm + .lgx-chap, .lgx-chap + .lgx-chap { padding-top: clamp(48px, 8vh, 96px); }
 
-.lgx-hour { display: block; font-family: 'Instrument Serif', Georgia, serif; font-size: clamp(1.5rem, 2.2vw, 2rem); line-height: 1; letter-spacing: -0.01em; color: var(--lgx-dark-3); font-variant-numeric: tabular-nums; }
+.lgx-hour { display: block; font-family: var(--font-display); font-size: clamp(1.5rem, 2.2vw, 2rem); line-height: 1; letter-spacing: -0.01em; color: var(--lgx-dark-3); font-variant-numeric: tabular-nums; }
 .lgx-hour::after { content: ''; display: block; width: 40px; height: 1px; margin: 18px 0 22px; background: currentColor; opacity: 0.5; }
 .lgx-words h2 { font-size: clamp(2.4rem, 4.4vw, 4.2rem); line-height: 1; letter-spacing: -0.02em; max-width: 12ch; }
 .lgx-words > p { margin-top: 20px; max-width: 380px; color: var(--lgx-dark-2); font-size: clamp(1.02rem, 1.3vw, 1.16rem); line-height: 1.5; text-wrap: pretty; }
@@ -166,10 +166,10 @@
 .lgx-round[data-live] { background: #047857; }
 .lgx-talk .lgx-words h2 { max-width: 14ch; }
 .lgx-script { list-style: none; margin: clamp(28px, 5vh, 52px) 0 0; padding: 0; display: grid; gap: clamp(14px, 2.2vh, 22px); max-width: 640px; }
-.lgx-script li { font-family: 'Instrument Serif', Georgia, serif; font-size: clamp(1.5rem, 2.5vw, 2.3rem); line-height: 1.12; letter-spacing: -0.01em; color: var(--lgx-dark-2); opacity: 0.14; transform: translateY(8px); transition: opacity 600ms var(--lgx-ease), transform 600ms var(--lgx-ease); text-wrap: balance; }
+.lgx-script li { font-family: var(--font-display); font-size: clamp(1.5rem, 2.5vw, 2.3rem); line-height: 1.12; letter-spacing: -0.01em; color: var(--lgx-dark-2); opacity: 0.14; transform: translateY(8px); transition: opacity 600ms var(--lgx-ease), transform 600ms var(--lgx-ease); text-wrap: balance; }
 .lgx-script li[data-on] { opacity: 1; transform: none; }
 .lgx-script li[data-who='ai'] { color: var(--lgx-dark); }
-.lgx-script li span { display: block; margin-bottom: 4px; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lgx-dark-3); }
+.lgx-script li span { display: block; margin-bottom: 4px; font-family: var(--font-body); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--lgx-dark-3); }
 .lgx-script li.lgx-booked { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding-top: clamp(14px, 2.2vh, 22px); border-top: 1px solid var(--lgx-dark-hair); color: #047857; }
 .lgx-talk .lgx-chip { margin-top: 28px; }
 
@@ -220,7 +220,7 @@
 .lgx-pin[data-state='free'] i, .lgx-picked[data-state='free'] .lgx-cap i { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7); }
 .lgx-rail { pointer-events: auto; align-self: flex-start; margin-top: auto; width: min(100%, 340px); padding: 18px 20px 10px; border-radius: var(--lgx-r-panel); }
 .lgx-picked { animation: lgx-pop 420ms var(--lgx-spring) both; }
-.lgx-picked strong { display: block; margin-top: 10px; font-family: 'Instrument Serif', Georgia, serif; font-size: 26px; font-weight: 400; line-height: 1.1; }
+.lgx-picked strong { display: block; margin-top: 10px; font-family: var(--font-display); font-size: 26px; font-weight: 400; line-height: 1.1; }
 .lgx-picked p { margin-top: 6px; min-height: 2.7em; color: var(--lgx-ink-2); font-size: 14px; line-height: 1.35; }
 .lgx-cap--next { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--lgx-hair); }
 .lgx-rail ul { list-style: none; margin: 8px 0 0; padding: 0; }

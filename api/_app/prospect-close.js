@@ -58,12 +58,14 @@ function renderPage({ title, message, token = null, tone = 'neutral' }) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex,nofollow">
   <title>${he(title)} · Olímpia</title>
+  <link rel="stylesheet" href="/fonts/coconat.css">
+  <link rel="stylesheet" href="/fonts/geist.css">
   <style>
-    body { font-family: 'Inter', -apple-system, sans-serif; margin: 0; padding: 0; background: #FAFAF9; }
+    body { font-family: 'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; margin: 0; padding: 0; background: #FAFAF9; }
     .container { max-width: 480px; margin: 80px auto; padding: 40px 24px; text-align: center; }
-    .logo { font-size: 28px; color: #1C1917; font-family: Georgia, serif; margin-bottom: 32px; }
+    .logo { font-size: 28px; color: #1C1917; font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 32px; }
     .logo span { color: #9F1239; }
-    h1 { font-size: 22px; color: ${accent}; margin: 0 0 16px 0; }
+    h1 { font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: ${accent}; margin: 0 0 16px 0; }
     p { color: #57534E; font-size: 15px; line-height: 1.6; margin: 0; }
   </style>
 </head>

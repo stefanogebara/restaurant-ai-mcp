@@ -234,14 +234,14 @@ export default function FloorPlanCanvas({
                   {/* Table number */}
                   <text x={cx} y={cy - 5} textAnchor="middle" dominantBaseline="middle"
                     fill={st.text} fontSize={17} fontWeight={400}
-                    fontFamily="'Instrument Serif',Georgia,serif" style={{ pointerEvents: 'none' }}>
+                    fontFamily="'Coconat','Iowan Old Style',Georgia,serif" style={{ pointerEvents: 'none' }}>
                     {table.table_number}
                   </text>
 
                   {/* Capacity label */}
                   <text x={cx} y={cy + 12} textAnchor="middle" dominantBaseline="middle"
                     fill={st.text} fontSize={9} opacity={0.6}
-                    fontFamily="'DM Sans',Inter,-apple-system,sans-serif" style={{ pointerEvents: 'none' }}>
+                    fontFamily="'Helvetica Neue',Geist,Helvetica,Arial,system-ui,sans-serif" style={{ pointerEvents: 'none' }}>
                     {table.capacity} {t('floorPlan.seats', 'seats')}
                   </text>
 

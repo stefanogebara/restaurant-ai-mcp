@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Seatable — Apresentação Comercial 2026</title>
 
-  <!-- Google Fonts: Playfair Display (headings) + Inter (body) — matches Seatable website exactly -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Seatable type: Coconat (titles, weight 400 only) + Helvetica Neue / Geist (body), served by seatable.one -->
+  <link rel="stylesheet" href="/fonts/coconat.css" />
+  <link rel="stylesheet" href="/fonts/geist.css" />
 
   <!-- Reveal.js CSS -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@4/dist/reveal.css" />
@@ -33,7 +32,7 @@
     /* ── Reset Reveal base ── */
     .reveal,
     .reveal .slides {
-      font-family: 'Inter', -apple-system, sans-serif !important;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif !important;
       color: var(--warm-white) !important;
     }
 
@@ -44,19 +43,19 @@
       box-sizing: border-box;
     }
 
-    /* ── Typography — Playfair Display for headings, Inter for body ── */
+    /* ── Typography — Coconat for headings (400 only), Helvetica Neue / Geist for body ── */
     .reveal h1, .reveal h2 {
-      font-family: 'Playfair Display', Georgia, serif !important;
+      font-family:'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif !important;
       color: var(--warm-white) !important;
       text-transform: none !important;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.02em;
       line-height: 1.15;
       margin: 0 0 16px 0;
-      font-weight: 700;
+      font-weight: 400;
     }
 
     .reveal h3, .reveal h4 {
-      font-family: 'Inter', sans-serif !important;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif !important;
       color: var(--warm-white) !important;
       text-transform: none !important;
       letter-spacing: -0.01em;
@@ -66,7 +65,7 @@
     }
 
     .reveal p, .reveal li, .reveal span {
-      font-family: 'Inter', sans-serif !important;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif !important;
     }
 
     .reveal a { color: var(--burg); }
@@ -80,7 +79,7 @@
 
     /* Seatable serif gradient — rose/burgundy tone */
     .serif-gradient {
-      font-family: 'Playfair Display', Georgia, serif !important;
+      font-family:'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif !important;
       background: linear-gradient(135deg, #9F1239, #E11D48, #9F1239);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
@@ -129,7 +128,7 @@
       padding: 6px 18px;
       border-radius: 999px;
       margin-bottom: 28px;
-      font-family: 'Inter', sans-serif !important;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif !important;
     }
 
     /* ── Buttons — Seatable primary style ── */
@@ -145,7 +144,7 @@
       cursor: pointer;
       text-align: center;
       margin-top: 16px;
-      font-family: 'Inter', sans-serif;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;
     }
 
     .btn-ghost {
@@ -160,7 +159,7 @@
       cursor: pointer;
       text-align: center;
       margin-top: 16px;
-      font-family: 'Inter', sans-serif;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;
     }
 
     /* ── Flex helpers ── */
@@ -199,7 +198,7 @@
       text-transform: uppercase;
       color: var(--burg);
       margin-bottom: 10px;
-      font-family: 'Inter', sans-serif !important;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif !important;
     }
 
     /* ── Feature grid ── */
@@ -304,7 +303,7 @@
       justify-content: center;
       margin-bottom: 16px;
       flex-shrink: 0;
-      font-family: 'Inter', sans-serif;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;
     }
 
     .step-arrow {
@@ -323,7 +322,7 @@
       font-size: 14px;
       line-height: 1.55;
       margin-bottom: 10px;
-      font-family: 'Inter', sans-serif;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;
     }
 
     .wa-right {
@@ -357,7 +356,7 @@
       color: var(--burg);
       line-height: 1;
       margin-bottom: 10px;
-      font-family: 'Playfair Display', serif;
+      font-family:'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
     }
 
     .stat-card .stat-label {
@@ -394,7 +393,7 @@
       border-radius: 999px;
       margin-bottom: 16px;
       align-self: flex-start;
-      font-family: 'Inter', sans-serif;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;
     }
 
     .price-card .price-tier {
@@ -404,16 +403,16 @@
       letter-spacing: 0.1em;
       text-transform: uppercase;
       margin-bottom: 6px;
-      font-family: 'Inter', sans-serif;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;
     }
 
     .price-card .price-amount {
       font-size: 36px;
-      font-weight: 700;
+      font-weight: 400;
       color: var(--warm-white);
       line-height: 1;
       margin-bottom: 4px;
-      font-family: 'Playfair Display', serif;
+      font-family:'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
     }
 
     .price-card .price-period {
@@ -456,7 +455,7 @@
       padding: 5px 14px;
       border-radius: 999px;
       margin: 4px 3px;
-      font-family: 'Inter', sans-serif;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;
     }
 
     /* ── Manager AI chat ── */
@@ -469,7 +468,7 @@
       color: var(--warm-white);
       margin-bottom: 14px;
       display: inline-block;
-      font-family: 'Inter', sans-serif;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;
     }
 
     .mgr-msg-ai {
@@ -480,7 +479,7 @@
       font-size: 13.5px;
       color: var(--warm-white);
       line-height: 1.7;
-      font-family: 'Inter', sans-serif;
+      font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;
     }
 
     .mgr-msg-ai .highlight {
@@ -533,8 +532,8 @@
           <div class="pill">IA para Restaurantes · 2026</div>
 
           <!-- Seatable wordmark — white, serif, elegant -->
-          <h1 style="font-family:'Playfair Display',Georgia,serif !important;
-                     font-size:96px; font-weight:700; color:#FAFAF9; margin:0 0 6px 0;
+          <h1 style="font-family:'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif !important;
+                     font-size:96px; font-weight:400; color:#FAFAF9; margin:0 0 6px 0;
                      letter-spacing:-0.02em; line-height:1;">
             Seatable
           </h1>
@@ -542,15 +541,15 @@
           <!-- Burgundy underline accent -->
           <div style="width:64px; height:4px; background:var(--burg); border-radius:2px; margin:0 auto 24px auto;"></div>
 
-          <h2 style="font-family:'Inter',sans-serif !important; font-size:28px; font-weight:400;
+          <h2 style="font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif !important; font-size:28px; font-weight:400;
                      color:#E7E5E4; margin:0 0 20px 0; letter-spacing:0;">
             O futuro da gestão de restaurantes
           </h2>
-          <p style="font-family:'Inter',sans-serif; font-size:17px; color:#A8A29E;
+          <p style="font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; font-size:17px; color:#A8A29E;
                     max-width:560px; margin:0 auto 52px auto; line-height:1.65;">
             IA que atende clientes, gerencia mesas e antecipa sua operação — 24h por dia
           </p>
-          <p style="font-family:'Inter',sans-serif; font-size:12px; color:#57534E;
+          <p style="font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; font-size:12px; color:#57534E;
                     font-weight:500; letter-spacing:0.12em; text-transform:uppercase;">
             Apresentação Comercial · 2026
           </p>
@@ -576,7 +575,7 @@
             <div style="width:40px; height:40px; border-radius:50%; background:rgba(159,18,57,0.12); border:1px solid rgba(159,18,57,0.25); display:flex; align-items:center; justify-content:center; margin-bottom:20px;">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9F1239" stroke-width="2" stroke-linecap="round"><path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z"/><path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"/></svg>
             </div>
-            <p style="font-size:18px; font-family:'Playfair Display',serif; font-style:italic; color:#E7E5E4; line-height:1.7; margin:0 0 20px 0;">
+            <p style="font-size:18px; font-family:'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-style:italic; color:#E7E5E4; line-height:1.7; margin:0 0 20px 0;">
               Quantas reservas você perde por não conseguir atender o telefone?
             </p>
             <div style="width:40px; height:2px; background:rgba(159,18,57,0.4); border-radius:1px; margin-bottom:16px;"></div>
@@ -617,7 +616,7 @@
         <h2 style="font-size:42px; margin-bottom:6px;">
           <span class="serif-gradient">Seatable resolve tudo isso</span>
         </h2>
-        <p style="font-family:'Inter',sans-serif; color:#A8A29E; font-size:16px; margin-bottom:32px;">
+        <p style="font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; color:#A8A29E; font-size:16px; margin-bottom:32px;">
           Uma plataforma de IA construída especificamente para o setor de restaurantes.
         </p>
 
@@ -673,7 +672,7 @@
       <div class="s-wrap tight">
         <div class="slide-label">Plataforma Completa</div>
         <h2 style="font-size:38px; margin-bottom:6px;">Uma plataforma completa</h2>
-        <p style="font-family:'Inter',sans-serif; color:#A8A29E; font-size:14.5px; margin-bottom:24px;">Tudo que você precisa para digitalizar sua operação em um só lugar.</p>
+        <p style="font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; color:#A8A29E; font-size:14.5px; margin-bottom:24px;">Tudo que você precisa para digitalizar sua operação em um só lugar.</p>
 
         <div class="feature-grid">
           <div class="feature-card">
@@ -764,7 +763,7 @@
         </div>
 
         <div style="margin-top:28px; text-align:center;">
-          <p style="font-family:'Inter',sans-serif; font-size:11px; color:#57534E; margin-bottom:10px; font-weight:600; letter-spacing:0.12em; text-transform:uppercase;">
+          <p style="font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; font-size:11px; color:#57534E; margin-bottom:10px; font-weight:600; letter-spacing:0.12em; text-transform:uppercase;">
             Integrado com
           </p>
           <div>
@@ -794,8 +793,8 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M6 20v-2a6 6 0 0 1 12 0v2"/></svg>
             </div>
             <div>
-              <div style="font-weight:600; font-size:14px; color:#FAFAF9; font-family:'Inter',sans-serif;">Seatable AI</div>
-              <div style="font-size:11px; color:#4ADE80; display:flex; align-items:center; gap:4px; font-family:'Inter',sans-serif;">
+              <div style="font-weight:600; font-size:14px; color:#FAFAF9; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">Seatable AI</div>
+              <div style="font-size:11px; color:#4ADE80; display:flex; align-items:center; gap:4px; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">
                 <span style="width:6px;height:6px;border-radius:50%;background:#4ADE80;display:inline-block;"></span>
                 Online agora
               </div>
@@ -818,7 +817,7 @@
           </div>
 
           <div style="padding:10px 20px 14px; border-top:1px solid rgba(255,255,255,0.06); text-align:center;">
-            <p style="font-size:12px; color:#57534E; margin:0; font-style:italic; font-family:'Inter',sans-serif;">
+            <p style="font-size:12px; color:#57534E; margin:0; font-style:italic; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">
               Sem nenhuma intervenção humana — disponível 24 horas por dia, 7 dias por semana
             </p>
           </div>
@@ -841,8 +840,8 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2a4 4 0 0 0-4 4c0 1.5.6 2.7 1.6 3.6L8 12h8l-1.6-2.4A4 4 0 0 0 16 6a4 4 0 0 0-4-4z"/><path d="M8 12v4c0 2.2 1.8 4 4 4s4-1.8 4-4v-4"/></svg>
             </div>
             <div>
-              <div style="font-weight:600; font-size:13px; font-family:'Inter',sans-serif;">Manager AI</div>
-              <div style="font-size:11px; color:#A8A29E; font-family:'Inter',sans-serif;">Análise inteligente do seu restaurante</div>
+              <div style="font-weight:600; font-size:13px; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">Manager AI</div>
+              <div style="font-size:11px; color:#A8A29E; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">Análise inteligente do seu restaurante</div>
             </div>
           </div>
 
@@ -901,10 +900,10 @@
 
         <!-- Testimonial -->
         <div class="glass-sm" style="border-left:3px solid var(--burg);">
-          <p style="font-size:15px; font-family:'Playfair Display',serif; font-style:italic; color:#E7E5E4; margin:0 0 8px 0; line-height:1.65;">
+          <p style="font-size:15px; font-family:'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-style:italic; color:#E7E5E4; margin:0 0 8px 0; line-height:1.65;">
             "A IA atende os meus clientes melhor do que eu conseguia sozinho — e nunca falta ao trabalho."
           </p>
-          <p style="font-size:12px; color:#A8A29E; margin:0; font-weight:500; font-family:'Inter',sans-serif;">— Dono de restaurante, São Paulo</p>
+          <p style="font-size:12px; color:#A8A29E; margin:0; font-weight:500; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">— Dono de restaurante, São Paulo</p>
         </div>
       </div>
     </section>
@@ -916,14 +915,14 @@
       <div class="s-wrap tight">
         <div class="slide-label">Planos</div>
         <h2 style="font-size:36px; margin-bottom:6px;">Planos simples e transparentes</h2>
-        <p style="font-family:'Inter',sans-serif; color:#A8A29E; font-size:14px; margin-bottom:22px;">Sem taxa de setup. Cancele quando quiser.</p>
+        <p style="font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; color:#A8A29E; font-size:14px; margin-bottom:22px;">Sem taxa de setup. Cancele quando quiser.</p>
 
         <div class="row" style="align-items:stretch; gap:14px;">
 
           <!-- Starter -->
           <div class="price-card">
             <div class="price-tier">Starter</div>
-            <div class="price-amount">R$ 149<span style="font-size:17px; font-weight:400; color:#A8A29E; font-family:'Inter',sans-serif;">/mês</span></div>
+            <div class="price-amount">R$ 149<span style="font-size:17px; font-weight:400; color:#A8A29E; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">/mês</span></div>
             <div class="price-period">Para começar</div>
             <ul>
               <li>Chat + WhatsApp IA</li>
@@ -938,7 +937,7 @@
           <div class="price-card featured">
             <div class="price-badge">Mais Popular</div>
             <div class="price-tier" style="color:var(--burg);">Growth</div>
-            <div class="price-amount" style="color:var(--warm-white);">R$ 399<span style="font-size:17px; font-weight:400; color:#A8A29E; font-family:'Inter',sans-serif;">/mês</span></div>
+            <div class="price-amount" style="color:var(--warm-white);">R$ 399<span style="font-size:17px; font-weight:400; color:#A8A29E; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">/mês</span></div>
             <div class="price-period">O melhor custo-benefício</div>
             <ul>
               <li>Tudo do Starter</li>
@@ -954,7 +953,7 @@
           <!-- Scale -->
           <div class="price-card">
             <div class="price-tier">Scale</div>
-            <div class="price-amount">R$ 799<span style="font-size:17px; font-weight:400; color:#A8A29E; font-family:'Inter',sans-serif;">/mês</span></div>
+            <div class="price-amount">R$ 799<span style="font-size:17px; font-weight:400; color:#A8A29E; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">/mês</span></div>
             <div class="price-period">Para operações grandes</div>
             <ul>
               <li>Tudo do Growth</li>
@@ -987,14 +986,14 @@
           <!-- Pill -->
           <div class="pill" style="margin-bottom:24px;">Comece hoje</div>
 
-          <h1 style="font-family:'Playfair Display',Georgia,serif !important;
-                     font-size:50px; font-weight:700; color:#FAFAF9; margin:0 0 16px 0; line-height:1.2;">
+          <h1 style="font-family:'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif !important;
+                     font-size:50px; font-weight:400; letter-spacing:-0.02em; color:#FAFAF9; margin:0 0 16px 0; line-height:1.2;">
             Pronto para transformar<br/>seu restaurante?
           </h1>
 
           <div style="width:52px; height:3px; background:var(--burg); border-radius:2px; margin:0 auto 24px auto;"></div>
 
-          <p style="font-family:'Inter',sans-serif; font-size:17px; color:#A8A29E; margin:0 0 44px 0;">
+          <p style="font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; font-size:17px; color:#A8A29E; margin:0 0 44px 0;">
             Comece agora com <strong style="color:#FAFAF9;">14 dias grátis</strong> — sem cartão de crédito.
           </p>
 
@@ -1018,28 +1017,28 @@
                 <div style="grid-column:4; grid-row:7; background:#9F1239; border-radius:1px;"></div>
                 <div style="grid-column:6; grid-row:4; background:#1C1917; border-radius:1px;"></div>
               </div>
-              <p style="font-size:13px; font-weight:600; color:#FAFAF9; margin:0 0 6px 0; font-family:'Inter',sans-serif;">Escaneie para começar</p>
-              <p style="font-size:13px; color:var(--burg); margin:0; font-weight:700; font-family:'Inter',sans-serif;">seatable.io</p>
+              <p style="font-size:13px; font-weight:600; color:#FAFAF9; margin:0 0 6px 0; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">Escaneie para começar</p>
+              <p style="font-size:13px; color:var(--burg); margin:0; font-weight:700; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">seatable.io</p>
             </div>
 
-            <div style="display:flex; align-items:center; color:#57534E; font-size:12px; font-weight:500; font-family:'Inter',sans-serif;">ou</div>
+            <div style="display:flex; align-items:center; color:#57534E; font-size:12px; font-weight:500; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">ou</div>
 
             <!-- Demo card -->
             <div class="glass" style="width:250px; text-align:center; padding:26px 22px; display:flex; flex-direction:column; justify-content:center;">
               <div style="width:40px; height:40px; border-radius:50%; background:rgba(159,18,57,0.1); border:1px solid rgba(159,18,57,0.2); display:flex; align-items:center; justify-content:center; margin:0 auto 14px auto;">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9F1239" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               </div>
-              <p style="font-size:14px; font-weight:600; color:#FAFAF9; margin:0 0 8px 0; font-family:'Inter',sans-serif;">Prefere uma demo ao vivo?</p>
-              <p style="font-size:12.5px; color:#A8A29E; margin:0 0 14px 0; line-height:1.55; font-family:'Inter',sans-serif;">Apresentação personalizada para o seu restaurante.</p>
-              <p style="font-size:13px; color:var(--burg); font-weight:600; margin:0; font-family:'Inter',sans-serif;">hello@seatable.io</p>
+              <p style="font-size:14px; font-weight:600; color:#FAFAF9; margin:0 0 8px 0; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">Prefere uma demo ao vivo?</p>
+              <p style="font-size:12.5px; color:#A8A29E; margin:0 0 14px 0; line-height:1.55; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">Apresentação personalizada para o seu restaurante.</p>
+              <p style="font-size:13px; color:var(--burg); font-weight:600; margin:0; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">hello@seatable.io</p>
             </div>
           </div>
 
           <!-- Bottom wordmark -->
           <div style="margin-top:44px; display:flex; align-items:center; justify-content:center; gap:12px;">
-            <span style="font-family:'Playfair Display',Georgia,serif; font-size:22px; font-weight:700; color:#FAFAF9; letter-spacing:-0.01em;">Seatable</span>
+            <span style="font-family:'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif !important; font-size:22px; font-weight:400; color:#FAFAF9; letter-spacing:-0.02em;">Seatable</span>
             <span style="width:1px; height:18px; background:rgba(255,255,255,0.12); display:inline-block;"></span>
-            <span style="font-size:12px; color:#57534E; font-family:'Inter',sans-serif;">O futuro da gestão de restaurantes</span>
+            <span style="font-size:12px; color:#57534E; font-family:'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif;">O futuro da gestão de restaurantes</span>
           </div>
         </div>
       </div>
