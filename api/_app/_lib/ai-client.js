@@ -84,8 +84,18 @@ function registrarFallback({ de, para, motivo, model }) {
   } catch { /* telemetria nunca derruba o caminho de resposta */ }
 }
 
-/** Default model */
-const AI_MODEL = process.env.AI_MODEL || 'anthropic/claude-sonnet-4';
+/**
+ * Default model (Manager AI, briefings, persona, learning interview, sim).
+ *
+ * Era 'anthropic/claude-sonnet-4' até a OpenRouter aposentá-lo: desde
+ * 14/10/2026 toda chamada voltava 404 ("no provider serves this model") e o
+ * Manager AI e os briefings noturnos falharam todas as noites. sonnet-4.6 é o
+ * substituto direto: mesmo preço, aceita `temperature` (prospect-sim manda
+ * 0 e 0,9) e não liga raciocínio sozinho. O sonnet-5.5 é mais barato, mas
+ * a OpenRouter não lista `temperature` para ele — trocar exige medir.
+ * `npm run audit:ai-models` falha quando um default some da OpenRouter.
+ */
+const AI_MODEL = process.env.AI_MODEL || 'anthropic/claude-sonnet-4.6';
 
 /** Cheap model for extraction/classification */
 const AI_MODEL_FAST = process.env.AI_MODEL_FAST || 'anthropic/claude-haiku-4.5';
@@ -110,6 +120,7 @@ const AI_MODEL_AGENT = process.env.PROSPECTING_AGENT_MODEL || 'anthropic/claude-
  * The direct Anthropic API rejects OpenRouter's "anthropic/..." slugs.
  */
 const ANTHROPIC_MODEL_MAP = {
+  'anthropic/claude-sonnet-4.6': 'claude-sonnet-4-6',
   'anthropic/claude-sonnet-4': 'claude-sonnet-4-20250514',
   'anthropic/claude-haiku-4.5': 'claude-haiku-4-5-20251001',
 };

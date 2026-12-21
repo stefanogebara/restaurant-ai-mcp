@@ -49,13 +49,14 @@ describe('AI_MODEL_AGENT — o cérebro tem env própria', () => {
       PROSPECTING_AGENT_MODEL: 'google/gemini-2.5-flash', AI_MODEL: undefined,
     });
     expect(AI_MODEL_AGENT).toBe('google/gemini-2.5-flash');
-    expect(AI_MODEL).toBe('anthropic/claude-sonnet-4');
+    expect(AI_MODEL).toBe('anthropic/claude-sonnet-4.6');
   });
 });
 
 describe('toAnthropicModel — o plano B não pode morrer com slug estrangeiro', () => {
   test('slugs conhecidos continuam mapeando para o id datado', () => {
     const { toAnthropicModel } = carregarLimpo();
+    expect(toAnthropicModel('anthropic/claude-sonnet-4.6')).toBe('claude-sonnet-4-6');
     expect(toAnthropicModel('anthropic/claude-sonnet-4')).toBe('claude-sonnet-4-20250514');
     expect(toAnthropicModel('anthropic/claude-haiku-4.5')).toBe('claude-haiku-4-5-20251001');
   });

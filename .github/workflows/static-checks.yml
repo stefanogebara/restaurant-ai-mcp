@@ -51,6 +51,13 @@ jobs:
       - name: Audit phantom column references
         run: npm run audit:phantom-columns
 
+      # Modelos aposentados: cada modelo que o código chama precisa estar na
+      # lista pública da OpenRouter. O sonnet-4 sumiu em 14/10/2026 e o Manager
+      # AI falhou dois meses sem ninguém ver. Lê a lista sem chave; se a rede
+      # falhar, avisa e passa.
+      - name: Audit AI models still served
+        run: npm run audit:ai-models
+
       - name: Testes de backend (Jest)
         run: npx jest --forceExit
 
