@@ -32,7 +32,7 @@ module.exports = async function handler(req, res) {
 
   const agentId = process.env.ELEVENLABS_TEST_AGENT_ID;
   const apiKey = process.env.ELEVENLABS_API_KEY;
-  if (!agentId || !process.env.ELEVENLABS_TEST_TOOL_SECRET || !apiKey) {
+  if (!agentId || !require('./_lib/voice-test-agent').testToolSecret() || !apiKey) {
     return res.status(503).json({ error: 'Voice test agent not configured' });
   }
 
@@ -88,7 +88,10 @@ module.exports = async function handler(req, res) {
       overrides: {
         agent: {
           prompt: { prompt: buildPersonaPrompt(config, { channel: 'voice', language }) },
-          firstMessage: buildFirstMessage(config, language),
+          // A test restaurant is seeded with a generic English greeting in
+          // ai_config. Only a greeting the owner wrote (agent_greeting) wins;
+          // otherwise the caller hears the restaurant's name in its language.
+          firstMessage: buildFirstMessage({ ...config, ai_config: { ...(config.ai_config || {}), greeting_message: undefined } }, language),
           language,
         },
       },

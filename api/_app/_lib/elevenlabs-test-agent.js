@@ -25,7 +25,8 @@ const AGENT_ID = /^agent_[A-Za-z0-9]{10,64}$/;
 
 // Same rule as isTestAgentAuth: a secret the webhook would refuse is refused here.
 function usableSecret(secret) {
-  return typeof secret === 'string' && secret.length >= 32 && !secret.startsWith('el_whsec_') &&
+  // No white space anywhere: a header value with a line break cannot be sent.
+  return typeof secret === 'string' && secret.length >= 32 && !/\s/.test(secret) && !secret.startsWith('el_whsec_') &&
     secret !== process.env.CRON_SECRET && secret !== process.env.ELEVENLABS_WEBHOOK_SECRET &&
     secret !== process.env.ELEVENLABS_SHARED_TOOL_SECRET;
 }
@@ -132,6 +133,7 @@ async function readTestAgent({ key, agentId, fetchImpl = fetch }) {
  * a rotated secret reaches the tool headers). Always reads the result back.
  */
 async function ensureTestAgent({ key, secret, agentId, fetchImpl = fetch }) {
+  secret = typeof secret === 'string' ? secret.trim() : secret;
   if (!usableSecret(secret)) throw new Error('ELEVENLABS_TEST_TOOL_SECRET is missing or not usable');
   const definitions = testToolDefinitions(secret);
   let id = agentId;
