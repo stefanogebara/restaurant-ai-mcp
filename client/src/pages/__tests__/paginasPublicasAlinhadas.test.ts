@@ -78,6 +78,12 @@ describe('prévia do prospect', () => {
     },
   );
 
+  it('o controle deslizante não usa âmbar, vermelho nem burgundy como decoração', () => {
+    const css = readFileSync(resolve(ROOT, 'index.css'), 'utf-8');
+    const block = css.slice(css.indexOf('.previa-range {'), css.indexOf('.previa-pulse'));
+    expect(block).not.toMatch(/#D97706|#EF4444|#9F1239/i);
+  });
+
   it('sem foto do Google, não desenha um bloco de cor no lugar', () => {
     expect(code('pages/PreviaPage.tsx')).not.toMatch(/from-amber-200/);
   });

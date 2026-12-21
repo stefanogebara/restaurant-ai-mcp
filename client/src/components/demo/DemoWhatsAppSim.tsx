@@ -261,7 +261,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
       {/* Chat area */}
       <div
         ref={scrollRef}
-        className={`bg-[#ECE5DD] ${compact ? 'min-h-[200px]' : 'min-h-[360px]'} max-h-[420px] overflow-y-auto px-3 py-4 space-y-2`}
+        className={`bg-[#ECE5DD] ${compact ? 'min-h-0' : 'min-h-[360px]'} max-h-[420px] overflow-y-auto px-3 py-4 space-y-2`}
       >
         <AnimatePresence mode="popLayout">
           {messages.map((msg, i) => (
@@ -317,7 +317,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
 
         {/* Sugestões de primeira mensagem */}
         {mostrarChips && !isTyping && (
-          <div className="flex flex-wrap gap-2 justify-end pt-2">
+          <div className={`flex flex-wrap gap-2 justify-end pt-2 ${compact ? 'ml-auto max-w-[420px]' : ''}`}>
             {t.chips.map((chip) => (
               <button
                 key={chip}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 
 /**
  * Ato 2 da prévia — "o que passa batido".
@@ -66,6 +66,7 @@ export default function PreviaBlindSpots({ restaurantName, rating }: PreviaBlind
           onChange={(e) => setMesas(Number(e.target.value))}
           aria-label="mesas que furam por semana"
           className="previa-range w-full my-4"
+          style={{ '--fill': `${mesas * 10}%` } as CSSProperties}
         />
 
         <div

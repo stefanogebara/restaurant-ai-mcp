@@ -705,7 +705,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
           state into a proper info card. Same content, but the surrounding
           card + icon makes it actually readable instead of a footnote. */}
       <div className="mt-5 pt-4 border-t hairline flex items-start gap-2.5">
-        <svg className="w-4 h-4 text-burgundy flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg className="w-4 h-4 text-muted-stone flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M12 2L2 7v10l10 5 10-5V7l-10-5z" />
           <path d="M9 12l2 2 4-4" />
         </svg>
