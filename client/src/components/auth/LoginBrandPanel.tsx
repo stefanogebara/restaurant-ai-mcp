@@ -28,7 +28,7 @@ export default function LoginBrandPanel({ demo }: LoginBrandPanelProps = {}) {
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(180deg,#0a0908_0%,#0a0908_52%,rgba(10,9,8,0.55)_78%,rgba(10,9,8,0.85)_100%)]"
+        className="absolute inset-0 bg-[linear-gradient(180deg,#0a0908_0%,#0a0908_62%,rgba(10,9,8,0.7)_80%,rgba(10,9,8,0.9)_100%)]"
       />
 
       <div className="relative z-10 flex flex-col justify-between p-12 w-full">
@@ -54,14 +54,14 @@ export default function LoginBrandPanel({ demo }: LoginBrandPanelProps = {}) {
         >
           {demo ? (
             <div>
-              <p className="text-[11px] uppercase tracking-[0.14em] text-muted-stone mb-4">
+              <p className="text-[11px] uppercase tracking-[0.14em] text-warm-white/60 mb-4">
                 {t('login.demoPanelEyebrow')}
               </p>
               <p className="font-serif text-4xl xl:text-[36px] leading-[1.2] tracking-tight text-white text-balance">
                 {demo.restaurantName}
               </p>
               {demo.city && (
-                <p className="text-[15px] text-warm-stone font-light mt-2">{demo.city}</p>
+                <p className="text-[15px] text-warm-white/70 mt-2">{demo.city}</p>
               )}
 
               <div className="mt-8 pt-6 border-t border-white/10 space-y-3">
@@ -72,11 +72,11 @@ export default function LoginBrandPanel({ demo }: LoginBrandPanelProps = {}) {
                   </span>
                   <p className="text-sm text-soft-gray">{t('login.demoPanelOnDuty')}</p>
                 </div>
-                <p className="text-[13px] text-warm-stone font-light leading-relaxed">
+                <p className="text-[13px] text-warm-white/70 leading-relaxed">
                   {t('login.demoPanelKeeps')}
                 </p>
                 {typeof demo.daysLeft === 'number' && demo.daysLeft > 0 && (
-                  <p className="text-[13px] text-muted-stone font-light tabular-nums">
+                  <p className="text-[13px] text-warm-white/60 tabular-nums">
                     {t('login.demoPanelDaysLeft', { count: demo.daysLeft })}
                   </p>
                 )}
@@ -105,7 +105,7 @@ export default function LoginBrandPanel({ demo }: LoginBrandPanelProps = {}) {
                 <div className="w-1.5 h-1.5 rounded-full bg-warm-white/50 flex-shrink-0 mt-2" />
                 <div>
                   <h4 className="text-sm text-soft-gray mb-1">{feature.title}</h4>
-                  <p className="text-[13px] text-warm-stone font-light leading-relaxed">{feature.desc}</p>
+                  <p className="text-[13px] text-warm-white/70 leading-relaxed">{feature.desc}</p>
                 </div>
               </motion.div>
             ))}
@@ -123,17 +123,17 @@ export default function LoginBrandPanel({ demo }: LoginBrandPanelProps = {}) {
         >
           <div>
             <div className="text-2xl font-serif text-white">2.3s</div>
-            <div className="text-xs text-muted-stone uppercase tracking-wider">{t('login.statResponse')}</div>
+            <div className="text-xs text-warm-white/70 uppercase tracking-wider">{t('login.statResponse')}</div>
           </div>
           <div className="w-px bg-white/10" />
           <div>
             <div className="text-2xl font-serif text-white">6+</div>
-            <div className="text-xs text-muted-stone uppercase tracking-wider">{t('login.statLanguages')}</div>
+            <div className="text-xs text-warm-white/70 uppercase tracking-wider">{t('login.statLanguages')}</div>
           </div>
           <div className="w-px bg-white/10" />
           <div>
             <div className="text-2xl font-serif text-white">24/7</div>
-            <div className="text-xs text-muted-stone uppercase tracking-wider">{t('login.statBooking')}</div>
+            <div className="text-xs text-warm-white/70 uppercase tracking-wider">{t('login.statBooking')}</div>
           </div>
         </motion.div>
       </div>
