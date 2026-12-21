@@ -106,7 +106,7 @@ function EventCreateForm({ onCreated, onCancel }: { onCreated: () => void; onCan
   return (
     <form onSubmit={handleSubmit} className="glass-panel p-5 space-y-4">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-sm font-bold text-deep-charcoal">{t('events.newEvent', 'New Event')}</h3>
+        <h3 className="text-sm text-deep-charcoal">{t('events.newEvent', 'New Event')}</h3>
         <button type="button" onClick={onCancel} className="text-stone-gray hover:text-deep-charcoal transition-colors">
           <ThiingsIcon name={"x" as any} size="xs" />
         </button>
@@ -233,7 +233,7 @@ function EventCard({ event }: { event: EventItem }) {
   return (
     <div className="glass-card p-4 hover:bg-white/85 transition-colors">
       <div className="flex items-start justify-between gap-3 mb-3">
-        <h3 className="text-sm font-bold text-deep-charcoal leading-tight">{event.title}</h3>
+        <h3 className="text-sm text-deep-charcoal leading-tight">{event.title}</h3>
         <span className={`inline-flex px-2 py-0.5 text-xs font-medium rounded-full whitespace-nowrap ${badge.color}`}>
           {badge.label}
         </span>
@@ -313,7 +313,7 @@ export default function EventsPage() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-xl font-bold text-deep-charcoal">
+          <h1 className="text-xl text-deep-charcoal">
             {t('events.pageTitle', 'Events & Experiences')}
           </h1>
           {!showForm && (

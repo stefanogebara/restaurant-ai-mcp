@@ -42,7 +42,7 @@ export default function UpgradeBanner({ feature, compact = false }: UpgradeBanne
           <ThiingsIcon name="sparkles" pxSize={20} />
         </div>
         <div className="flex-1">
-          <h3 className="font-semibold text-deep-charcoal">{t('upgrade.unlock', 'Unlock')} {feature}</h3>
+          <h3 className="text-deep-charcoal">{t('upgrade.unlock', 'Unlock')} {feature}</h3>
           <p className="mt-1 text-sm text-stone-gray">
             {t('upgrade.unlockDescription', 'Upgrade to the Profissional plan to access this feature')}
           </p>

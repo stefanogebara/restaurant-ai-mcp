@@ -370,7 +370,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
     <div className="flex-1 max-w-[540px]">
       {/* Header */}
       <div className="mb-9">
-        <h1 className="font-serif text-4xl font-medium text-deep-charcoal tracking-tight mb-2">
+        <h1 className="font-serif text-4xl text-deep-charcoal tracking-tight mb-2">
           {t('booking.reserveTable')}
         </h1>
         <p className="text-[15px] text-warm-stone font-light">
@@ -621,7 +621,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
       {/* Summary Card */}
       {selectedDate && selectedTime && (
         <div className="glass-card p-6 mb-6">
-          <h3 className="text-sm font-semibold text-deep-charcoal mb-4">{t('booking.reservationSummary')}</h3>
+          <h3 className="text-sm text-deep-charcoal mb-4">{t('booking.reservationSummary')}</h3>
           <SummaryRow label={t('booking.restaurant')} value={restaurant.name} />
           <SummaryRow
             label={t('reservations.date')}

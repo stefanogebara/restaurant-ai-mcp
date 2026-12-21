@@ -160,7 +160,7 @@ export default function RevenueOpportunities() {
   return (
     <section>
       <header className="border-b hairline pb-4">
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">
+        <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">
           {t('analytics.revenueOpportunities')}
         </h2>
         <p className="text-[15px] text-muted-stone mt-1.5">

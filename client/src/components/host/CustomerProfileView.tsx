@@ -47,7 +47,7 @@ export default function CustomerProfileView() {
         </button>
         <div className="glass-panel p-8 text-center">
           <ThiingsIcon name="alert-circle" pxSize={48} className="mx-auto mb-4" />
-          <h3 className="text-lg font-semibold text-deep-charcoal mb-2">
+          <h3 className="text-lg text-deep-charcoal mb-2">
             {error instanceof Error ? error.message : 'Profile not found'}
           </h3>
           <p className="text-sm text-stone-gray mb-4">This customer may not have been analyzed yet.</p>

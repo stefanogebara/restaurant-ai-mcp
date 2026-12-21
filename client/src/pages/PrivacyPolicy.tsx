@@ -21,7 +21,7 @@ export default function PrivacyPolicy() {
 
         <div className="space-y-10 text-[15px] text-warm-stone leading-relaxed">
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '1. Quem somos' : '1. Who we are'}
             </h2>
             <p>{showPtNotice
@@ -32,7 +32,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '2. Dados que coletamos' : '2. Data we collect'}
             </h2>
             <ul className="list-disc pl-5 space-y-2">
@@ -57,7 +57,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '3. Como usamos seus dados' : '3. How we use your data'}
             </h2>
             <ul className="list-disc pl-5 space-y-2">
@@ -80,7 +80,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '4. Base legal (LGPD/GDPR)' : '4. Legal basis (GDPR)'}
             </h2>
             <p>{showPtNotice
@@ -90,7 +90,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '5. Retenção de dados' : '5. Data retention'}
             </h2>
             <p>{showPtNotice
@@ -100,7 +100,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '6. Serviços de terceiros' : '6. Third-party services'}
             </h2>
             <p>{showPtNotice ? 'Utilizamos os seguintes subprocessadores:' : 'We use the following sub-processors:'}</p>
@@ -116,7 +116,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '7. Seus direitos' : '7. Your rights'}
             </h2>
             <p>{showPtNotice
@@ -126,7 +126,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '8. Cookies' : '8. Cookies'}
             </h2>
             <p>{showPtNotice
@@ -136,7 +136,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '9. Contato' : '9. Contact'}
             </h2>
             <p>{showPtNotice ? 'Dúvidas sobre privacidade: ' : 'For privacy questions: '}<a href="mailto:hello@seatable.one" className="text-burgundy hover:underline">hello@seatable.one</a></p>

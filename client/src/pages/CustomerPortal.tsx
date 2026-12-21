@@ -193,7 +193,7 @@ export default function CustomerPortal() {
             <>
               {/* Lookup Card */}
               <form className="glass-panel p-8 mb-6" onSubmit={(event) => { event.preventDefault(); lookupMutation.mutate(undefined); }}>
-                <h3 className="text-[15px] font-semibold text-deep-charcoal mb-5">{t('reservations.findReservation')}</h3>
+                <h3 className="text-[15px] text-deep-charcoal mb-5">{t('reservations.findReservation')}</h3>
 
                 {/* Phone Input */}
                 <div className="mb-4">

@@ -79,7 +79,7 @@ export default function CancelReservationDialog({ isOpen, reservation, onClose }
         aria-label={t('reservations.cancelTitle', 'Cancel Reservation')}
         className="glass-modal p-6 max-w-sm w-full mx-4"
       >
-        <h3 className="text-lg font-bold text-deep-charcoal mb-2">
+        <h3 className="text-lg text-deep-charcoal mb-2">
           {t('reservations.cancelTitle', 'Cancel Reservation')}
         </h3>
 

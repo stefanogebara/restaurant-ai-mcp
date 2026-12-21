@@ -64,7 +64,7 @@ export default function TableCombinationSelector({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-sm font-semibold text-deep-charcoal">
+        <h3 className="text-sm text-deep-charcoal">
           Suggested Table Combinations
         </h3>
         <span className="text-xs text-stone-gray">

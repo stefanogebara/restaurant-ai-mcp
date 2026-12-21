@@ -150,7 +150,7 @@ export default function GuestProfilePanel({ phone, onClose }: Props) {
             {/* Sentiment */}
             {profile.call_stats.total_calls > 0 && (
               <div>
-                <h4 className="text-xs font-medium text-muted-stone mb-2">
+                <h4 className="text-xs text-muted-stone mb-2">
                   {t('callTracking.sentiment', 'Sentiment')}
                 </h4>
                 <div className="flex flex-wrap gap-2">
@@ -166,7 +166,7 @@ export default function GuestProfilePanel({ phone, onClose }: Props) {
             {/* Recent Calls */}
             {profile.recent_calls.length > 0 && (
               <div>
-                <h4 className="text-xs font-medium text-muted-stone mb-2">
+                <h4 className="text-xs text-muted-stone mb-2">
                   {t('callTracking.recentCalls', 'Recent Calls')}
                 </h4>
                 <div className="space-y-2">
@@ -190,7 +190,7 @@ export default function GuestProfilePanel({ phone, onClose }: Props) {
             {/* Recent Reservations */}
             {profile.recent_reservations.length > 0 && (
               <div>
-                <h4 className="text-xs font-medium text-muted-stone mb-2">
+                <h4 className="text-xs text-muted-stone mb-2">
                   {t('callTracking.recentReservations', 'Recent Reservations')}
                 </h4>
                 <div className="space-y-2">
@@ -220,7 +220,7 @@ export default function GuestProfilePanel({ phone, onClose }: Props) {
             {/* Churn Risk */}
             {profile.ltv?.churn_risk != null && (
               <div>
-                <h4 className="text-xs font-medium text-muted-stone mb-1">
+                <h4 className="text-xs text-muted-stone mb-1">
                   {t('crm.churnRisk')}
                 </h4>
                 <div className="w-full bg-deep-charcoal/10 rounded-full h-2">
@@ -242,7 +242,7 @@ export default function GuestProfilePanel({ phone, onClose }: Props) {
             {/* Tags */}
             {profile.ltv?.tags && profile.ltv.tags.length > 0 && (
               <div>
-                <h4 className="text-xs font-medium text-muted-stone mb-2">
+                <h4 className="text-xs text-muted-stone mb-2">
                   {t('callTracking.tags', 'Tags')}
                 </h4>
                 <div className="flex flex-wrap gap-1">

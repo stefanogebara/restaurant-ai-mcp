@@ -118,7 +118,7 @@ export default function JoinPage() {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <div className="glass-modal p-8 max-w-sm text-center">
-          <h2 className="text-lg font-bold text-deep-charcoal mb-2">{t('join.success', "You're in!")}</h2>
+          <h2 className="text-lg text-deep-charcoal mb-2">{t('join.success', "You're in!")}</h2>
           <p className="text-sm text-stone-gray">{t('join.redirecting', 'Redirecting to your dashboard…')}</p>
         </div>
       </div>
@@ -135,7 +135,7 @@ export default function JoinPage() {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
         <div className="glass-modal p-8 max-w-sm text-center">
-          <h2 className="text-lg font-bold text-deep-charcoal mb-2">
+          <h2 className="text-lg text-deep-charcoal mb-2">
             {isExpired ? t('join.expiredTitle', 'Invitation expired') : t('join.invalidTitle', 'Invalid invitation')}
           </h2>
           <p className="text-sm text-stone-gray">
@@ -152,7 +152,7 @@ export default function JoinPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-6">
       <div className="bg-white border border-border-gray rounded-2xl p-8 max-w-sm text-center shadow-sm">
-        <h2 className="text-xl font-bold text-deep-charcoal mb-2">{t('join.invitedTitle', "You're invited!")}</h2>
+        <h2 className="text-xl text-deep-charcoal mb-2">{t('join.invitedTitle', "You're invited!")}</h2>
         <p className="text-sm text-stone-gray mb-1">
           {t('join.joinAs', 'Join as')}{' '}
           <span className="font-semibold text-deep-charcoal">{roleLabel}</span>

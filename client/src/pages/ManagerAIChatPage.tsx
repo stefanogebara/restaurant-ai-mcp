@@ -625,7 +625,7 @@ export default function ManagerAIChatPage() {
             <div className="flex items-center gap-2.5 min-w-0">
               {avatar('w-8 h-8', 'w-5 h-5')}
               <div className="min-w-0">
-                <h1 className="text-sm font-bold text-deep-charcoal leading-tight truncate">
+                <h1 className="text-sm text-deep-charcoal leading-tight truncate">
                   {t('dashboard.managerAssistant', 'Manager AI')}
                 </h1>
                 <p className="text-xs text-muted-stone leading-tight truncate">

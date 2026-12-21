@@ -51,7 +51,7 @@ export default function BeforeAfterSection() {
           <div className="text-xs font-semibold tracking-[3px] uppercase text-white/50 mb-4">
             {t('landing.beforeAfter.label', 'The Difference')}
           </div>
-          <h2 className="font-serif text-4xl sm:text-[48px] font-medium tracking-tight text-white mb-3">
+          <h2 className="font-serif text-4xl sm:text-[48px] tracking-tight text-white mb-3">
             {t('landing.beforeAfter.heading', 'Same restaurant. Different night.')}
           </h2>
           <p className="text-lg text-white/60 font-light max-w-2xl mx-auto">

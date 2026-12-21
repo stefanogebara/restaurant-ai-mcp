@@ -299,7 +299,7 @@ export default function RestaurantSettingsPage() {
 
         {/* ── Basic Info ── */}
         <section id="restaurant-info" className="scroll-mt-6 py-5 border-b border-glass-border-dark space-y-4">
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone flex items-center gap-2">
+          <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone flex items-center gap-2">
             <ThiingsIcon name="store" pxSize={16} className="text-muted-stone" />
             {t('settings.restaurantInfo', 'Restaurant Info')}
           </h2>
@@ -327,7 +327,7 @@ export default function RestaurantSettingsPage() {
         {/* ── Business Hours ── */}
         <section id="business-hours" className="scroll-mt-6 py-5 border-b border-glass-border-dark space-y-4">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone flex items-center gap-2">
+            <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone flex items-center gap-2">
               <ThiingsIcon name="clock" pxSize={16} className="text-muted-stone" />
               {t('settings.businessHours', 'Business Hours')}
             </h2>
@@ -396,7 +396,7 @@ export default function RestaurantSettingsPage() {
 
         {/* ── Reservation Policies ── */}
         <section id="reservation-policies" className="scroll-mt-6 py-5 border-b border-glass-border-dark space-y-4">
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone flex items-center gap-2">
+          <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone flex items-center gap-2">
             <ThiingsIcon name="settings" pxSize={16} className="text-muted-stone" />
             {t('settings.reservationPolicies', 'Reservation Policies')}
           </h2>

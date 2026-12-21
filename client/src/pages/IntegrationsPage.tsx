@@ -66,7 +66,7 @@ export default function IntegrationsPage() {
         </button>
         {showEndpoints && (
           <div className="mt-5 liquid-capsule p-5">
-            <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone mb-4">
+            <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone mb-4">
               {t('integrations.endpointsTitle')}
             </h2>
             <div className="space-y-4 text-[15px]">

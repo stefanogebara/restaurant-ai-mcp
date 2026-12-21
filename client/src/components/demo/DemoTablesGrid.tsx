@@ -44,7 +44,7 @@ export default function DemoTablesGrid({ tables, lang }: DemoTablesGridProps) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-bold text-deep-charcoal tracking-tight">{t.title}</h2>
+          <h2 className="text-xl text-deep-charcoal tracking-tight">{t.title}</h2>
           <p className="text-sm text-warm-stone mt-0.5">
             {available} {t.available.toLowerCase()} · {occupied} {t.occupied.toLowerCase()}
           </p>

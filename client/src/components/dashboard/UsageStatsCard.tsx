@@ -17,7 +17,7 @@ export default function UsageStatsCard() {
   if (isLoading) {
     return (
       <div className="glass-card p-5">
-        <h3 className="text-sm font-semibold text-warm-stone uppercase tracking-wider mb-3">
+        <h3 className="text-sm text-warm-stone uppercase tracking-wider mb-3">
           {t('dashboard.usage.title', 'Usage This Month')}
         </h3>
         <div role="status" aria-label="Loading usage stats" className="animate-pulse space-y-2">
@@ -38,7 +38,7 @@ export default function UsageStatsCard() {
   return (
     <div className="glass-card p-5">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold text-warm-stone uppercase tracking-wider">
+        <h3 className="text-sm text-warm-stone uppercase tracking-wider">
           {t('dashboard.usage.title', 'Usage This Month')}
         </h3>
         <span className="text-xs px-2 py-0.5 rounded-full bg-burgundy/10 text-burgundy font-medium">

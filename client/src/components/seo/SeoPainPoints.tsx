@@ -35,7 +35,7 @@ export default function SeoPainPoints({ page }: SeoPainPointsProps) {
                 <div className="w-10 h-10 rounded-xl bg-burgundy/10 flex items-center justify-center mb-4">
                   <Icon className="w-5 h-5 text-burgundy" />
                 </div>
-                <h3 className="text-base font-semibold text-deep-charcoal mb-2">
+                <h3 className="text-base text-deep-charcoal mb-2">
                   {point.title}
                 </h3>
                 <p className="text-sm text-warm-stone leading-relaxed">

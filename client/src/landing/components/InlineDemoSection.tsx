@@ -83,7 +83,7 @@ export default function InlineDemoSection() {
           <p className="text-xs font-semibold tracking-[2px] uppercase text-burgundy mb-3">
             {t('landing.inlineDemo.label', 'Live demo')}
           </p>
-          <h2 className="font-serif text-4xl sm:text-[48px] leading-tight font-medium text-deep-charcoal mb-3">
+          <h2 className="font-serif text-4xl sm:text-[48px] leading-tight text-deep-charcoal mb-3">
             {t('landing.inlineDemo.heading', 'Your AI-powered dashboard')}
           </h2>
           <p className="text-lg text-warm-stone font-light max-w-xl mx-auto">

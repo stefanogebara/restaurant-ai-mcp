@@ -31,7 +31,7 @@ export default function LanguageSettings() {
                 <ThiingsIcon name="globe" pxSize={32} />
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-deep-charcoal tracking-tight flex items-center">
+                <h1 className="text-2xl text-deep-charcoal tracking-tight flex items-center">
                   <span className="w-2 h-2 rounded-full bg-burgundy inline-block mr-2" />
                   {t('settings.languageSettings')}
                 </h1>
@@ -75,7 +75,7 @@ export default function LanguageSettings() {
                 <div className="w-10 h-10 rounded-xl bg-burgundy/10 flex items-center justify-center">
                   <ThiingsIcon name="home" pxSize={20} className="text-burgundy" />
                 </div>
-                <h3 className="font-semibold text-deep-charcoal">
+                <h3 className="text-deep-charcoal">
                   {t('navigation.dashboard')}
                 </h3>
               </div>
@@ -92,7 +92,7 @@ export default function LanguageSettings() {
                 <div className="w-10 h-10 rounded-xl bg-burgundy/10 flex items-center justify-center">
                   <ThiingsIcon name="gear" pxSize={20} className="text-burgundy" />
                 </div>
-                <h3 className="font-semibold text-deep-charcoal">
+                <h3 className="text-deep-charcoal">
                   {t('settings.general')}
                 </h3>
               </div>

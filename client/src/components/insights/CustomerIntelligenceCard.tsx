@@ -56,7 +56,7 @@ function SendModal({ customer, onClose }: SendModalProps) {
         className="glass-modal w-full max-w-md"
       >
         <div className="p-5 border-b border-glass-border-dark flex items-center justify-between">
-          <h3 id={titleId} className="text-sm font-semibold text-deep-charcoal">{t('insights.sendReEngagement')}</h3>
+          <h3 id={titleId} className="text-sm text-deep-charcoal">{t('insights.sendReEngagement')}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -202,7 +202,7 @@ export default function CustomerIntelligenceCard() {
             <ThiingsIcon name="user" pxSize={16} className="text-stone-gray" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-deep-charcoal">{t('insights.customerIntelligence')}</h2>
+            <h2 className="text-sm text-deep-charcoal">{t('insights.customerIntelligence')}</h2>
             <p className="text-xs text-warm-stone">{t('insights.atRiskAndVip')}</p>
           </div>
         </div>

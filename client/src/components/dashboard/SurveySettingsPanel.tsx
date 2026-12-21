@@ -91,7 +91,7 @@ export default function SurveySettingsPanel() {
         <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center">
           <ThiingsIcon name="star" pxSize={16} className="text-amber-600" />
         </div>
-        <h3 className="text-sm font-semibold text-deep-charcoal">
+        <h3 className="text-sm text-deep-charcoal">
           {t('dashboard.survey.title', 'Satisfaction Survey')}
         </h3>
       </div>
@@ -179,7 +179,7 @@ export default function SurveySettingsPanel() {
       {/* Results summary */}
       {enabled && !resultsLoading && results && results.count > 0 && (
         <div className="mt-4 pt-4 border-t border-glass-border-dark">
-          <h4 className="text-xs font-semibold uppercase tracking-widest text-[#1C1917] mb-3">
+          <h4 className="text-xs uppercase tracking-widest text-[#1C1917] mb-3">
             {t('dashboard.survey.resultsTitle', 'Results (Last 30 Days)')}
           </h4>
 
@@ -211,7 +211,7 @@ export default function SurveySettingsPanel() {
           {/* Recent comments */}
           {results.recent.filter(r => r.comment).length > 0 && (
             <div className="mt-4">
-              <h5 className="text-[10px] font-medium uppercase tracking-wider text-warm-stone mb-2">
+              <h5 className="text-[10px] uppercase tracking-wider text-warm-stone mb-2">
                 {t('dashboard.survey.recentComments', 'Recent Comments')}
               </h5>
               <div className="space-y-2 max-h-40 overflow-y-auto">

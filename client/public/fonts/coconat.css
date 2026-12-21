@@ -1,13 +1,27 @@
 /* Coconat, a face de títulos e cabeçalhos da Seatable desde 21/12/2026, a mesma da Presence.
    De Sara Lavazza para a Collletttivo, SIL Open Font License 1.1 (Coconat-OFL.txt ao lado);
-   os arquivos são os da própria fundição, github.com/collletttivo/coconat.
-   Só a Regular 400 é servida aqui, de propósito: centenas de títulos da plataforma levam
-   font-medium/semibold/bold (herança de quando a serif só tinha peso 400), e com
-   font-synthesis: none eles continuam no 400 em vez de virarem Demi ou Bold. */
+   os arquivos são os da própria fundição, github.com/collletttivo/coconat. Três cortes, como na
+   Presence: Regular 400 para títulos e cabeçalhos, Demi 500 e Bold 700 só onde um peso maior for
+   pedido de propósito. Títulos ficam no 400: nenhum h1–h6 nem font-serif leva classe de peso
+   (guarda em src/test/__tests__/fontesPresence.test.ts). Um pedido de 300 renderiza a Regular. */
 @font-face {
   font-family: 'Coconat';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
   src: url(/fonts/coconat-regular.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Coconat';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/fonts/coconat-demi.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Coconat';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/coconat-bold.woff2) format('woff2');
 }

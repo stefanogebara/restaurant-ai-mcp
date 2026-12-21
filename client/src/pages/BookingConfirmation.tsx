@@ -188,7 +188,7 @@ export default function BookingConfirmation() {
             <div className="w-20 h-20 rounded-full bg-burgundy/[6%] flex items-center justify-center mx-auto mb-7">
               <ThiingsIcon name="calendar" pxSize={36} className="text-burgundy" />
             </div>
-            <h1 className="font-serif text-3xl sm:text-4xl font-medium text-deep-charcoal tracking-tight mb-3">
+            <h1 className="font-serif text-3xl sm:text-4xl text-deep-charcoal tracking-tight mb-3">
               {t(readError ? 'reservations.confirmation.statusUnavailable' : 'reservations.noReservationFoundTitle')}
             </h1>
             <p className="text-[15px] text-warm-stone font-light mb-8">
@@ -235,7 +235,7 @@ export default function BookingConfirmation() {
             <div className="flex items-center gap-4 pb-5 mb-5 border-b hairline">
               <div className="w-14 h-14 rounded-[14px] bg-gradient-to-br from-burgundy/80 via-burgundy/50 to-stone-700 flex-shrink-0" />
               <div className="min-w-0">
-                <h3 className="text-lg font-semibold text-deep-charcoal tracking-tight truncate">{reservation.restaurant_name}</h3>
+                <h3 className="text-lg text-deep-charcoal tracking-tight truncate">{reservation.restaurant_name}</h3>
                 <p className="text-[13px] text-warm-stone font-light">{t('reservations.reservationDetails')}</p>
               </div>
             </div>
@@ -318,7 +318,7 @@ export default function BookingConfirmation() {
               wondering: where is it, what reminders will I get, how do I
               cancel? Previously this page was a receipt only. */}
           <div className="glass-card p-6 text-left mb-6 space-y-3">
-            <h2 className="text-sm font-semibold text-deep-charcoal mb-2">
+            <h2 className="text-sm text-deep-charcoal mb-2">
               {t('reservations.confirmation.whatsNext', "What's next?")}
             </h2>
             <ul className="space-y-2.5 text-sm text-deep-charcoal">

@@ -109,7 +109,7 @@ export default function WhatsAppWidgetSection() {
           <div className="text-xs font-semibold tracking-[2px] uppercase text-warm-stone mb-4">
             {t('landing.whatsapp.label', 'Real AI, real WhatsApp')}
           </div>
-          <h2 className="font-serif text-4xl sm:text-[48px] font-medium tracking-tight text-deep-charcoal leading-tight mb-4">
+          <h2 className="font-serif text-4xl sm:text-[48px] tracking-tight text-deep-charcoal leading-tight mb-4">
             {t('landing.whatsapp.heading', 'Text our AI right now')}
           </h2>
           <p className="text-lg text-stone-gray font-light leading-relaxed mb-8">

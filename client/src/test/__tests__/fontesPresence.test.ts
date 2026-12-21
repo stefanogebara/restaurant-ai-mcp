@@ -61,9 +61,37 @@ describe('fontes da Presence', () => {
     expect(existsSync(join(CLIENT, 'public', 'fonts', 'Coconat-OFL.txt'))).toBe(true);
   });
 
-  it('a Coconat é servida só no peso 400, para títulos com font-bold não engrossarem', () => {
+  it('a Coconat tem os três cortes da Presence: Regular, Demi e Bold', () => {
     const coconat = readFileSync(join(CLIENT, 'public', 'fonts', 'coconat.css'), 'utf8');
     const pesos = [...coconat.matchAll(/font-weight:\s*(\d+)/g)].map((m) => m[1]);
-    expect(pesos).toEqual(['400']);
+    expect(pesos).toEqual(['400', '500', '700']);
+    for (const f of ['coconat-regular', 'coconat-demi', 'coconat-bold']) {
+      expect(existsSync(join(CLIENT, 'public', 'fonts', `${f}.woff2`))).toBe(true);
+    }
+  });
+
+  it('nenhum título em Coconat leva classe de peso: todos ficam no 400', () => {
+    // A página de mesas põe os títulos em .dashboard, que usa a fonte do texto:
+    // ali o peso é do texto, não da Coconat, e pode ficar.
+    const CORPO = new Set(['pages/TableConfigPage.tsx', 'components/host/TableAdjacencyModal.tsx']);
+    const PESO = /(?<![\w:-])(?:[a-z0-9]+:)*font-(?:medium|semibold|bold|extrabold|black)(?![\w-])/;
+    const achados: string[] = [];
+    for (const p of arquivos(SRC).filter((f) => f.endsWith('.tsx'))) {
+      const rel = relative(SRC, p);
+      if (CORPO.has(rel)) continue;
+      const linhas = readFileSync(p, 'utf8').split('\n');
+      let emTitulo = false;
+      linhas.forEach((linha, i) => {
+        const abre = /<h[1-6]\b/.exec(linha);
+        if (abre) emTitulo = true;
+        const literais = linha.match(/"[^"\n]*"|'[^'\n]*'|`[^`\n]*`/g) ?? [];
+        for (const lit of literais) {
+          if (lit.includes('font-sans')) continue;
+          if ((emTitulo || lit.includes('font-serif')) && PESO.test(lit)) achados.push(`${rel}:${i + 1}: ${lit.slice(0, 100)}`);
+        }
+        if (emTitulo && /(?<!=)>/.test(abre ? linha.slice(abre.index + 3) : linha)) emTitulo = false;
+      });
+    }
+    expect(achados).toEqual([]);
   });
 });

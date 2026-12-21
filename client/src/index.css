@@ -239,9 +239,12 @@
   }
 
   /* Coconat tem Regular 400, Demi 500 e Bold 700, sem itálico. Títulos ficam
-     no 400; font-synthesis: none impede negrito e itálico falsos. */
+     no 400: o peso é fixado aqui para um título não herdar o peso de um pai em
+     negrito, e nenhum título leva classe de peso (guarda: fontesPresence.test.ts).
+     font-synthesis: none impede itálico falso. */
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
+    font-weight: 400;
     font-synthesis: none;
     letter-spacing: -0.02em;
   }

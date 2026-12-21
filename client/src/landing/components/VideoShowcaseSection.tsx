@@ -219,7 +219,7 @@ export default function VideoShowcaseSection() {
           <div className="text-xs font-semibold tracking-[2px] uppercase text-burgundy mb-4">
             {t('landing.showcase.label', 'See It in Action')}
           </div>
-          <h2 className="font-serif text-4xl sm:text-[48px] font-medium tracking-tight text-deep-charcoal mb-3">
+          <h2 className="font-serif text-4xl sm:text-[48px] tracking-tight text-deep-charcoal mb-3">
             {t('landing.showcase.heading', 'Your AI team, working 24/7')}
           </h2>
           <p className="text-lg text-warm-stone font-light max-w-2xl mx-auto">
@@ -262,7 +262,7 @@ export default function VideoShowcaseSection() {
 
           {/* Description below video */}
           <div className="mt-4 text-center">
-            <h3 className="text-lg font-semibold text-deep-charcoal mb-1">
+            <h3 className="text-lg text-deep-charcoal mb-1">
               {t(activeItem.titleKey, activeItem.id)}
             </h3>
             <p className="text-sm text-warm-stone font-light max-w-lg mx-auto">

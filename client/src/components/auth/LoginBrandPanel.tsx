@@ -104,7 +104,7 @@ export default function LoginBrandPanel({ demo }: LoginBrandPanelProps = {}) {
               >
                 <div className="w-1.5 h-1.5 rounded-full bg-warm-white/50 flex-shrink-0 mt-2" />
                 <div>
-                  <h4 className="text-sm font-semibold text-soft-gray mb-1">{feature.title}</h4>
+                  <h4 className="text-sm text-soft-gray mb-1">{feature.title}</h4>
                   <p className="text-[13px] text-warm-stone font-light leading-relaxed">{feature.desc}</p>
                 </div>
               </motion.div>

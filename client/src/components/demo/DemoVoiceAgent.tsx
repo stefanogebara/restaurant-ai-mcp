@@ -209,7 +209,7 @@ export default function DemoVoiceAgent({ restaurantName, scrapedData, onContinue
           transition={{ duration: 0.5, delay: 0.2 }}
           className="text-center"
         >
-          <h1 className="text-2xl sm:text-3xl font-serif font-medium text-white tracking-tight mb-2">
+          <h1 className="text-2xl sm:text-3xl font-serif text-white tracking-tight mb-2">
             {t('demo.voice.title', 'Meet your AI receptionist')}
           </h1>
           <p className="text-sm sm:text-base text-white/50 font-light">

@@ -248,7 +248,7 @@ export default function EventBookingPage() {
     return (
       <div className="min-h-screen bg-[#FAFAF9] flex items-center justify-center px-4">
         <div className="text-center max-w-sm">
-          <h1 className="text-xl font-bold text-[#1C1917] mb-2">
+          <h1 className="text-xl text-[#1C1917] mb-2">
             {t('eventBooking.notFound', 'Event not found')}
           </h1>
           <p className="text-sm text-[#706A65]">
@@ -269,7 +269,7 @@ export default function EventBookingPage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h2 className="text-lg font-bold text-[#1C1917] mb-2">
+          <h2 className="text-lg text-[#1C1917] mb-2">
             {t('eventBooking.confirmed', 'Booking Confirmed!')}
           </h2>
           <p className="text-sm text-[#706A65] mb-4">
@@ -319,7 +319,7 @@ export default function EventBookingPage() {
 
         {/* Event details card */}
         <div className="glass-panel p-5 mb-5">
-          <h1 className="text-xl font-bold text-[#1C1917] mb-2">{event.title}</h1>
+          <h1 className="text-xl text-[#1C1917] mb-2">{event.title}</h1>
 
           {event.description && (
             <p className="text-sm text-[#706A65] mb-4">{event.description}</p>
@@ -350,7 +350,7 @@ export default function EventBookingPage() {
 
           {event.menu_description && (
             <div className="border-t border-[#E7E5E4] pt-4">
-              <h3 className="text-xs font-semibold text-[#706A65] uppercase tracking-wide mb-2">
+              <h3 className="text-xs text-[#706A65] uppercase tracking-wide mb-2">
                 {t('eventBooking.menu', 'Menu')}
               </h3>
               <p className="text-sm text-[#1C1917] whitespace-pre-line">{event.menu_description}</p>
@@ -379,7 +379,7 @@ export default function EventBookingPage() {
           </div>
         ) : step === 'details' ? (
           <form onSubmit={handleDetailsSubmit} className="glass-panel p-5 space-y-4">
-            <h2 className="text-sm font-bold text-[#1C1917]">
+            <h2 className="text-sm text-[#1C1917]">
               {t('eventBooking.guestDetails', 'Guest Details')}
             </h2>
 
@@ -476,7 +476,7 @@ export default function EventBookingPage() {
           </form>
         ) : step === 'payment' && checkoutData ? (
           <div className="glass-panel p-5">
-            <h2 className="text-sm font-bold text-[#1C1917] mb-4">
+            <h2 className="text-sm text-[#1C1917] mb-4">
               {t('eventBooking.payment', 'Payment')}
             </h2>
             <Elements

@@ -65,7 +65,7 @@ export default function AddToWaitlistModal({ onClose, onSuccess }: AddToWaitlist
       <div className="glass-modal max-w-md w-full max-h-[90vh] overflow-y-auto">
         <div className="p-6">
           <div className="flex items-center justify-between mb-6">
-            <h3 className="text-2xl font-bold text-deep-charcoal">{t('waitlist.addToWaitlist')}</h3>
+            <h3 className="text-2xl text-deep-charcoal">{t('waitlist.addToWaitlist')}</h3>
             <button
               type="button"
               onClick={onClose}

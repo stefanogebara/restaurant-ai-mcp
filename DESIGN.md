@@ -45,11 +45,12 @@ three variables in `client/src/index.css`; Tailwind's `font-sans`, `font-serif` 
   `client/public/fonts/`. Geist comes before Helvetica and Arial because Android maps
   those two names to Roboto.
 - **Headings (`--font-display`, `font-serif`)**: Coconat (SIL OFL, served from
-  `client/public/fonts/`). Weight 400 ONLY: Seatable serves just the Regular face, on
-  purpose, and `font-synthesis: none` blocks faux bold and faux italic. So
-  `font-bold` on a heading renders 400, and `italic` on a heading renders upright.
-  Do not add the Demi or Bold files: about 200 headings carry a weight class and
-  would suddenly turn heavy.
+  `client/public/fonts/`), served in the same three cuts as Presence: Regular 400,
+  Demi 500 and Bold 700. Titles stay at 400. No `h1`–`h6` and no `font-serif`
+  element carries a weight class (`font-medium`, `font-semibold`, `font-bold`…), and
+  the base heading rule fixes weight 400 so a title never inherits a bold parent.
+  The guard test fails on a weight class in a title. Coconat has no italic, and
+  `font-synthesis: none` keeps `italic` on a title upright, so do not use it there.
 - **Code / mono (`--font-mono`, `font-mono`)**: Geist Mono.
 - **Section headings**: `text-4xl sm:text-[48px]` (36 px mobile, 48 px desktop)
 - **Subtitles**: `text-lg` (18 px)
@@ -258,7 +259,7 @@ When shipping a new UI surface, design asset, or social post, check:
 - [ ] **Prediction is `ocre`, never burgundy.** Anything the model produced — weekly forecast, customer DNA, ML ROI, confidence bars — carries `ocre-600`. It used to be `violet` because "AI = purple" is an industry convention this brand never adopted. Burgundy is out of bounds: spending the action colour on a forecast is deviation #1 wearing another name
 - [ ] Icons are inline stroke SVG (`ThiingsIcon`), never emoji or a text glyph — emoji doesn't inherit `currentColor` and renders differently per OS. Emoji is allowed only as *illustration* (a low-opacity watermark), never as an icon
 - [ ] Section labels use the one token: `text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone`
-- [ ] No `font-bold` on `font-serif` — Coconat is served only at weight 400 and `font-synthesis` is blocked, so it renders nothing and only misstates the intent
+- [ ] No weight class (`font-medium`, `font-semibold`, `font-bold`) on a title or `font-serif` — titles stay at Coconat 400; the guard test fails otherwise
 - [ ] WCAG contrast met (use the WebAIM Contrast Checker for borderline cases)
 - [ ] Page background is `#FAFAF9`, never pure `#FFFFFF`
 - [ ] No mixed font sizes within the same hierarchy level
@@ -336,8 +337,8 @@ independentes, o que os torna o material de revisão de qualquer tela nova:
    esmeralda positivo, âmbar pendente, vermelho erro.
 2. **Cor fria num sistema quente.** `violet` no passo de depósito, os cinzas
    azulados do Tailwind como hex cru, `blue` em ícones.
-3. **`font-bold` no serif.** A Coconat é servida só no peso 400 e o
-   `font-synthesis` está bloqueado — nunca renderiza nada.
+3. **Peso em título.** Títulos ficam na Coconat 400. A Demi e a Bold existem,
+   mas nenhum título leva classe de peso — o guarda de teste falha.
 4. **Emoji no lugar de ícone.** Não herda cor, muda de forma a cada sistema
    operacional.
 

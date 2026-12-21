@@ -95,7 +95,7 @@ export default function VoicePersonaPanel({ showProviderRefresh = true }: { show
   if (isError || !persona) {
     return (
       <section aria-label={heading} className="mt-8 space-y-3 border-t border-glass-border-dark py-6">
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">{heading}</h2>
+        <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">{heading}</h2>
         <p role="alert" className="text-[15px] text-red-700">
           {t('dashboard.voicePersona.loadFailed', 'Could not load the saved name and greeting. Try again before editing.')}
         </p>
@@ -109,7 +109,7 @@ export default function VoicePersonaPanel({ showProviderRefresh = true }: { show
   return (
     <section aria-label={heading} className="mt-8 space-y-5 border-t border-glass-border-dark py-6">
       <div className="space-y-2">
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">{heading}</h2>
+        <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">{heading}</h2>
         <p id="persona-save-scope" className="text-[15px] leading-relaxed text-stone-gray">
           {t('dashboard.voicePersona.saveScope', 'This saves only the agent name and opening greeting. Voice and language are saved separately.')}
         </p>

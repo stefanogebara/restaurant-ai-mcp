@@ -93,13 +93,13 @@ export default function HeroSection() {
       data-headline-variant={variant}
     >
       {/* Pain-first headline (sem badge-pill acima do H1 — regra R13) */}
-      <h1 className="font-serif text-4xl sm:text-5xl lg:text-[64px] font-medium leading-[1.08] tracking-tight text-deep-charcoal mb-3 max-w-[800px] mx-auto">
+      <h1 className="font-serif text-4xl sm:text-5xl lg:text-[64px] leading-[1.08] tracking-tight text-deep-charcoal mb-3 max-w-[800px] mx-auto">
         {t(headline.key, headline.fallback)}
       </h1>
 
       {/* AI answered line with TypeFx (variant a) or static (b/c) */}
       {variant === 'a' ? (
-        <p className="font-serif text-3xl sm:text-4xl lg:text-[48px] font-medium leading-[1.1] tracking-tight mb-7 max-w-[800px] mx-auto">
+        <p className="font-serif text-3xl sm:text-4xl lg:text-[48px] leading-[1.1] tracking-tight mb-7 max-w-[800px] mx-auto">
           <span className="text-deep-charcoal">
             {t('landing.hero.typingPrefix', 'Your AI answered')}{' '}
           </span>

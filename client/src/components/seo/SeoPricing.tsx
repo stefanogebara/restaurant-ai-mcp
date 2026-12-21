@@ -160,7 +160,7 @@ export default function SeoPricing({ page }: SeoPricingProps) {
                   Mais popular
                 </p>
               )}
-              <h4 className="text-lg font-bold text-deep-charcoal mb-1">
+              <h4 className="text-lg text-deep-charcoal mb-1">
                 {plan.name}
               </h4>
               <p className="mb-4">

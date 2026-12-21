@@ -209,7 +209,7 @@ export default function DemoAIInsightsBar({
               <span className="text-white"><SparkleIcon /></span>
             </div>
             <div className="flex-1 min-w-0">
-              <h3 className="text-sm font-semibold text-deep-charcoal leading-none">{ui.title}</h3>
+              <h3 className="text-sm text-deep-charcoal leading-none">{ui.title}</h3>
               <p className="text-[10px] text-muted-stone mt-0.5">{ui.powered}</p>
             </div>
             <div className="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(34,197,94,0.4)]" />

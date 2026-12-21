@@ -122,7 +122,7 @@ export default function GymPanel() {
   return (
     <GlassPanel className="p-4">
       <div>
-        <h2 className="font-medium">Academia da Olímpia</h2>
+        <h2 className="">Academia da Olímpia</h2>
         <p className="text-xs text-stone-500">Conversas simuladas para treinar a Olímpia — nada é enviado a leads reais. Cada treino recebe notas de 1 a 5 pela naturalidade da conversa.</p>
       </div>
 

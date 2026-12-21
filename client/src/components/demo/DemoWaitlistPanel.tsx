@@ -31,7 +31,7 @@ export default function DemoWaitlistPanel({ entries, onSeat, lang }: DemoWaitlis
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-soft-gray">
         <div className="flex items-center gap-2.5">
-          <h3 className="text-[15px] font-semibold text-deep-charcoal tracking-tight">
+          <h3 className="text-[15px] text-deep-charcoal tracking-tight">
             {t.title}
           </h3>
           <span className="text-[11px] font-semibold bg-burgundy/[8%] text-burgundy px-2.5 py-0.5 rounded-full">

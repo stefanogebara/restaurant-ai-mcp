@@ -81,7 +81,7 @@ function CouponCreateForm({ onCreated, onCancel }: { onCreated: () => void; onCa
   return (
     <form onSubmit={handleSubmit} className="glass-panel p-5 space-y-4">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-sm font-bold text-deep-charcoal">{t('coupons.newCoupon', 'Novo Cupom')}</h3>
+        <h3 className="text-sm text-deep-charcoal">{t('coupons.newCoupon', 'Novo Cupom')}</h3>
         <button type="button" onClick={onCancel} className="text-stone-gray hover:text-deep-charcoal transition-colors">
           <ThiingsIcon name="x" size="xs" />
         </button>
@@ -306,7 +306,7 @@ export default function CouponsPage() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-xl font-bold text-deep-charcoal">
+          <h1 className="text-xl text-deep-charcoal">
             {t('coupons.title', 'Cupons e Promoções')}
           </h1>
           {!showForm && (

@@ -165,7 +165,7 @@ export default function Step4Review({ data, onBack, onComplete, isSubmitting, su
         {sections.map((section) => (
           <div key={section.title} className="bg-soft-gray border border-glass-border-dark rounded-xl p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-semibold text-deep-charcoal">{section.title}</h3>
+              <h3 className="text-sm text-deep-charcoal">{section.title}</h3>
               {goToStep && (
                 <button
                   onClick={() => goToStep(section.step)}
