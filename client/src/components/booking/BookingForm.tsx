@@ -419,16 +419,16 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
               key={d.value}
               onClick={() => setSelectedDate(d.value)}
               title={d.label}
-              className={`h-[58px] w-[52px] shrink-0 snap-start sm:h-auto sm:w-auto sm:aspect-square flex flex-col items-center justify-center rounded-[10px] text-[13px] transition-colors ${
+              className={`h-[58px] w-[52px] shrink-0 snap-start sm:h-auto sm:w-auto sm:aspect-square flex flex-col items-center justify-center rounded-[10px] border text-[13px] transition-colors ${
                 selectedDate === d.value
-                  ? 'bg-deep-charcoal text-white font-semibold'
+                  ? 'border-deep-charcoal bg-deep-charcoal text-white font-semibold'
                   : d.isToday
-                    ? 'text-deep-charcoal font-semibold hover:bg-glass-subtle'
-                    : 'text-stone-gray hover:bg-glass-subtle'
+                    ? 'border-glass-border-input bg-white text-deep-charcoal font-semibold hover:border-muted-stone'
+                    : 'border-glass-border-input bg-white text-stone-gray hover:border-muted-stone'
               }`}
             >
               <span className={`text-[10px] leading-tight ${selectedDate === d.value ? 'text-white/70' : 'text-muted-stone'}`}>
-                {d.isFirstOfMonth || d.isToday ? d.monthShort : d.weekdayShort}
+                {d.weekdayShort}
               </span>
               <span>{d.dayNum}</span>
             </button>
@@ -501,7 +501,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
                     selectedTime === slot.time
                       ? 'border-deep-charcoal bg-deep-charcoal text-white font-semibold'
                       : slot.available
-                        ? 'border-glass-border-input bg-white/60 backdrop-blur-glass-chip text-stone-gray hover:border-muted-stone hover:bg-white/85'
+                        ? 'border-glass-border-input bg-white text-stone-gray hover:border-muted-stone'
                         : 'border-glass-border-dark bg-transparent text-muted-stone/50 cursor-not-allowed'
                   }`}
                 >

@@ -95,7 +95,10 @@ export default function PreviaBlindSpots({ restaurantName, rating }: PreviaBlind
 
       {/* Card B — nota real vs benchmark de referência (honesto, sem bairro fake) */}
       {hasRating && (
-        <div className="mt-6 border-t hairline pt-5">
+        <div className="mt-8 border-t hairline pt-5">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-stone mb-3">
+            Ato 3 · sua reputação
+          </p>
           <div className="flex items-center justify-between text-[12.5px] text-charcoal-dark mb-2">
             <span>
               Sua nota: <b className="text-emerald-600">{rating!.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}</b>

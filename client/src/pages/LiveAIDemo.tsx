@@ -349,16 +349,15 @@ export default function LiveAIDemo() {
           transition={{ delay: 0.6, duration: 0.6 }}
           className="hidden lg:block"
         >
-          <div className="mb-3 flex items-center gap-2">
+          <VoiceDemoDashboard reservations={liveReservations} />
+          <div className="mt-3 flex items-center justify-center gap-2">
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
             </span>
             <span className="text-xs text-warm-white/50">
               {t('landing.voiceDemo.liveDashboard', 'Live dashboard \u2014 reservations appear in real-time')}
             </span>
           </div>
-          <VoiceDemoDashboard reservations={liveReservations} />
         </motion.div>
       </div>
 

@@ -151,7 +151,9 @@ export default function PreviaPage() {
           {ratingLabel && (
             <span className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] text-charcoal-dark">
               <span className="text-amber-600 font-bold">★ {ratingLabel}</span>
-              {d.reviewCount > 0 && <span className="text-muted-stone">· {d.reviewCount} avaliações no Google</span>}
+              {d.reviewCount > 0 && <span className="text-muted-stone">· {d.reviewCount} avaliações</span>}
+              <span className="text-muted-stone">·</span>
+              <span className="inline-flex items-center gap-1.5 text-emerald-700"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500 previa-pulse" />ao vivo do Google</span>
             </span>
           )}
           <h1 className="font-serif text-[40px] md:text-[52px] leading-[1.02] text-deep-charcoal mt-3 mb-1">{d.name}</h1>
@@ -159,20 +161,20 @@ export default function PreviaPage() {
 
           {d.topReview && (
             <div className="mt-5 border-t hairline pt-4">
-              <p className="font-serif text-[22px] leading-snug text-deep-charcoal text-pretty">“{d.topReview.text}”</p>
+              <p className="font-serif italic text-[19px] leading-snug text-charcoal-dark text-pretty">“{d.topReview.text}”</p>
               <p className="text-[12.5px] text-muted-stone mt-2">— {d.topReview.author} · no Google</p>
             </div>
           )}
 
           <HeroPhoto photoRef={d.photoRef} name={d.name} />
 
-          <div className="inline-flex items-center gap-1.5 mt-4 text-[11.5px] text-emerald-600 bg-emerald-500/10 rounded-full px-3 py-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 previa-pulse" />
-            puxado do seu Google agora
-          </div>
-          <p className="text-[11.5px] text-muted-stone mt-3">
-            prévia feita pela Olímpia, assistente virtual da Seatable · seatable.one
-          </p>
+          {/* Sem nota, o selo "ao vivo" não tem onde morar: vira linha própria. */}
+          {!ratingLabel && (
+            <div className="inline-flex items-center gap-1.5 mt-4 text-[11.5px] text-emerald-700 bg-emerald-500/10 rounded-full px-3 py-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 previa-pulse" />
+              puxado do seu Google agora
+            </div>
+          )}
         </section>
 
         {/* ATO 1 — o zap atendendo sozinho */}
@@ -209,6 +211,9 @@ export default function PreviaPage() {
             >
               Me chama aqui →
             </a>
+            <p className="text-[11.5px] text-muted-stone mt-5">
+              prévia feita pela Olímpia, assistente virtual da Seatable · seatable.one
+            </p>
           </div>
         </section>
 
