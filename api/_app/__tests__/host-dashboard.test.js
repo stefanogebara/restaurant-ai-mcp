@@ -2,7 +2,7 @@
  * Host Dashboard API Tests
  *
  * Tests all 14 actions: dashboard, check-in, check-walk-in, seat-party,
- * complete-service, mark-table-clean, update-table-status, update-reservation,
+ * complete-service, mark-table-clean, update-table-status,
  * update-table-position, update-table-properties, link-tables, unlink-tables,
  * delete-table, create-table, auto-assign-shapes.
  * Follows multi-tenancy.test.js mock pattern.
@@ -787,72 +787,18 @@ describe('POST update-table-status action', () => {
 });
 
 // ---------------------------------------------------------------------------
-// update-reservation
+// update-reservation: removed 20/12/2026. It looked the booking up without a
+// filter, saved none of its fields (the columns do not exist) and answered
+// 200 (scripts/auditoria-reservas/r17-notas-do-anfitriao.cjs).
 // ---------------------------------------------------------------------------
-describe('POST update-reservation action', () => {
-  test('returns 400 when reservation_id is missing', async () => {
-    const { req, res } = mockReqRes({ action: 'update-reservation', body: {} });
+describe('POST update-reservation action (removed)', () => {
+  test('is refused as an unknown action and touches nothing', async () => {
+    const { req, res } = mockReqRes({ action: 'update-reservation', body: { reservation_id: 'RES-001', internal_notes: 'VIP' } });
     await dashboardHandler(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      error: 'reservation_id is required',
-    }));
-  });
-
-  test('returns 404 when reservation not found', async () => {
-    mockFindReservation.mockResolvedValueOnce({ success: false, reservation: null });
-
-    const { req, res } = mockReqRes({
-      action: 'update-reservation',
-      body: { reservation_id: 'RES-GONE' },
-    });
-    await dashboardHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(404);
-  });
-
-  test('updates reservation notes successfully', async () => {
-    mockFindReservation.mockResolvedValueOnce({
-      success: true,
-      reservation: { reservation_id: 'RES-001', record_id: 'rec-001' },
-    });
-
-    const { req, res } = mockReqRes({
-      action: 'update-reservation',
-      body: {
-        reservation_id: 'RES-001',
-        dietary_restrictions: 'vegetarian',
-        language_preference: 'Spanish',
-        first_time_visitor: true,
-      },
-    });
-    await dashboardHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(mockUpdateReservation).toHaveBeenCalledWith(
-      RESTAURANT_ID,
-      'rec-001',
-      expect.objectContaining({ dietary_restrictions: 'vegetarian', first_time_visitor: true })
-    );
-    const data = res.json.mock.calls[0][0];
-    expect(data.success).toBe(true);
-  });
-
-  test('returns 500 when updateReservation fails', async () => {
-    mockFindReservation.mockResolvedValueOnce({
-      success: true,
-      reservation: { reservation_id: 'RES-001', record_id: 'rec-001' },
-    });
-    mockUpdateReservation.mockResolvedValueOnce({ success: false });
-
-    const { req, res } = mockReqRes({
-      action: 'update-reservation',
-      body: { reservation_id: 'RES-001', internal_notes: 'VIP' },
-    });
-    await dashboardHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(500);
+    expect(mockFindReservation).not.toHaveBeenCalled();
+    expect(mockUpdateReservation).not.toHaveBeenCalled();
   });
 });
 

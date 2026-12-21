@@ -74,6 +74,11 @@ const CASES = [
   { label: 'X party 7, same start (limit 6)', id: X, change: () => ({ party_size: 7 }), partyOnly: true },
   { label: 'X party 5, same start', id: X, change: () => ({ party_size: 5 }), partyOnly: true },
   { label: 'N notes only, starts in 30 min', id: N, change: () => ({ special_requests: 'janela' }), noRule: true },
+  // A late guest: the host moves a booking that starts in 30 minutes by 15
+  // minutes. The new start is inside the one-hour notice, so the rule answers
+  // too_soon and the host is refused, as every guest channel is.
+  { label: 'N moved +15 min (guest running late)', id: N,
+    change: b => ({ time: new Date(Date.parse(`2000-01-01T${b.time}:00Z`) + 15 * 60000).toISOString().slice(11, 16) }) },
   { label: 'N same date and time resent, notes', id: N, change: b => ({ date: b.date, time: b.time, special_requests: 'janela' }), noRule: true },
   { label: 'X to 2026-02-30 (impossible)', id: X, change: () => ({ date: '2026-02-30' }), impossible: true },
   { label: 'X to 25:99 (impossible)', id: X, change: () => ({ time: '25:99' }), impossible: true },

@@ -38,6 +38,7 @@ const { verifyApiKey, hasPermission } = require('./_lib/api-key-auth');
 const { generateSecureReservationId } = require('./_lib/secure-id');
 const { setWebhookCors, handlePreflight } = require('./_lib/cors');
 const { createSecureLogger } = require('./_lib/secure-logger');
+const { validateReservationInput } = require('./_lib/reservation-validator');
 
 const logger = createSecureLogger('ExternalBookingWebhook');
 
@@ -111,12 +112,14 @@ module.exports = async (req, res) => {
       });
     }
 
-    // Date format validation
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(reservation_date)) {
+    // A real calendar day and a real clock time. Until 20/12/2026 only the
+    // shape was checked: 2026-02-30 and 25:99 reached the database and the
+    // partner got a 500 instead of a clear refusal.
+    if (!validateReservationInput({ date: reservation_date, party_size: 1 }).valid) {
       return res.status(400).json({ success: false, error: 'reservation_date must be YYYY-MM-DD' });
     }
 
-    if (!/^\d{2}:\d{2}$/.test(reservation_time)) {
+    if (typeof reservation_time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(reservation_time)) {
       return res.status(400).json({ success: false, error: 'reservation_time must be HH:MM' });
     }
 

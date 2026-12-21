@@ -28,14 +28,14 @@ const handler = require('../external-booking-webhook');
 const body = { source: 'opentable', external_id: 'OT-1', guest_name: 'Olga Table', guest_phone: '+5511980000001',
   party_size: 4, reservation_date: '2026-11-19', reservation_time: '19:00' };
 
-function call(headers = { 'x-api-key': 'sk_test' }) {
+function call(headers = { 'x-api-key': 'sk_test' }, overrides = {}) {
   return new Promise(resolve => {
     const res = {
       statusCode: 200, body: undefined, setHeader() {}, getHeader() {}, end() { resolve(this); },
       status(code) { this.statusCode = code; return this; },
       json(obj) { this.body = obj; resolve(this); return this; },
     };
-    handler({ method: 'POST', headers, body }, res);
+    handler({ method: 'POST', headers, body: { ...body, ...overrides } }, res);
   });
 }
 
@@ -63,4 +63,21 @@ test.each([[['reservations:import']], [['*']]])('a key with %p imports into its 
     restaurant_id: RESTAURANT, source: 'opentable', external_id: 'OT-1', party_size: 4, date: '2026-11-19', time: '19:00',
     reservation_id: expect.stringMatching(/^RES-\d{8}-/),
   }));
+});
+
+// A partner's impossible date or time is a clear 400, never a database 500.
+// A past day stays accepted: partners import bookings already held.
+test.each([
+  ['an impossible day', { reservation_date: '2026-02-30' }, 400],
+  ['month 13', { reservation_date: '2026-13-01' }, 400],
+  ['an impossible clock time', { reservation_time: '25:99' }, 400],
+  ['minute 60', { reservation_time: '19:60' }, 400],
+  ['a past day (history import)', { reservation_date: '2025-06-01' }, 201],
+  ['23:59', { reservation_time: '23:59' }, 201],
+])('%s answers %p', async (_, change, status) => {
+  mockVerify.mockResolvedValue({ restaurant_id: RESTAURANT, permissions: ['reservations:import'] });
+  const res = await call(undefined, change);
+  expect(res.statusCode).toBe(status);
+  if (status === 400) expect(mockInsert).not.toHaveBeenCalled();
+  else expect(mockInsert).toHaveBeenCalled();
 });
