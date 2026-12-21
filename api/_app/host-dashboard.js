@@ -10,7 +10,7 @@ initSentry();
 const { handleDashboard } = require('./_services/dashboard/stats');
 const { handleCheckIn, handleCheckWalkIn, handleSeatParty, handleCompleteService } = require('./_services/dashboard/party-actions');
 const { handleMarkTableClean, handleUpdateTableStatus } = require('./_services/dashboard/table-actions');
-const { handleUpdateReservation, handleCancelReservation } = require('./_services/dashboard/reservation-actions');
+const { handleCancelReservation } = require('./_services/dashboard/reservation-actions');
 const {
   handleUpdateTablePosition,
   handleUpdateTableProperties,
@@ -67,8 +67,6 @@ module.exports = async (req, res) => {
         return await handleMarkTableClean(req, res);
       case 'update-table-status':
         return await handleUpdateTableStatus(req, res);
-      case 'update-reservation':
-        return await handleUpdateReservation(req, res);
       // Floor Plan Editor endpoints
       case 'update-table-position':
         return await handleUpdateTablePosition(req, res);
@@ -89,7 +87,7 @@ module.exports = async (req, res) => {
       default:
         return res.status(400).json({
           success: false,
-          error: 'Invalid action. Use: dashboard, check-in, check-walk-in, seat-party, complete-service, mark-table-clean, update-table-status, update-reservation, cancel-reservation, update-table-position, update-table-properties, link-tables, unlink-tables, delete-table, or create-table'
+          error: 'Invalid action. Use: dashboard, check-in, check-walk-in, seat-party, complete-service, mark-table-clean, update-table-status, cancel-reservation, update-table-position, update-table-properties, link-tables, unlink-tables, delete-table, or create-table'
         });
     }
   } catch (error) {
