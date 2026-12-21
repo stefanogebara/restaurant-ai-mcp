@@ -24,11 +24,14 @@ const BASE = 'https://api.elevenlabs.io/v1/convai';
 const AGENT_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const RECENT_DAYS = 30;
 const KEEP_NAMES = ['seatable orchestrator v2', 'presence companion (twinme)', 'vitoria voz (stevi)', 'seatable multi-restaurant ai'];
+// The demos' shared test agent (_lib/elevenlabs-test-agent.js). Kept by name as
+// well as by app setting, for the time before its id is on Vercel.
+const TEST_AGENT_NAME = 'seatable — teste';
 
 const norm = value => String(value || '').trim().toLowerCase();
 
 function appSettingAgentIds() {
-  return new Set(['ELEVENLABS_AGENT_ID', 'ELEVENLABS_SHARED_AGENT_ID', 'VITE_ELEVENLABS_AGENT_ID']
+  return new Set(['ELEVENLABS_AGENT_ID', 'ELEVENLABS_SHARED_AGENT_ID', 'VITE_ELEVENLABS_AGENT_ID', 'ELEVENLABS_TEST_AGENT_ID']
     .map(name => String(process.env[name] || '').trim()).filter(Boolean));
 }
 
@@ -40,6 +43,7 @@ function appSettingAgentIds() {
 function classifyAgent(agent, tools, ctx) {
   const id = agent.agent_id;
   if (KEEP_NAMES.includes(norm(agent.name))) return { bucket: 'kept_named' };
+  if (norm(agent.name) === TEST_AGENT_NAME) return { bucket: 'kept_test_agent' };
   if (ctx.envIds.has(id)) return { bucket: 'kept_app_setting' };
   if (ctx.linkedIds.has(id)) return { bucket: 'kept_linked' };
   if (ctx.phoneIds.has(id)) return { bucket: 'kept_phone' };

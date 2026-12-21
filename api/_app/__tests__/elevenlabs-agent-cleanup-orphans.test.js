@@ -31,6 +31,10 @@ describe('classifyAgent', () => {
     expect(classifyAgent(agent({ name: 'Seatable Orchestrator v2 copy' }), [tool(GONE)], base).bucket).toBe('orphan');
   });
 
+  test("the demos' shared test agent is kept by name, even before its id is an app setting", () => {
+    expect(classifyAgent(agent({ name: 'Seatable — teste' }), [tool(GONE)], base).bucket).toBe('kept_test_agent');
+  });
+
   test('an agent named in the app settings is kept', () => {
     expect(classifyAgent(agent(), [tool(GONE)], { ...base, envIds: new Set(['agent_test01']) }).bucket).toBe('kept_app_setting');
   });
