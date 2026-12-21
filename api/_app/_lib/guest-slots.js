@@ -18,9 +18,23 @@ const { restaurantTodayHint } = require('./timezone');
  *   slots come back in the order asked. status: ok | restaurant_unavailable | invalid_input | error
  */
 async function checkGuestSlots(restaurantId, partySize, starts) {
+  return askSlots('check_guest_slots', restaurantId, partySize, starts);
+}
+
+/**
+ * The same rule for the host (dashboard create and modify), without the
+ * guest's one-hour notice: public.check_host_slots, decided 21/12/2026. Past,
+ * window, hours, party limit and seats still apply. Same arguments and answer
+ * as checkGuestSlots.
+ */
+async function checkHostSlots(restaurantId, partySize, starts) {
+  return askSlots('check_host_slots', restaurantId, partySize, starts);
+}
+
+async function askSlots(fn, restaurantId, partySize, starts) {
   try {
     const { supabaseAdmin } = require('./supabase');
-    const { data, error } = await supabaseAdmin.rpc('check_guest_slots', {
+    const { data, error } = await supabaseAdmin.rpc(fn, {
       p_restaurant_id: restaurantId,
       p_party_size: partySize,
       p_starts: starts,
@@ -78,4 +92,4 @@ function slotRefusal(status, { timezone, limits = {}, partySize, time } = {}) {
   }
 }
 
-module.exports = { checkGuestSlots, slotRefusal };
+module.exports = { checkGuestSlots, checkHostSlots, slotRefusal };

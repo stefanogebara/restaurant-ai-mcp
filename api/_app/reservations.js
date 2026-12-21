@@ -59,7 +59,7 @@ const { sendReservationModificationEmail, sendReservationConfirmationEmail, send
 // The booking rule (hours, notice, window, party limit), the one every guest
 // channel asks, and the calendar-date check
 const { validateReservationInput, restaurantBookingLimits } = require('./_lib/reservation-validator');
-const { checkGuestSlots, slotRefusal } = require('./_lib/guest-slots');
+const { checkHostSlots, slotRefusal } = require('./_lib/guest-slots');
 
 // Input sanitization
 const { sanitizeStringXSS } = require('./_lib/validation');
@@ -221,15 +221,17 @@ async function refusalMessage(restaurantId, status, { timezone, partySize, time 
 
 /**
  * A new start for the host, asked of the rule every guest channel asks
- * (guest_slot_status, through check_guest_slots): hours per service period,
- * overnight services included, one hour of notice, the restaurant's window
- * and party limit. Seats are the rule's last check and the host is the
- * authority on the room, so a full room ('unavailable') does not refuse.
- * When the rule cannot answer, the host is not blocked.
+ * (guest_slot_rule), through check_host_slots: past, hours per service period,
+ * overnight services included, the restaurant's window and party limit. The
+ * guest's one-hour notice does not apply to the host (decided 21/12/2026: a
+ * phone booking 30 minutes ahead, a late guest pushed by 15 minutes). Seats
+ * are the rule's last check and the host is the authority on the room, so a
+ * full room ('unavailable') does not refuse. When the rule cannot answer, the
+ * host is not blocked.
  * @returns {Promise<string|null>} the refusal message, or null when the host may book
  */
 async function hostSlotRefusal(restaurantId, { date, time, partySize, timezone }) {
-  const rule = await checkGuestSlots(restaurantId, partySize, [`${date}T${time}`]);
+  const rule = await checkHostSlots(restaurantId, partySize, [`${date}T${time}`]);
   const status = rule.ok ? rule.slots[0].status : null;
   if (!rule.ok || status === 'timezone_unavailable') {
     logger.warn('Could not check the booking rule (non-fatal):', { status: rule.ok ? status : rule.status });
