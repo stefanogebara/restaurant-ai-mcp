@@ -11,7 +11,7 @@
  */
 const { buildToolDefinitions } = require('../_services/elevenlabsAgentService');
 const { END_CALL_TOOL, CLIENT_EVENTS } = require('./elevenlabs-call-setup');
-const { AGENT_TTS_MODEL } = require('./elevenlabs-voice-config');
+const { AGENT_ASR, AGENT_TTS_MODEL } = require('./elevenlabs-voice-config');
 const { productionBaseUrl } = require('./elevenlabs-tool-sync');
 
 const BASE = 'https://api.elevenlabs.io/v1/convai';
@@ -69,7 +69,7 @@ function testAgentConfig(toolIds) {
       language_presets: { en: { overrides: {} }, es: { overrides: {} } },
       tts: { voice_id: DEFAULT_VOICE_ID, model_id: AGENT_TTS_MODEL },
       conversation: { turn_timeout: 8, max_duration_seconds: MAX_CALL_SECONDS, client_events: [...CLIENT_EVENTS] },
-      asr: { quality: 'high', provider: 'elevenlabs' },
+      asr: { ...AGENT_ASR },
     },
     platform_settings: {
       overrides: {

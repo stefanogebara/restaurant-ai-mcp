@@ -218,7 +218,8 @@ describe('payload de criação do agente ElevenLabs', () => {
     expect(body.conversation_config.agent.prompt.built_in_tools).toEqual({
       end_call: { type: 'system', name: 'end_call', description: '', params: { system_tool_type: 'end_call' } },
     });
-    expect(body.conversation_config.asr).toEqual({ quality: 'high', provider: 'elevenlabs' });
+    // ElevenLabs removed 'elevenlabs' (Original ASR) on 21/12/2026 and refuses it.
+    expect(body.conversation_config.asr).toEqual({ quality: 'high', provider: 'scribe_realtime' });
   });
 
   it('usa eleven_v4_turbo também quando o idioma é en', async () => {

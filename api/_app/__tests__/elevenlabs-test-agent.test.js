@@ -110,3 +110,14 @@ test('a secret with a trailing line break is trimmed before it reaches a tool he
     expect(tool.tool_config.api_schema.request_headers.Authorization).toBe(`Bearer ${SECRET}`);
   }
 });
+
+test('speech recognition uses scribe_realtime: ElevenLabs refuses the removed elevenlabs provider', () => {
+  const { AGENT_ASR } = require('../_lib/elevenlabs-voice-config');
+  expect(AGENT_ASR.provider).toBe('scribe_realtime');
+  expect(testAgentConfig([]).conversation_config.asr.provider).toBe('scribe_realtime');
+  const fs = require('fs');
+  const path = require('path');
+  for (const file of ['_lib/elevenlabs-test-agent.js', '_services/elevenlabsAgentService.js']) {
+    expect(fs.readFileSync(path.join(__dirname, '..', file), 'utf8')).not.toMatch(/provider:\s*'elevenlabs'/);
+  }
+});
