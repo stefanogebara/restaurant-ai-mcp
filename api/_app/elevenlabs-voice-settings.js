@@ -61,7 +61,7 @@ module.exports = async (req, res) => {
   const adminAction = String(req.query?.action || '');
   if (['admin_language_report', 'admin_language_sync', 'admin_tools_report', 'admin_tools_sync',
     'admin_tools_orphans', 'admin_tools_orphans_delete',
-    'admin_agents_orphans', 'admin_agents_orphans_delete'].includes(adminAction)) {
+    'admin_agents_orphans', 'admin_agents_orphans_delete', 'admin_test_agent'].includes(adminAction)) {
     return handleAdminLanguage(req, res, adminAction);
   }
 
@@ -245,6 +245,7 @@ async function handleAdminLanguage(req, res, action) {
   if (action === 'admin_agents_orphans' || action === 'admin_agents_orphans_delete') {
     return handleAdminOrphanAgents(req, res, action, { key });
   }
+  if (action === 'admin_test_agent') return handleAdminTestAgent(req, res, { key });
   if (action === 'admin_tools_report' || action === 'admin_tools_sync') {
     return handleAdminTools(req, res, action, { key, configs, fetchAgent });
   }
@@ -439,6 +440,35 @@ async function handleAdminOrphanAgents(req, res, action, { key }) {
   } catch (cleanupError) {
     logger.error('[VoiceSettings] admin orphan agents failed:', cleanupError.message);
     return res.status(502).json({ success: false, error: cleanupError.message });
+  }
+}
+
+// admin_test_agent: the demos' one shared test agent (_lib/elevenlabs-test-agent.js).
+// GET reads it back and reports the checks. POST creates it when no id is set,
+// otherwise brings the configured agent back to the expected setup. The tool
+// secret never leaves the server: only its presence is reported.
+async function handleAdminTestAgent(req, res, { key }) {
+  const testAgent = require('./_lib/elevenlabs-test-agent');
+  const secret = process.env.ELEVENLABS_TEST_TOOL_SECRET;
+  const agentId = String(process.env.ELEVENLABS_TEST_AGENT_ID || '').trim();
+  const settings = { secret_set: testAgent.usableSecret(secret), agent_id_set: Boolean(agentId) };
+  try {
+    if (req.method === 'GET') {
+      if (!agentId) return res.status(200).json({ success: true, ...settings, agent: null });
+      const { agent, tools } = await testAgent.readTestAgent({ key, agentId });
+      return res.status(200).json({ success: true, ...settings,
+        agent: { agent_id: agentId, name: agent?.name, ...testAgent.checkTestAgent(agent, tools) } });
+    }
+    if (req.method !== 'POST') return res.status(405).json({ success: false, error: 'Use GET or POST' });
+    if (!settings.secret_set) {
+      return res.status(409).json({ success: false, ...settings, error: 'Add ELEVENLABS_TEST_TOOL_SECRET on Vercel first (32+ characters), then deploy' });
+    }
+    const result = await testAgent.ensureTestAgent({ key, secret, agentId: agentId || undefined });
+    logger.info('[VoiceSettings] admin test agent ensured', { created: result.created, ok: result.ok });
+    return res.status(200).json({ success: true, ...settings, agent: result });
+  } catch (testAgentError) {
+    logger.error('[VoiceSettings] admin test agent failed:', testAgentError.message);
+    return res.status(502).json({ success: false, ...settings, error: testAgentError.message });
   }
 }
 
