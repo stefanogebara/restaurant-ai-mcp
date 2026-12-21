@@ -122,6 +122,23 @@ Limits per token: a cap on messages per hour and per day, and the fast model. Th
 
 At promotion the restaurant gets its own agent, as onboarding does today.
 
+**Result of the spike (21/12/2026): the shared test agent works.** The proof ran in text mode (`scripts/e2e-demo/voz-teste.mjs`) over the same signed WebSocket and the same overrides as the browser button. No spoken call has been made yet, so the audio path is not proven.
+
+| Pass condition | Result |
+|---|---|
+| (a) Each call greets with its own restaurant | Pass. "Obrigado por ligar para Zebrallina Kftz 9931" and "… para Bráz Pizzaria - Pinheiros", each with its own opening hours. |
+| (b) The tools resolve the matching restaurant | Pass. The webhook loaded restaurant 5e432e2f (Zebrallina) for the Zebrallina call and 7cb37c87 (Bráz) for the Bráz call. Bráz's `check_availability` returned real availability for 22/12 at 20:00. |
+| (c) `create_reservation` returns the read-back | Pass. Zebrallina's call read back name, party, date, time and phone, then waited for a yes. No booking was written, because the script stops before the second yes. |
+| (d) Without the secret variable the call fails | Pass, at ElevenLabs. The tool call never leaves ElevenLabs: "Missing required dynamic variable: secret__test_token". The webhook's own refusal (404 without a valid token) is covered by unit tests, not by a live request. |
+
+Faults found and fixed on the way:
+
+- The tool secret pasted on Vercel ended with a line break (`openssl … | pbcopy`). ElevenLabs cannot send such a header and failed every tool call in 2 to 5 ms. Fixed in #410: the server trims the secret. Generate it with `openssl rand -hex 32 | tr -d '\n' | pbcopy`.
+- A test restaurant is seeded with a generic English greeting. The demo call now uses the restaurant's name in its language (#410).
+- ElevenLabs removed the `elevenlabs` speech-recognition provider on 21/12/2026 and refuses an agent update that sends it. Fixed in #411 for the test agent and for new restaurant agents.
+
+Known limit: a literal `Authorization` header is shown in plain text in the ElevenLabs call history. A workspace secret (`secret_id`) would hide it.
+
 ### 5.6 No message leaves a test to a stranger
 
 In test mode, outbound WhatsApp (confirmation, reminder, any template) is sent **only** to the visitor's **verified** phone. A phone is verified when it has **replied** to the first test message of "No meu WhatsApp". Typing a number is not enough: today `demo-send-whatsapp.js:229-236` binds the number as soon as the template is sent, and that changes. The first template to a typed number stays as it is today (one message, rate-limited); until that phone replies, the panel shows "responda no WhatsApp para continuar o teste" and nothing else is sent. For any other number, the send is suppressed, and the panel shows "em produção, a confirmação iria para (número)". E-mail confirmations to guests are suppressed the same way. This rule lives in one place in the send path and has its own test.

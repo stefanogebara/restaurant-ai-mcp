@@ -12,7 +12,7 @@
 const crypto = require('node:crypto');
 const { supabaseAdmin } = require('../_lib/supabase');
 const { CLIENT_EVENTS, END_CALL_TOOL } = require('../_lib/elevenlabs-call-setup');
-const { AGENT_TTS_MODEL } = require('../_lib/elevenlabs-voice-config');
+const { AGENT_ASR, AGENT_TTS_MODEL } = require('../_lib/elevenlabs-voice-config');
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { postCallWebhookOverrides } = require('../_lib/elevenlabs-post-call-config');
 const { buildPersonaPrompt } = require('../_lib/persona-prompt-builder');
@@ -951,7 +951,7 @@ async function createAgent({
             // 'audio' is what a browser call plays; without it the owner's test call was silent.
             client_events: [...CLIENT_EVENTS],
           },
-          asr: { quality: 'high', provider: 'elevenlabs' },
+          asr: { ...AGENT_ASR },
         },
         platform_settings: {
           workspace_overrides: postCallOverrides,

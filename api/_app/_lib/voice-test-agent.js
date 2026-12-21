@@ -13,9 +13,15 @@ const { getRestaurantById } = require('./restaurant-loader');
 const { bearerEquals } = require('./secure-compare');
 
 
+// The value as pasted on Vercel can end with a line break (`openssl ... | pbcopy`
+// copies one). A header cannot carry it, so every reader takes the trimmed value.
+function testToolSecret() {
+  return String(process.env.ELEVENLABS_TEST_TOOL_SECRET || '').trim();
+}
+
 function isTestAgentAuth(req) {
-  const secret = process.env.ELEVENLABS_TEST_TOOL_SECRET;
-  return typeof secret === 'string' && secret.length >= 32 &&
+  const secret = testToolSecret();
+  return secret.length >= 32 &&
     !secret.startsWith('el_whsec_') &&
     secret !== process.env.CRON_SECRET &&
     secret !== process.env.ELEVENLABS_WEBHOOK_SECRET &&
@@ -48,4 +54,4 @@ async function resolveTestRestaurant(req) {
   return restaurant;
 }
 
-module.exports = { isTestAgentAuth, resolveTestRestaurant };
+module.exports = { isTestAgentAuth, resolveTestRestaurant, testToolSecret };

@@ -8,10 +8,15 @@
  * Built by the server because the tool header carries
  * ELEVENLABS_TEST_TOOL_SECRET, which must never be typed into a dashboard.
  * Nothing here returns or logs that secret.
+ *
+ * The header does not hold the secret itself. It points at an ElevenLabs
+ * workspace secret (TOOL_SECRET_NAME) that holds "Bearer <secret>". A literal
+ * header value is shown in plain text in ElevenLabs call history, tool logs
+ * and the tool's JSON view (seen 21/12/2026); a workspace secret is not.
  */
 const { buildToolDefinitions } = require('../_services/elevenlabsAgentService');
 const { END_CALL_TOOL, CLIENT_EVENTS } = require('./elevenlabs-call-setup');
-const { AGENT_TTS_MODEL } = require('./elevenlabs-voice-config');
+const { AGENT_ASR, AGENT_TTS_MODEL } = require('./elevenlabs-voice-config');
 const { productionBaseUrl } = require('./elevenlabs-tool-sync');
 
 const BASE = 'https://api.elevenlabs.io/v1/convai';
@@ -22,17 +27,22 @@ const DEFAULT_VOICE_ID = '21m00Tcm4TlvDq8ikWAM';
 const TEST_TOOL_NAMES = ['get_current_datetime', 'check_availability', 'create_reservation', 'get_wait_time'];
 const TOKEN_VARIABLE = 'secret__test_token';
 const AGENT_ID = /^agent_[A-Za-z0-9]{10,64}$/;
+// The workspace secret the tool header points at. One for the whole workspace.
+const TOOL_SECRET_NAME = 'seatable_test_tool_authorization';
 
 // Same rule as isTestAgentAuth: a secret the webhook would refuse is refused here.
 function usableSecret(secret) {
-  return typeof secret === 'string' && secret.length >= 32 && !secret.startsWith('el_whsec_') &&
+  // No white space anywhere: a header value with a line break cannot be sent.
+  return typeof secret === 'string' && secret.length >= 32 && !/\s/.test(secret) && !secret.startsWith('el_whsec_') &&
     secret !== process.env.CRON_SECRET && secret !== process.env.ELEVENLABS_WEBHOOK_SECRET &&
     secret !== process.env.ELEVENLABS_SHARED_TOOL_SECRET;
 }
 
-function testToolDefinitions(secret, baseUrl = productionBaseUrl()) {
+function testToolDefinitions(secretId, baseUrl = productionBaseUrl()) {
+  if (typeof secretId !== 'string' || !secretId) throw new Error('A workspace secret id is required');
   // restaurantId null: no restaurant_id in any URL. The restaurant comes only from the token header.
-  return buildToolDefinitions(baseUrl, null, secret)
+  // No secret here: Authorization is set below as a pointer to the workspace secret.
+  return buildToolDefinitions(baseUrl, null, null)
     .filter(tool => TEST_TOOL_NAMES.includes(tool.name))
     .map(tool => ({
       ...tool,
@@ -42,7 +52,11 @@ function testToolDefinitions(secret, baseUrl = productionBaseUrl()) {
         // restaurants' get_wait_time points at /api/get-wait-time, which does
         // not know the test token.
         url: `${baseUrl}/api/elevenlabs-webhook?action=${tool.name}`,
-        request_headers: { ...tool.api_schema.request_headers, 'x-test-token': { variable_name: TOKEN_VARIABLE } },
+        request_headers: {
+          ...tool.api_schema.request_headers,
+          Authorization: { secret_id: secretId },
+          'x-test-token': { variable_name: TOKEN_VARIABLE },
+        },
       },
     }));
 }
@@ -68,7 +82,7 @@ function testAgentConfig(toolIds) {
       language_presets: { en: { overrides: {} }, es: { overrides: {} } },
       tts: { voice_id: DEFAULT_VOICE_ID, model_id: AGENT_TTS_MODEL },
       conversation: { turn_timeout: 8, max_duration_seconds: MAX_CALL_SECONDS, client_events: [...CLIENT_EVENTS] },
-      asr: { quality: 'high', provider: 'elevenlabs' },
+      asr: { ...AGENT_ASR },
     },
     platform_settings: {
       overrides: {
@@ -105,7 +119,8 @@ function checkTestAgent(agent, tools) {
   const headersOk = tools.every(tool => {
     const headers = tool?.tool_config?.api_schema?.request_headers || {};
     const url = String(tool?.tool_config?.api_schema?.url || '');
-    return headers.Authorization && headers['x-test-token']?.variable_name === TOKEN_VARIABLE && !/restaurant_id=/.test(url);
+    // A pointer to a workspace secret, never a literal value (shown in call history).
+    return typeof headers.Authorization?.secret_id === 'string' && headers['x-test-token']?.variable_name === TOKEN_VARIABLE && !/restaurant_id=/.test(url);
   });
   const checks = {
     max_call_seconds_180: agent?.conversation_config?.conversation?.max_duration_seconds === MAX_CALL_SECONDS,
@@ -116,6 +131,34 @@ function checkTestAgent(agent, tools) {
     tool_headers: headersOk,
   };
   return { ok: Object.values(checks).every(Boolean), checks, built_in_tools: builtIn, tools: names };
+}
+
+/**
+ * Creates the workspace secret, or replaces its value. Returns its id only.
+ * The stored value is the whole header value, "Bearer <secret>", because the
+ * webhook compares the whole Authorization header.
+ */
+async function ensureToolSecret({ key, secret, fetchImpl = fetch }) {
+  try {
+    return await writeToolSecret({ key, secret, fetchImpl });
+  } catch (err) {
+    // An error body can echo the request (validation errors quote the input).
+    throw new Error(String(err.message).split(secret).join('[secret]'));
+  }
+}
+
+async function writeToolSecret({ key, secret, fetchImpl }) {
+  const value = `Bearer ${secret}`;
+  const listed = await api(fetchImpl, key, 'GET',
+    `/secrets?search=${encodeURIComponent(TOOL_SECRET_NAME)}&include_dependencies=false`);
+  const found = (listed?.secrets || []).find(item => item?.name === TOOL_SECRET_NAME);
+  if (found?.secret_id) {
+    await api(fetchImpl, key, 'PATCH', `/secrets/${found.secret_id}`, { type: 'update', name: TOOL_SECRET_NAME, value });
+    return found.secret_id;
+  }
+  const made = await api(fetchImpl, key, 'POST', '/secrets', { type: 'new', name: TOOL_SECRET_NAME, value });
+  if (!made?.secret_id) throw new Error('ElevenLabs did not return a secret id');
+  return made.secret_id;
 }
 
 async function readTestAgent({ key, agentId, fetchImpl = fetch }) {
@@ -132,8 +175,10 @@ async function readTestAgent({ key, agentId, fetchImpl = fetch }) {
  * a rotated secret reaches the tool headers). Always reads the result back.
  */
 async function ensureTestAgent({ key, secret, agentId, fetchImpl = fetch }) {
+  secret = typeof secret === 'string' ? secret.trim() : secret;
   if (!usableSecret(secret)) throw new Error('ELEVENLABS_TEST_TOOL_SECRET is missing or not usable');
-  const definitions = testToolDefinitions(secret);
+  // The secret is written only after the agent is confirmed (or about to be created).
+  const definitionsWithSecret = async () => testToolDefinitions(await ensureToolSecret({ key, secret, fetchImpl }));
   let id = agentId;
   let created = false;
 
@@ -141,6 +186,7 @@ async function ensureTestAgent({ key, secret, agentId, fetchImpl = fetch }) {
     if (!AGENT_ID.test(id)) throw new Error('ELEVENLABS_TEST_AGENT_ID is not an agent id');
     const { agent, tools } = await readTestAgent({ key, agentId: id, fetchImpl });
     if (agent?.name !== TEST_AGENT_NAME) throw new Error('The configured agent is not the test agent');
+    const definitions = await definitionsWithSecret();
     const byName = new Map(tools.map(tool => [tool?.tool_config?.name, tool.id]));
     const toolIds = [];
     for (const definition of definitions) {
@@ -156,6 +202,7 @@ async function ensureTestAgent({ key, secret, agentId, fetchImpl = fetch }) {
     const { name: _name, tags: _tags, ...config } = testAgentConfig(toolIds);
     await api(fetchImpl, key, 'PATCH', `/agents/${id}`, config);
   } else {
+    const definitions = await definitionsWithSecret();
     const toolIds = [];
     for (const definition of definitions) {
       const made = await api(fetchImpl, key, 'POST', '/tools', { tool_config: definition });
@@ -171,6 +218,6 @@ async function ensureTestAgent({ key, secret, agentId, fetchImpl = fetch }) {
 }
 
 module.exports = {
-  TEST_AGENT_NAME, TEST_TOOL_NAMES, MAX_CALL_SECONDS, TOKEN_VARIABLE,
-  usableSecret, testToolDefinitions, testAgentConfig, checkTestAgent, readTestAgent, ensureTestAgent,
+  TEST_AGENT_NAME, TEST_TOOL_NAMES, MAX_CALL_SECONDS, TOKEN_VARIABLE, TOOL_SECRET_NAME,
+  usableSecret, ensureToolSecret, testToolDefinitions, testAgentConfig, checkTestAgent, readTestAgent, ensureTestAgent,
 };
