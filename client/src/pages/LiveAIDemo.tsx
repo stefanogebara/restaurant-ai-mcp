@@ -370,7 +370,7 @@ export default function LiveAIDemo() {
         <div className="flex items-center gap-4">
           <Link
             to="/demo?preset=italian"
-            className="text-xs text-burgundy hover:text-burgundy/80 transition-colors font-medium"
+            className="text-xs font-medium text-warm-white/85 underline decoration-burgundy decoration-2 underline-offset-4 transition-colors hover:text-warm-white"
           >
             {t('landing.voiceDemo.tryDashboard', 'Try the full dashboard')} &rarr;
           </Link>

@@ -412,7 +412,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
         </div>
         {/* No celular, uma fileira que rola de lado (14 quadrados em 4
             fileiras gastavam a primeira tela inteira); a partir de sm, a grade. */}
-        <div className="-mx-4 flex snap-x gap-1.5 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-7 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 flex snap-x gap-1.5 overflow-x-auto scroll-px-4 px-4 pr-10 pb-1 [mask-image:linear-gradient(to_right,black_82%,transparent)] sm:[mask-image:none] sm:pr-0 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-7 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
           {visibleDates.map((d) => (
             <button
               type="button"
@@ -446,8 +446,8 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
       )}
       {selectedDate && (
         <div className="mb-8">
-          <div className="flex items-baseline justify-between mb-3 gap-3">
-            <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">
+          <div className="mb-3 flex flex-col items-start gap-2 min-[420px]:flex-row min-[420px]:items-baseline min-[420px]:justify-between min-[420px]:gap-3">
+            <div className="whitespace-nowrap text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">
               {t('booking.selectTime')}
             </div>
             {/* Meal-period tabs only render when the day actually has both
@@ -499,7 +499,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
                   disabled={!slot.available}
                   className={`py-3 rounded-[10px] text-sm font-medium border transition-colors ${
                     selectedTime === slot.time
-                      ? 'border-burgundy bg-burgundy/[4%] text-burgundy font-semibold'
+                      ? 'border-deep-charcoal bg-deep-charcoal text-white font-semibold'
                       : slot.available
                         ? 'border-glass-border-input bg-white/60 backdrop-blur-glass-chip text-stone-gray hover:border-muted-stone hover:bg-white/85'
                         : 'border-glass-border-dark bg-transparent text-muted-stone/50 cursor-not-allowed'
@@ -531,7 +531,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
               onClick={() => setPartySize(n)}
               className={`w-12 h-12 rounded-xl border text-[15px] font-medium transition-colors ${
                 partySize === n
-                  ? 'border-burgundy bg-burgundy/[4%] text-burgundy font-semibold'
+                  ? 'border-deep-charcoal bg-deep-charcoal text-white font-semibold'
                   : 'border-glass-border-input bg-white/60 backdrop-blur-glass-chip text-stone-gray hover:border-muted-stone'
               }`}
             >
@@ -544,7 +544,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
               onClick={() => setShowPartySizeInput(true)}
               className={`w-12 h-12 rounded-xl border text-[15px] font-medium transition-colors ${
                 partySize > 7
-                  ? 'border-burgundy bg-burgundy/[4%] text-burgundy font-semibold'
+                  ? 'border-deep-charcoal bg-deep-charcoal text-white font-semibold'
                   : 'border-glass-border-input bg-white/60 backdrop-blur-glass-chip text-stone-gray hover:border-muted-stone'
               }`}
             >
@@ -559,7 +559,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
                 max={restaurant.max_party_size}
                 value={customPartySizeValue}
                 onChange={e => setCustomPartySizeValue(e.target.value)}
-                className="w-20 h-12 rounded-xl border border-burgundy bg-burgundy/[4%] text-burgundy text-center text-[15px] font-semibold focus:outline-none focus:ring-2 focus:ring-burgundy/30"
+                className="w-20 h-12 rounded-xl border border-deep-charcoal bg-white text-deep-charcoal text-center text-[15px] font-semibold focus:outline-none focus:ring-2 focus:ring-deep-charcoal/20"
                 autoFocus
                 onKeyDown={e => {
                   if (e.key === 'Enter') {

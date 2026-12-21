@@ -61,6 +61,10 @@ describe('reserva pública', () => {
     expect(src).not.toMatch(/font-serif[^"'`]*font-(medium|semibold|bold)/);
   });
 
+  it('o horário e o número de pessoas escolhidos não ficam em burgundy (burgundy é ação)', () => {
+    expect(code('components/booking/BookingForm.tsx')).not.toMatch(/border-burgundy bg-burgundy\/\[4%\] text-burgundy/);
+  });
+
   it('o que falta para reservar é texto de apoio, não a caixa âmbar', () => {
     expect(code('components/booking/BookingForm.tsx')).not.toMatch(/bg-amber-50 border border-amber-100/);
   });

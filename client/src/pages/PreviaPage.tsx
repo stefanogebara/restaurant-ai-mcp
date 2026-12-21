@@ -184,7 +184,7 @@ export default function PreviaPage() {
           {/* A coluna da prévia é mais larga que o chat no computador: o chat
               acompanha a coluna em vez de ficar centrado e desalinhado. */}
           <div className="[&>div]:max-w-none">
-            <DemoWhatsAppSim restaurantName={d.name} lang="pt-BR" demoToken={token} />
+            <DemoWhatsAppSim restaurantName={d.name} lang="pt-BR" demoToken={token} compact />
           </div>
           <p className="text-[12px] text-charcoal-dark mt-3 leading-relaxed">
             E na sexta ela confirma sozinha — <b>quem some você descobre antes</b> da mesa ficar vazia.
