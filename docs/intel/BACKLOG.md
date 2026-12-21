@@ -280,6 +280,14 @@ fica só no spike maior (`queueing_config`, acima). **Medir:** 0 quedas para Han
 em 5 simulações de 504 (mock de fetch); log `register_call_retry_count` criado, alimentando
 de quebra o `known_gap` de zero instrumentação de latência de voz.
 
+**Nota 2026-12-21 (não muda veredito nem spike):** o changelog da ElevenLabs de 14/12
+confirma que chamadas em lote via SIP trunk contam destinatários tocando no mesmo teto de
+concorrência do workspace (*"SIP trunk batch calls count ringing recipients toward the
+concurrency limit"*). O Seatable não usa SIP trunk nem batch calls (`grep` vazio em
+`api/_app/`) — opera só por `register-call` via Twilio Media Streams — então o detalhe não
+muda o spike proposto aqui, só confirma que o pool de concorrência é compartilhado entre
+modalidades de chamada dentro do workspace.
+
 ---
 
 ### whatsapp-transbordo-humano — Transbordo humano no canal de hóspede

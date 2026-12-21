@@ -13,343 +13,256 @@
 > mesma coisa que as nove anteriores recomendaram fazer e nenhuma conseguiu:
 > consolida a arqueologia inteira (lida nas sete rodadas anteriores, cujo
 > conteúdo foi reaproveitado aqui, não redescoberto) e cobre a janela
-> completa — `a7225181` (11/09) até `10b3c630` (28/11, `HEAD` de `main`),
-> **291 commits não-merge, 119 PRs mergeados**. Esta é, de longe, a maior
-> janela desta série. **Quando esta rodada for revisada, as PRs #214, #218,
-> #286, #350 e #370 devem ser fechadas sem merge** — cada uma já recomendou
-> isso para a seguinte, e ficou sem ninguém para executar. Reescrito a cada
-> `/intel`. Fonte: o git e o GitHub, não o config.
+> completa — `a7225181` (11/09) até `10b3c630` (28/11, `HEAD` de `main` à
+> época), **291 commits não-merge, 119 PRs mergeados** (nota de 2026-12-21:
+> essa contagem não resiste a uma reconferência — `git log a7225181..10b3c630
+> --oneline --no-merges` devolve 43, não 291; mantida aqui sem correção
+> porque o formato proíbe reescrever histórico, registrada como erro
+> conhecido desta linha). **Quando esta rodada for revisada, as PRs #214,
+> #218, #286, #350 e #370 devem ser fechadas sem merge** — cada uma já
+> recomendou isso para a seguinte, e ficou sem ninguém para executar.
+> Reescrito a cada `/intel`. Fonte: o git e o GitHub, não o config.
 >
 > **Checagem de 2026-12-07, sem reescrita — o git não andou.** `git log
 > 10b3c630..origin/main` devolve zero commits: nove dias sem nenhum push em
 > `main`. A lista de PRs abertos também não mudou, com uma adição: `#380`
 > (`fix(voz-fly): número ilegível não vira mais o número de quem ligou`,
 > aberta 28/11, não-draft, mergeable) segue sem conflito, standalone, não é
-> PR de intel. A arqueologia acima permanece a leitura corrente — esta
-> passada processou só o lado de mercado (ver `INTEL.md`/`BACKLOG.md`) sobre
-> a base de `intel/2026-11-30` (PR #381), em vez de redigitar STATE.md do
-> zero contra o `main` congelado. A recomendação da linha acima — fechar
-> `#214`/`#218`/`#286`/`#350`/`#370` sem merge — segue de pé e agora com um
-> PR extra na mesma situação: esta própria rodada, antes de mesclada.
+> PR de intel. A recomendação da linha acima segue de pé e agora com um PR
+> extra na mesma situação: esta própria rodada, antes de mesclada.
 >
 > **Checagem de 2026-12-14 — o git andou pouco, a cadeia represada cresceu
-> mais uma vez.** `git log 10b3c630..origin/main` agora devolve **dois**
-> commits: `#380` (mergeado em 08/12, era o standalone "mergeable" citado
-> acima) e `#383` (`fix(voz-elevenlabs): a leitura de volta vem do servidor
-> também nos agentes ElevenLabs`, 08/12) — ver detalhe em "O que shipou".
-> Nenhum PR novo fora de intel foi aberto na janela. A fila de PRs abertos é
-> a mesma de 07/12, **mais a própria PR #382** (`intel/2026-12-07`), que
-> também não foi revisada: a cadeia represada passa de seis para **sete**
-> rodadas (`#214`, `#218`, `#286`, `#350`, `#370`, `#381`, `#382`). Esta
-> rodada (branch `intel/2026-12-14`) continua sobre `intel/2026-12-07`, não
-> sobre a `main` congelada — mesma lógica das rodadas anteriores. `#169`,
-> `#165`, `#140` seguem sem nenhuma mudança de estado (`updated_at`
-> idêntico ao da checagem de 30/11); `#90` segue `mergeable: true`,
-> `clean`, 110 dias aberta sem ninguém mesclar. Dependabot `#198`/`#206`/
-> `#216`/`#369` seguem abertos, sem mudança.
+> mais uma vez.** `git log 10b3c630..origin/main` devolveu **dois**
+> commits: `#380` (mergeado em 08/12) e `#383` (`fix(voz-elevenlabs): a
+> leitura de volta vem do servidor também nos agentes ElevenLabs`, 08/12).
+> Nenhum PR novo fora de intel foi aberto na janela. A fila de PRs abertos
+> ganhou a própria PR #382 (`intel/2026-12-07`), também não revisada: a
+> cadeia represada passou de seis para **sete** rodadas (`#214`, `#218`,
+> `#286`, `#350`, `#370`, `#381`, `#382`). Esta rodada (branch
+> `intel/2026-12-14`) continuou sobre `intel/2026-12-07`, não sobre a `main`
+> congelada — mesma lógica das rodadas anteriores.
+>
+> **Checagem de 2026-12-21 — primeira janela com movimento real desde
+> setembro, e a cadeia represada chega a oito.** `git log 10b3c630..
+> origin/main` agora devolve **22 commits não-merge** (32 com merges) — a
+> maior parte entre 19/12 e hoje, três dias de trabalho intenso depois de
+> onze dias quietos (08/12→19/12). A PR #384 (`intel/2026-12-14`) nunca foi
+> revisada: a cadeia represada é agora `#214`, `#218`, `#286`, `#350`,
+> `#370`, `#381`, `#382` e `#384` — **oito rodadas**, dez contando as duas já
+> fechadas informalmente por absorção. Esta rodada (branch
+> `intel/2026-12-21`) continua sobre `intel/2026-12-14`, mesma lógica de
+> sempre, e será a **nona**. Diferente das duas checagens anteriores, desta
+> vez há conteúdo de produto real para registrar — ver "O parágrafo" abaixo,
+> reescrito para cobrir toda a janela 28/11→21/12 com o detalhe que faltava
+> nas duas checagens-ponte.
 
 ## O parágrafo
 
-Onze semanas sem revisão humana do próprio `/intel` é o achado mais caro
-desta rodada — maior que qualquer item de mercado. Por baixo disso, o
-repositório não parou: rodou, aproximadamente em ordem, (1) o piloto do Racha
-na Olímpia e dois rounds de segurança no detector de confirmação de
-indicação (12–30/09); (2) uma auditoria de "verdade na interface" de 14+ PRs
-que fechou com `410` todo endpoint mostrando número sem fonte rastreável —
-risco de churn como probabilidade, projeção de dois anos como receita, DNA
-de cliente vazando entre inquilinos por desenho (11–12/10); (3) duas ondas de
-integridade no WhatsApp — condição de corrida de capacidade e cancelamento
-de reserva de outro hóspede por `reservation_id` sozinho (16–21/10); (4) um
-**vazamento cross-tenant real em produção**, por dois mecanismos
-independentes — `restaurant_id` lido de um campo de JWT editável pelo
-próprio usuário, e uma policy de RLS que abria `agent_conversations`
-(transcrição + telefone de quem ligou) para qualquer autenticado via
-PostgREST direto (#219, 07/11); (5) a fiação de segurança para um número de
-voz **compartilhado entre restaurantes**, construída do zero na mesma
-semana (61 PRs, #220–#284); (6) uma segunda auditoria, pior que a primeira:
-Google e parceiro **nunca reservaram uma vez em produção** — `CreateBooking`
-inseria sem `reservation_id` (sempre falhava) e o webhook de parceiro batia
-numa tabela inexistente (sempre 403) — corrigida unificando todo canal numa
-função Postgres só (`book_guest_reservation`/`mutate_guest_reservation`,
-11–16/11); (7) o ciclo de vida completo do depósito de reserva via Stripe
-Connect, que antes eram três endpoints soltos (18–20/11); (8) uma auditoria
-de latência real em São Paulo que achou o painel a ~10s frio por geografia
-nunca fixada, corrigida movendo funções para `fra1` ao lado do banco
-(21/11); e (9), a maior mudança estrutural da janela: **toda a árvore
-`api/` virou `api/_app/`** — 162 funções serverless consolidadas em
-`api/index.js`, build de ~11 min para 74s (#372, 24/11), seguida em três
-dias por uma migração **forçada** (não escolhida) para a API Realtime GA da
-OpenAI — a beta parou de responder com `beta_api_shape_disabled` — e por um
-incidente real de produção com exposição de dados: a IA lia de volta um
-telefone diferente do que seria salvo, e o WhatsApp de confirmação (código +
-botões) foi entregue a um estranho (#379, 28/11, corrigido com fluxo de
-confirmação em duas chamadas).
+Três dias (19→21/12) depois de onze dias de silêncio total em `main`
+(08→19/12) concentraram quase todo o trabalho da janela: **a unificação da
+regra de reserva em todos os canais** e **a infraestrutura de restaurante de
+teste compartilhado** ("Um restaurante só"), mais uma reforma completa da
+landing page pública para Liquid Glass v2. Os três fios se cruzam porque o
+gatilho de quase todo fix foi o mesmo: rodar a própria aplicação de verdade
+pela primeira vez contra um restaurante de teste, em vez de confiar em
+mock ou em cópias divergentes da regra de horário escritas à mão por canal.
+Isso achou, em sequência, dois bugs de meia-noite (fechamento 00:00–00:30
+virava "-1:00" e recusava toda reserva), duas portas que aceitavam data/hora
+impossível e estouravam 500 em vez de 400, uma rota pública morta
+(`/api/check-availability`, dois jeitos de responder errado — 500 com
+qualquer reserva no dia, "disponível" sem checar nada quando vazio) sem
+nenhum chamador real, uma ação de notas do anfitrião que nunca salvava e
+mexia na reserva errada, e — o mais sério — um caminho onde a IA do chat
+anunciava reserva confirmada sem ter chamado `create_reservation`, e o chat
+de demo vazava o número de telefone fictício do restaurante de teste de
+volta ao visitante como se fosse "o WhatsApp dele". Nenhum desses bugs é
+nova regressão desta janela: todos são defeitos antigos, na maioria desde a
+consolidação de canais de setembro/outubro, que só apareceram porque alguém
+finalmente testou o caminho real.
 
 ## O que shipou
 
-- **Racha-notify deixa de recusar todo alerta de dinheiro** (12/09, três
-  commits no mesmo dia) — a rota só aceitava o schema do aviso de
-  recebedor e devolvia 400 para `reconcile_drift`/`reconcile_heartbeat`
-  (cuja ausência É o alarme), disputa e estorno falho; nenhum alerta de
-  dinheiro do Racha jamais tinha chegado a um humano. Um `200` que pulava
-  os dois canais de entrega também parou de ser lido como "entregue".
-- **Piloto do Racha na Olímpia + detector de confirmação de indicação**
-  (PRs #161, #162, #164) — duas rodadas de ataque adversarial até o
-  detector de "sim" parar de ler negação como confirmação ("não pode
-  chamar", "sim, mas ele não quer"); virou lista FECHADA de mensagens
-  inteiras normalizadas, porque negação não se enumera.
-- **Landing: herói fotográfico em produção** (25/09, `d38c5b5`) — publicado
-  por rota de artefato estático que substitui o `index.html` da raiz,
-  **sem relação com o PR #140** (ainda aberto, implementação React
-  diferente do mesmo herói) — as duas versões coexistem até hoje.
-- **Auditoria de "verdade na interface", 14+ PRs em dois dias** (#173–#197,
-  11–12/10) — padrão único: nenhuma tela mostra número sem fonte
-  rastreável. Os mais sérios: risco de churn exibido como "100% de risco"
-  quando a função é heurística 0–100, não probabilidade; valor futuro
-  projetado por 2 anos sem desconto como se fosse receita (R$ 23.400 para
-  duas visitas); endpoint global de `customer-dna` fechado com 410 — lia
-  `customer_behavioral_profiles` sem `restaurant_id`, vazando DNA de
-  cliente entre restaurantes por desenho; `/api/revenue` legado (colunas
-  que não existem no schema atual) também fechado com 410; paginação de
-  chamadas concatenando `offset`/`limit` como string (segunda página de 50
-  buscava 5.000 linhas); teste de envio de WhatsApp que virava pesquisa a
-  cada clique.
-- **WhatsApp — integridade da reserva, duas ondas** (#201–#205, 16–19/10;
-  #208–#213, 20–21/10) — função Postgres só para service-role serializando
-  admissão por restaurante (fecha condição de corrida de capacidade
-  explorável por retry/replay); as três ferramentas de reserva passam a
-  exigir que o telefone autenticado do remetente bata com o telefone salvo
-  do hóspede (antes, `reservation_id` sozinho autorizava cancelar ou
-  alterar a reserva de **outro** hóspede); paginação do seletor de
-  restaurante do número compartilhado (Meta limita a 10, a primeira versão
-  mandava 19 numa lista só); token da Graph API tirado da URL para o
-  cabeçalho `Authorization`.
-- **Vazamento cross-tenant de voz/chamada, corrigido em duas frentes**
-  (#219, 07/11) — `api/_lib/auth.js` (hoje `api/_app/_lib/auth.js`) parou
-  de confiar em `user_metadata` do JWT, editável pelo próprio usuário, para
-  resolver `restaurant_id`; `public.agent_conversations` tinha RLS
-  habilitado mas com policy liberando leitura a **qualquer** autenticado
-  via PostgREST direto — revogado por completo, leitura só por service-role.
-  Mesma classe de erro do `verify-session.js` registrado em setembro
-  (campo de posse nunca checado), com uma segunda causa independente que
-  aquele não tinha.
-- **Número de voz compartilhado entre restaurantes — toda a fiação de
-  segurança construída numa janela só** (61 PRs, #220–#284, 07–09/11):
-  `shared-voice-binding.js` (novo) e `platform-phone-policy.js` (novo)
-  resolvem qual conversa pertence a qual inquilino numa linha com N
-  restaurantes atrás dela, com reforço progressivo — falhar fechado em
-  posse ambígua de número Twilio, rejeitar auth legada na linha
-  compartilhada, aceitar apelido falado com desambiguação por cidade,
-  reconhecer texto de prévia sem vazar para o restaurante errado, e por
-  fim reservar a linha compartilhada **antes** de procurar inquilino
-  dedicado — a inversão que fechou a ambiguidade original.
-- **Fly: empacotamento e runtime do servidor de voz corrigidos** (#258,
-  08/11) — `fly.toml` apontava para `api/voice-server/Dockerfile`,
-  caminho que não existe, `known_gap` desde agosto. **Fechado.**
-- **A segunda auditoria: Google e parceiro nunca reservaram uma vez em
-  produção** (PR #328, 11/11, reproduzido em Postgres descartável com as
-  funções reais) — portal mudava/cancelava sem checar regra nenhuma; voz
-  ignorava mesa cheia (reproduzido: 12 pessoas em 8 lugares); validador
-  lia horário em UTC e recusava a própria noite por fuso errado; Google
-  `CreateBooking` inseria sem `reservation_id` (coluna `NOT NULL`, sempre
-  falhava); webhook de parceiro procurava a chave numa `public.api_keys`
-  que não existe (403 sempre). **Zero reservas desses dois canais já
-  existiram em produção** — não é regressão, é "nunca funcionou".
-- **Regra única de reserva, por canal** (#328→#349, 11–16/11) —
-  `book_guest_reservation`/`mutate_guest_reservation` travam o restaurante
-  (`FOR UPDATE`) e checam horário, fuso, antecedência (unificada em 1h por
-  canal), limite de grupo e lugares de **todos os canais** antes de
-  inserir ou mudar. Google passa a reservar por essa função com chave de
-  idempotência; parceiro autentica por hash em `restaurant.api_keys` (a
-  tabela que faltava).
-- **Checagem de migração passa a comparar corpo de função SQL, não só
-  tabela** (#336, 14/11) — gatilho real: uma função de confirmação por
-  teclado foi mergeada e nunca aplicada em produção; só o smoke test pegou.
-- **ElevenLabs — limpeza de órfãos, só com prova** (#342–#347) — apagar
-  agente carrega as ferramentas; sincronização passa a comparar as 7
-  ferramentas reais, não só 3.
-- **Depósito de reserva: ciclo de vida completo via Stripe Connect**
-  (#356→#364, 18–20/11, ~240 arquivos) — cotação emitida pelo servidor,
-  autorização vinculada à reserva, captura única na confirmação de
-  no-show (nunca automática — dono confirma o valor), reembolso idempotente
-  com reversão de transfer Connect, fila de liberação em
-  cancelamento/mudança, reconciliação por webhook + revisão periódica de
-  autorizações expiradas. Onde antes só existiam três endpoints soltos da
-  Phase 10 do roadmap.
-- **Latência: funções movidas para `fra1`, ao lado do banco** (#365–#368,
-  21/11) — funções saem de `iad1` (Virgínia, default nunca fixado) para
-  Frankfurt, ao lado do Supabase (`eu-central-1`); ida ao banco cai de
-  ~90ms para ~2ms, medido antes/depois. Mesma leva: 5 chamadas que o
-  painel disparava e descartava, eliminadas; sobreposição de mesas no
-  salão (duas telas com `TABLE_VISUAL_SCALE` divergente) corrigida; menu
-  lateral de 13 itens reduzido a 5 (Hoje/Salão/Recepcionista/Clientes/
-  Ajustes) — **"Marketing" saiu do menu sem registro em
-  `settled`/`known_gaps`**, fica como pergunta no PR.
-- **Uma função: 162 → 1** (#372, 24/11) — toda a árvore `api/` move para
-  `api/_app/` (mantém o padrão `module.exports = async (req, res)`, soma
-  uma linha em `routes.js`); build de ~11 min para 74s. **Mudança
-  estrutural que invalida literalmente todo caminho `api/_lib/`,
-  `api/_services/`, `api/_voice-server/`, `api/cron/` citado em
-  `known_gaps`/`settled`/`BACKLOG.md` — ver "Divergências" abaixo.**
-- **Migração forçada para a API Realtime GA da OpenAI** (#373, 24/11) — em
-  teste de chamada real, a OpenAI fechava toda sessão com
-  `beta_api_shape_disabled`: o backend ainda usava o formato beta
-  (`gpt-4o-realtime-preview`, cabeçalho `OpenAI-Beta`). Agora `gpt-realtime`
-  sem cabeçalho beta, `session.update` em formato GA, transcrição
-  `gpt-4o-transcribe` — **fecha a metade do `known_gap`/DISCUTIR do
-  `whisper-1`** que tocava o caminho Realtime; o caminho REST
-  (`whatsapp-interactions.js`) continua em `whisper-1`. A saudação do
-  restaurante também nunca era usada antes desta correção — cliente ouvia
-  silêncio até falar.
-- **`VOICE_WS_URL` com quebra de linha — toda chamada OpenAI caía em erro
-  técnico, em produção, sem ninguém notar** (#374, 24/11) — variável da
-  Vercel terminava em `\n`; `new URL()` descartava a quebra ao analisar, o
-  roteador comparava o valor bruto, nunca batiam. Corrigido com `.trim()`
-  dos dois lados + teste.
-- **`end_call` no servidor de voz, e a IA espera o "sim" antes de reservar**
-  (#375, #377, #378, 24–26/11) — antes a chamada só terminava por silêncio
-  ou pelo cliente desligar; agora a IA desliga, mas só depois do áudio de
-  despedida tocar.
-- **Telefone discado vira E.164 no servidor Fly, como no ElevenLabs**
-  (#376, 25/11).
-- **Confirmação de WhatsApp entregue a um estranho — corrigido com leitura
-  de volta do valor real, não do que a IA entendeu** (#379, 28/11) —
-  ligação real de 27/11: cliente dita um número, IA lê de volta um número
-  diferente (mas válido), cliente confirma, reserva salva o número errado,
-  **o código de confirmação e os botões Confirmar/Cancelar saem para um
-  terceiro**. Agora `create_reservation` devolve `read_back` (valores que
-  serão salvos, telefone dígito a dígito) numa primeira chamada; só reserva
-  numa segunda chamada com `confirmed: true` e os mesmos valores.
-- **O mesmo buraco, mais dois lados fechados** (#380, #383, 08/12 — única
-  coisa que o `main` ganhou nesta janela) — o #379 cobriu o portão de
-  "ler de volta antes de salvar", mas uma ligação de teste em 28/11 achou a
-  segunda metade do bug: número ilegível (sem DDD, por extenso, com zero de
-  tronco) fazia o servidor Fly trocar em silêncio pelo número de **quem
-  ligou** — risco de reserva e confirmação indo para o número da própria
-  linha do restaurante. `tool-handler.js` passa a responder `invalid_phone`
-  e pedir de novo com DDD em vez de substituir (#380, `voice-phone.js` ganha
-  leitura de zero de tronco, 4 testes novos). Três dias depois, o mesmo
-  padrão apareceu no canal que o #379/#380 não cobriam: os 22 agentes
-  ElevenLabs próprios (mais a linha compartilhada) ainda reservavam com a
-  leitura de volta da própria IA, sem o portão do Fly (#383) —
-  `elevenlabs-webhook.js` agora exige `read_back` + `confirmed: true` nos
-  últimos 15 minutos para os mesmos dados antes de `create_reservation`,
-  guardado em `_lib/readback-store.js` (novo, Redis Upstash com fallback em
-  memória, chave por SHA-256 de restaurante+dados — o agente próprio não
-  manda ID de conversa). Falha do Redis na chamada confirmada abre a reserva
-  mesmo assim, com aviso (falha aberta, registrado, não escondido). Com isso
-  os três canais de voz (Fly/Realtime, ElevenLabs, e o #379 original) agora
-  passam pelo mesmo portão de confirmação — o vazamento de 27/11 tinha três
-  pernas e as três estão fechadas.
+*(Itens de até 28/11 — Racha-notify, piloto da Olímpia, auditorias de
+"verdade na interface" e de Google/parceiro nunca reservando, vazamento
+cross-tenant de voz, linha de voz compartilhada, depósito via Stripe
+Connect, latência fra1, consolidação `api/_app/`, migração forçada
+`gpt-realtime` — ver a versão arquivada deste arquivo em `git log -p
+-- docs/intel/STATE.md` ou no histórico da cadeia de PRs de intel; mantidos
+fora daqui para este arquivo não crescer sem limite, igual ao scroll de
+`INTEL.md`.)*
+
+- **O mesmo vazamento de telefone, mais dois lados fechados** (#380, #383,
+  08/12 — única coisa que `main` ganhou entre 28/11 e 19/12): o #379 (ver
+  janela anterior) cobriu "ler de volta antes de salvar"; uma ligação de
+  teste em 28/11 achou a segunda metade — número ilegível (sem DDD, por
+  extenso, zero de tronco) fazia o servidor Fly trocar em silêncio pelo
+  número de quem ligou. `tool-handler.js` passa a responder `invalid_phone`
+  e pedir de novo (#380). Três dias depois, o mesmo padrão apareceu nos 22
+  agentes ElevenLabs próprios, que ainda reservavam sem o portão do Fly —
+  `elevenlabs-webhook.js` passa a exigir `read_back` + `confirmed: true`
+  nos últimos 15 minutos, guardado em `_lib/readback-store.js` (Redis
+  Upstash com fallback em memória) (#383). Os três canais de voz fecham o
+  mesmo portão de confirmação.
+- **Regra única de reserva, estendida ao anfitrião e às alterações, por
+  todos os canais** (#394→#397→#403→#404, 19–21/12) — criação e alteração
+  pelo anfitrião (`POST /api/reservations?action=create|modify`) e pelo
+  cliente (página, voz, WhatsApp, Google) passam a perguntar à mesma função
+  (`check_guest_slots`/`guest_slot_status`/`book_guest_reservation`/
+  `mutate_guest_reservation`), substituindo cópias em JavaScript escritas
+  por canal. As cópias tinham o mesmo defeito: serviço que passa da meia-
+  noite (ex.: 13:00–00:30) fazia a última mesa virar "-1:00" e recusava
+  **todo** horário, enquanto a lista de horários já oferecia a noite
+  inteira. `validateReservation`, `isBeyondBookingWindow`,
+  `subtractTime`, `getDefaultBusinessHours` saem de circulação — sem mais
+  chamador.
+- **Data ou hora impossível vira 400, não 500, nos três pontos que ainda
+  faltavam** (#395 portal, #403 alteração do anfitrião, #404 importação de
+  parceiro) — `2026-13-01`, `2026-02-30`, `25:99` chegavam ao banco e
+  estouravam cast error como 500 "Could not create reservation"; agora
+  recusados antes de perguntar à regra.
+- **Rota morta removida: `/api/check-availability`** (#391) — dois modos de
+  falha confirmados ao vivo em produção em 20/12: data com qualquer reserva
+  devolvia 500 (lia `r.fields.Status`, campo que não existe desde a saída do
+  Airtable); data sem reserva devolvia "disponível" sem checar horário de
+  funcionamento nem data passada. Nenhum código do app chamava a rota — voz,
+  WhatsApp e página de reserva já perguntam à regra única por outros
+  caminhos. Removida, não corrigida: ligá-la à regra deixaria uma segunda
+  porta pública sem autenticação para uma pergunta que já tem resposta.
+- **Ação de notas do anfitrião removida — nunca funcionou, mexia na reserva
+  errada** (#404) — `POST /api/host-dashboard?action=update-reservation`
+  respondia 200 "atualizado" mas não salvava nada (as 8 colunas de nota não
+  existem em produção) e, por passar o texto da reserva em vez de
+  `{ reservation_id }` para `findReservation`, atualizava a primeira reserva
+  do restaurante na ordenação — não a que o anfitrião estava editando.
+  Nenhuma tela renderiza o botão que chamava isso; removido com os três
+  arquivos que só ele usava.
+- **"Um restaurante só" — infraestrutura de restaurante de teste
+  compartilhado, do zero à prova em produção** (#387→#390→#396→#402→#405,
+  20–21/12, plano em `.claude/plans/2026-12-19-um-restaurante-so/`) —
+  `reservations.is_test`/`is_seed` com gatilho que marca toda reserva de
+  restaurante `is_demo` (ninguém marca/desmarca à mão); `_lib/test-mode.js`
+  como regra única — restaurante real segue sem alteração, restaurante de
+  teste só manda mensagem para o telefone **verificado** do visitante,
+  nunca por e-mail, nunca para o "dono"; 18 arquivos de envio (lembretes,
+  campanhas, briefings, alertas de churn) passam a perguntar antes de
+  mandar. Agente de voz de teste compartilhado na ElevenLabs
+  (`GET /api/demo/voice-session`, público, 3/min, 503 sem env, 404 para
+  token inválido/vencido/de restaurante real), criado e conferido pelo
+  próprio servidor (#405) porque o segredo das ferramentas não pode ser
+  digitado num painel. **Três bugs achados na primeira ligação/chat real
+  contra o motor verdadeiro** (20/12, depois do deploy): sessão do canal
+  `web` era recusada pela regra de escopo (só aceitava `meta`/`twilio`/
+  `waha`); `whatsapp_sessions.restaurant_id` apontava para um registry sem
+  o restaurante de teste, falhando toda mensagem; token malformado
+  devolvia 500 em vez de 404 (#396); o número de teste fictício
+  (`+5500…`) era entregue ao modelo como "o WhatsApp do cliente" e lido de
+  volta ao visitante (#402, corrigido no mesmo dia).
+- **A IA não anuncia mais reserva que não gravou** (#400) — visto em
+  produção em 20/12: depois do "sim" do cliente, o modelo respondeu "Sua
+  reserva foi confirmada!" sem chamar `create_reservation`; nenhuma linha
+  gravada, e em duas execuções seguidas do mesmo roteiro uma gravou e a
+  outra não. Guarda no laço de ferramentas (`conversation.js`): uma
+  resposta que anuncia reserva num turno sem gravação ganha uma rodada
+  corretiva; se insistir, o cliente recebe resposta honesta.
+- **Landing page pública: terceira versão, agora Liquid Glass v2**
+  (#386→#388→#392→#401, 20–21/12) — `/` passa a renderizar
+  `LandingGlass.tsx` (filme de três cortes no herói, cartão de vidro com
+  reserva chegando pelo WhatsApp, rolagem contada por horas), substituindo
+  a versão fotográfica estática publicada em 25/09 (que por sua vez nunca
+  teve relação com o PR #140, ainda aberto desde setembro com uma terceira
+  implementação React do mesmo herói — ver "Divergências"). Motor de vidro
+  WebGL2 próprio em `client/src/vendor/liquid-glass`. Quatro rodadas de
+  revisão de design no mesmo dia (fotos, filme recodificado, anel na mesa
+  escolhida). Mesma leva: marca e barra de navegação únicas em todas as
+  páginas públicas (#398), alinhamento do demo ao painel real — scroll,
+  sidebar, cores, i18n (#399).
 
 ## O que está em voo
 
-- **A cadeia de intel represada — achado central há três rodadas, piorando
-  em vez de se resolver.** `#214`, `#218`, `#286`, `#350`, `#370`, `#381` e
-  agora `#382` seguem abertas, draft, sem merge — sete rodadas. Cada uma já
-  recomendou fechar as anteriores sem merge quando a seguinte fosse
-  revisada; nenhuma foi revisada ainda. Esta rodada (`intel/2026-12-14`) é
-  a oitava da cadeia.
-- **PR #169** (`codex/phone-tenant-safety`, draft, "do not merge") — segue
-  aberta; pode já estar resolvida por correções de telefone/tenant desta
-  janela (#219, shared-voice-binding) — não verificado por nenhuma rodada
-  desde setembro, vale conferir antes de represar de novo.
-- **PR #165** (`codex/platform-insights-redesign`, draft, `dirty`), **PR
-  #140** (herói fotográfico em React, 100+ dias aberto) — sem mudança de
-  estado detectada (`updated_at` idêntico ao de 30/11).
-- **PR #90** (`claude/e2e-racha-quebra-listagem`, não-draft) — `mergeable:
-  true`, `clean`, candidata a merge rápido há **cinco rodadas seguidas**
-  (desde 26/10), 110 dias aberta, sem bloqueio declarado.
-- **Dependabot:** `#198`, `#206`, `#216`, `#369` seguem abertos sem merge,
-  sem mudança de estado nesta janela.
-- **Eval do Manager AI** (20 casos, PR #99) e **G5 — onboarding em
-  conversa** seguem intocados desde setembro.
-- **"Legacy-link cutover checks" do #359** — corpo do PR cita isso como
-  "tracked separately" sem PR/issue correspondente encontrado; TODO solto.
+- **A cadeia de intel represada — nove rodadas agora, incluindo esta.**
+  `#214`, `#218`, `#286`, `#350`, `#370`, `#381`, `#382` e `#384` seguem
+  abertas, draft, sem merge. Cada uma recomendou fechar as anteriores
+  quando a seguinte fosse revisada; nenhuma foi revisada ainda. Esta
+  rodada (branch `intel/2026-12-21`, continua sobre `intel/2026-12-14`,
+  não sobre a `main` congelada) é a nona.
+- **PR #405** (`feat(voz): o servidor cria e confere o agente de teste dos
+  demos`) — aberta 21/12, não-draft, `mergeable: true`, `clean`. É a peça
+  final visível do plano "Um restaurante só"; parece pronta para revisão
+  normal, não represamento.
+- **PR #140** (herói fotográfico em React, aberta desde 06/09, 106 dias) —
+  provavelmente obsoleta agora: a landing pública já passou por **duas**
+  implementações depois dela (estática de 25/09, e agora `LandingGlass.tsx`
+  via #386, ambas sem relação de código com o #140). Vale confirmar e
+  fechar em vez de carregar pela quinta rodada seguida sem mudança de
+  estado — registrado como pergunta em "Divergências", não fechado aqui.
+- **PR #169** (`codex/phone-tenant-safety`, draft) e **PR #165**
+  (`codex/platform-insights-redesign`, draft) — sem mudança de estado
+  nesta janela (`updated_at` de outubro).
+- **PR #90** (`claude/e2e-racha-quebra-listagem`) — `mergeable: true`,
+  `clean`, candidata a merge rápido há **seis rodadas seguidas** (desde
+  26/10), agora 117 dias aberta, sem bloqueio declarado.
+- **Dependabot:** `#198`, `#206`, `#216`, `#369` seguem abertos sem
+  mudança de estado (`updated_at` de 30/11, antes desta janela).
+- **Eval do Manager AI** (PR #99) e **G5 — onboarding em conversa** seguem
+  intocados desde setembro.
 
 ## O que morreu
 
-- Três endpoints legados fechados com `410` na auditoria de 11–12/10:
-  `/api/revenue` (colunas inexistentes no schema atual), `customer-dna`
-  global (vazava DNA de cliente entre restaurantes por desenho), rota
-  legada de tendências LTV bienal.
-- **Não morreu, moveu:** toda a árvore `api/_lib/`, `api/_services/`,
-  `api/_voice-server/`, `api/cron/` etc. agora vive sob `api/_app/`
-  (#372, 24/11). Nenhum arquivo foi removido — todo caminho citado em
-  `known_gaps`/`settled`/`BACKLOG.md` de antes de 24/11 está um nível
-  abaixo do que o texto diz.
+- **`/api/check-availability`** (#391) — rota pública sem chamador real,
+  quebrada em produção de duas formas (500 com reserva no dia, falso
+  "disponível" sem reserva). Removida com o módulo próprio
+  (`availability-calculator.js`), dois testes, a entrada em `routes.js`, o
+  bloco em `docs/openapi.yaml` e menções em dois scripts antigos.
+- **A ação de notas do anfitrião** (#404) — nunca funcionou (200 que não
+  salvava nada) e mexia na reserva errada; removida com a tela e os três
+  arquivos que só ela usava.
+- **As cópias em JavaScript da regra de reserva por canal** (#394, #397) —
+  `validateReservation`, `isBeyondBookingWindow`, `subtractTime`,
+  `getDefaultBusinessHours` saem de circulação. Toda checagem de horário,
+  aviso, janela e limite de grupo agora vive só na função Postgres única.
 
 ## Áreas quentes
 
-`api/_app/_lib/shared-voice-binding.js` + `platform-phone-policy.js` (linha
-de voz compartilhada entre restaurantes — desenho estruturalmente frágil,
-reforçado incrementalmente, não resolvido na raiz); as duas funções Postgres
-`book_guest_reservation`/`mutate_guest_reservation` (ponto único de verdade
-para toda reserva, de todo canal — qualquer regressão aqui regride
-simultaneamente voz, WhatsApp, portal, Google e parceiro); a cadeia de
-depósito Stripe Connect inteira (dinheiro do dono saindo errado é o pior
-caso); `api/_app/_voice-server/backends/openai-realtime.js` (GA ainda
-recente, 24/11, pouco tempo de produção); `api/index.js` + `api/_app/
-routes.js` (ponto único de roteamento de toda a API agora).
+`api/_app/_lib/db/` + `shared/reservation-contract.cjs` + as funções
+Postgres `check_guest_slots`/`guest_slot_status`/`book_guest_reservation`/
+`mutate_guest_reservation` (ponto único de verdade para toda regra de
+horário, agora também para criação/alteração pelo anfitrião — qualquer
+regressão aqui regride simultaneamente painel, voz, WhatsApp, portal e
+Google); `api/_app/_lib/test-mode.js` + `reservations.is_test` (infra nova,
+atravessa 18 arquivos de envio — qualquer furo aqui manda mensagem real a
+visitante de restaurante de teste, ou pior, dado de teste contamina
+métrica/billing de restaurante real); `scripts/auditoria-reservas/` (o
+harness de reprodução r1…r17 que achou a maioria dos bugs desta e das duas
+últimas janelas — vale rodar a suíte inteira, não só o caso novo, antes de
+qualquer mudança futura na regra de reserva); a landing pública
+(`client/src/landing/glass/`, quatro revisões em dois dias — ainda em
+movimento, não estabilizou).
 
 ## Divergências com o config
 
-1. **Verificado e corrigido onde importava: `intel.config.json` já usa
-   `api/_app/` em todo `known_gap` que cita caminho de arquivo — alguém (uma
-   PR não-intel, provavelmente o próprio #372 fazendo find-replace em todo o
-   repo) já varreu o config. O que ficou atrás, e é esperado pelo formato
-   (`references/format.md` proíbe reescrever histórico): as âncoras `Toca:`
-   em `BACKLOG.md` e as citações de arquivo em `INTEL.md` seguem com
-   caminho pré-24/11 (`api/_lib/`, `api/_services/`, `api/_voice-server/`,
-   `api/cron/`, `api/square.js`, `api/events.js`, `api/event-checkout.js`
-   etc., sem `api/_app/`) em todo item escrito antes de #372 — confirmado
-   por grep, nenhum arquivo deixou de existir, só mudou de prefixo. Ao
-   promover ou revisitar qualquer um desses itens (`whatsapp-transbordo-
-   humano`, `elevenlabs-payload-snapshot`, `twilio-bulk-lembretes`,
-   `ucp-catalogo-legivel`, `identidade-reserva-externa`, `tool-evento-
-   privado`, e os DISCUTIR que citam `tool-handler.js`/`ai-client.js`/
-   `manager-agent.js`/`channels/*-adapter.js`), ler o caminho com
-   `api/_app/` na frente — não é reescrita do histórico, é tradução para
-   quem for implementar.
-2. **`fly.toml` apontando para caminho de build inexistente** — `known_gap`
-   desde agosto, **confirmado fechado** em #258 (08/11). Remover do
-   `known_gaps` na próxima edição.
-3. **Dois motores de voz divergindo em `gpt-4o-realtime-preview` hardcoded**
-   — atualizado pela metade: o motor OpenAI Realtime migrou para
-   `gpt-realtime` GA (forçado pela OpenAI, não por escolha) e transcrição
-   `gpt-4o-transcribe`, em #373 (24/11). O `known_gap` persiste só na
-   comparação ElevenLabs-vs-OpenAI em si (VAD ainda hardcoded do lado
-   OpenAI, instrumentação ainda zero) — atualizar o texto para refletir que
-   o modelo específico mudou.
-4. **`whisper-1` em dois lugares** (DISCUTIR 10/15 aberto) — confirmado: o
-   caminho Realtime fechou (`gpt-4o-transcribe`, via #373); o caminho REST
-   (`api/_app/_lib/whatsapp-interactions.js`, 3 consumidores) continua em
-   `whisper-1`, sem mudança. Reduz o item de dois caminhos para um.
-5. **`customer_history`/no-show ainda não repontado para `customer_ltv`** —
-   confirmado sem mudança (`grep` por `customer_ltv` em `_ml`/
-   `batch-predict.js` não acha nada); segue decisão de produto pendente,
-   não bug.
-6. **Resíduo CARTESIA** (`.env.example`, `PrivacyPolicy.tsx`) — confirmado
-   sem mudança.
-7. **Square descarta o catálogo** (`handleCatalogSync` grava só
-   `menu_items_synced` como contagem) — confirmado sem mudança; o spike
-   `ucp-catalogo-legivel` do `BACKLOG.md` permanece 100% válido e não
-   iniciado.
-8. **PersonaPlex não implementado** (`ws-server.js` lança o erro) —
-   confirmado sem mudança.
-9. **`CLAUDE.md`** — a seção "One serverless function (since 2026-11-24)"
-   e a estrutura `api/_app/` já descrevem corretamente o pós-#372; parece
-   ter sido atualizado junto com o PR. A tabela de cron jobs **ainda lista
-   caminhos diretos** (`/api/cron/check-late-reservations` etc.) — a
-   divergência registrada em setembro (crons já roteiam por `/api/cron/
-   run?job=` desde o #135) persiste, confirmado por grep nesta rodada.
+Nenhuma linha de `bets`/`settled`/`known_gaps` foi tocada nesta janela por
+decisão de julgamento. `known_gaps` não precisa de edição mecânica nova —
+nenhum arquivo citado neles foi tocado pelos commits desta janela (`square.js`,
+PersonaPlex, CARTESIA, `customer_history`/no-show, `external-booking-webhook.js`,
+`tool-handler.js` de evento/takeout, roteamento hardcoded de WhatsApp —
+todos confirmados sem mudança por `git diff --name-only` contra o diff
+inteiro da janela).
 
 **De julgamento, para o PR (nenhuma decidida sozinha):**
-1. A remoção de "Marketing" do menu lateral (#368, 21/11) — decisão
-   deliberada (campanhas migram para o Manager AI?) ou corte que precisa
-   de rota alternativa? Sem registro em `settled`/`known_gaps`.
-2. O "legacy-link cutover" do #359, sem PR/issue correspondente.
-3. **A cadeia de intel represada em si, agora com sete PRs** — fechar
-   #214/#218/#286/#350/#370/#381/#382 sem merge é a recomendação de dez
-   rodadas seguidas; falta alguém
-   confirmar e executar.
+1. **PR #140 parece obsoleta** — a landing pública já foi substituída duas
+   vezes desde que ela foi aberta (25/09 estática, 20/12 Liquid Glass via
+   #386), sem nenhuma das duas usar o código dela. Fechar sem merge, ou
+   ainda tem algo nela que vale resgatar?
+2. **A contagem "291 commits" do checkpoint de 2026-11-30 está errada**
+   (confirmado nesta rodada: `a7225181..10b3c630` tem 43 commits não-merge,
+   não 291) — mantida no texto por não reescrever histórico; registrando
+   aqui para quem for revisar a PR não propagar o número errado.
+3. **A cadeia de intel represada em si, agora com oito PRs e esta fazendo a
+   nona** — fechar `#214`/`#218`/`#286`/`#350`/`#370`/`#381`/`#382`/`#384`
+   sem merge é a recomendação de onze rodadas seguidas; falta alguém
+   confirmar e executar. Dado o volume de trabalho de produto que já
+   passou por cima dessas branches congeladas (toda a consolidação
+   `api/_app/`, o depósito Stripe Connect, "Um restaurante só"), qualquer
+   uma delas que for mesclada sem rebase vai conflitar pesado — a
+   recomendação prática é fechar todas as oito sem tentar resgatar, e
+   revisar só esta.

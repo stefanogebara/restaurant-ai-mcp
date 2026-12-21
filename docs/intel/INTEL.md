@@ -56,6 +56,8 @@
 
 **Atualização 2026-12-14 — promovido a PROTOTIPAR: o prazo da próxima migração forçada não é mais abstrato, são 37 dias.** Reaberta a tabela oficial de deprecações da OpenAI (`developers.openai.com/api/docs/deprecations`): `gpt-realtime`/`gpt-4o-realtime` — o modelo para o qual `openai-realtime.js:19` migrou forçadamente em 24/11 (#373) — desliga em **2027-01-20** (aviso original de 20/07), substituto `gpt-realtime-2.1`. Um modelo-irmão, `gpt-realtime-2`, foi anunciado deprecado em 01/12 (desligamento 01/06/2027), mas não se aplica — o repo roda `gpt-realtime` puro, não a variante `-2`. A troca de modelo é, pelas evidências disponíveis (doc oficial + busca na comunidade), majoritariamente substituição de string em `session.update`, sem diferença de payload documentada — e já existe guarda de teste (`api/_app/__tests__/openai-realtime-backend.test.js`) para travar a mudança. Isto funde-se a este item (mesmo mecanismo: OpenAI trocando contrato de API sob o produto sem aviso dentro deste pipeline) e é promovido a `BACKLOG.md#openai-realtime-model-sunset` como spike de 4h com prazo fixo — ver `BACKLOG.md` e o ponteiro em "Fila de trabalho". **Pergunta concreta, com prazo:** `gpt-realtime` desliga em 20/01/2027 — 37 dias a partir de hoje — vale priorizar o spike de troca para `gpt-realtime-2.1` ainda esta semana (e aproveitar as 3 ligações de teste do spike como primeira medição real de latência/barge-in, o `known_gap` que nenhum dos dois motores de voz tem hoje), ou esperar e arriscar outro `beta_api_shape_disabled` em produção como em 24/11?
 
+**Atualização 2026-12-21 — a ElevenLabs corrige, sem aviso prévio dentro deste pipeline, o bug exato que o known_gap de turn-taking nunca teve como flagrar.** O changelog de 14/12 ([ElevenLabs](https://elevenlabs.io/docs/changelog/2026/12/14)) lista, na seção Fixes de ElevenAgents, texto literal: *"The seven-second turn fallback no longer counts agent playback, so agents stop replying while the caller is mid-sentence."* — até esta correção, o tempo de reprodução da própria fala do agente contava para o cronômetro de 7s do fallback de turno, podendo fazer o agente retomar/falar por cima do usuário ainda em fala. É exatamente o campo que `api/_app/_services/elevenlabsAgentService.js:949` configura (`turn_timeout: 8`, travado por `api/_app/__tests__/elevenlabs-agent-create-payload.test.js:207`) para todo agente — inclusive os que atendem ligação telefônica nativa via `api/_app/twilio-voice-connect.js`. A correção é automática (sem opt-in, sem migração de payload) e, por ser do lado da plataforma, não há como o Seatable medir se mudou algo nas próprias chamadas — reforça, com exemplo concreto e datado, a urgência da instrumentação de latência/barge-in já discutida em 30/11. Duas mudanças adicionais do mesmo changelog, mais fracas e sem presença de código no repo (`grep` vazio em `api/_app/`): `interruption_ignore_terms` passa a casar em qualquer script com presets para 97 idiomas, sem número de teste; e uma guardrail paga ($0,02/checagem) detecta voz sintética vs. humana, incompatível com zero-retention/encryption. Uma quarta mudança (SIP trunk batch calls contando no teto de concorrência do workspace) não toca o repo (zero SIP trunk/batch calls em uso) — anotada em `BACKLOG.md#elevenlabs-queueing`, sem mudar aquele veredito. **Pergunta, sem mudar o score:** vale abrir agora o mínimo de log de latência/barge-in no caminho Twilio→ElevenLabs, usando esta correção como marco de "antes/depois", ou esperar o spike de convergência de protocolo com a OpenAI Realtime para instrumentar os dois motores de uma vez?
+
 ---
 
 ### [DISCUTIR 10/15] A partir de 01/10 não sobra caminho gratuito no WhatsApp
@@ -304,6 +306,148 @@ semana seguida sem rate card oficial, e sem mudança na pergunta de negócio já
 
 ---
 
+**Absorvido em 2026-12-21 — décima semana, e a doc-mãe muda de verbo pela primeira vez, mas ainda sem número.** Reabri `developers.facebook.com/documentation/business-messaging/whatsapp/pricing/non-template-messages` hoje e extraí texto literal: pela primeira vez a página afirma, como fato consumado, *"To-be rates for service messages becoming effective October 1, 2026 are now published as of September 1, 2026"* e *"To-be rates for service messages are now published"* — ao lado da mesma frase-promessa de sempre ("Meta will announce and publish the rates... by September 1, 2026"), ainda presente, sem remoção. As duas frases convivem na mesma página. O link por trás de "now published" aponta para a âncora `#updates-to-rate-cards` da página-mãe de pricing, que por sua vez lista por nome (sem renderizar `href`) três arquivos — "BRL list rates" (CSV), "BRL volume tiers" (CSV), "BRL rates and volume tiers" (PDF), todos para vigência 01/10/2026 — mais um quarto arquivo novo, "BRL rates effective Jan. 1, 2027" (.xlsx), sob "Future updates to pricing and rates". Um scout desta mesma rodada (modalidade plataforma) cruzou esse arquivo de janeiro com cobertura de terceiro (GoHighLevel) que afirma a atualização de 01/01/2027 tocar só Índia, Indonésia e Colômbia — Brasil ficaria de fora dela, o que não muda nada sobre a rodada de 01/10, ainda sem número. Não consegui extrair o `href` real de nenhum dos quatro arquivos (WebFetch não devolve atributos de link, só texto e âncora) — tentar abrir via `business.whatsapp.com/products/platform-pricing#rates` redireciona (301) para `whatsappbusiness.com/products/platform-pricing/`, domínio com aparência oficial (branding Meta, © 2026 WhatsApp Business, linka de volta para developers.facebook.com) mas que também não renderiza preço nenhum. **Décima semana seguida sem rate card BRL legível por este pipeline; score mantido em 10.** A pergunta de negócio não mudou: alguém com acesso ao BSP (que recebe o CSV antes da doc pública, hipótese registrada desde 01/09 e nunca confirmada nem desmentida) consegue abrir esses quatro arquivos diretamente?
+
+---
+
+### [DISCUTIR 9/15] O agregador virou copiloto de operação do dono
+**Data:** 2026-08-24, movido de volta para "Em aberto" em 2026-12-21 · **Eixos:** P2 A2 D2 E1 L2
+**Fonte original:** [release da Delivery Hero (EQS), 13/ago](https://www.eqs-news.com/news/corporate/delivery-hero-launches-agentic-ai-assistant-to-help-local-shops-and-restaurants-grow-faster/7fec4e44-4d65-4f45-9ed7-ec935776b0f7_en)
+
+**Nota de bookkeeping:** este item foi arquivado por idade em 2026-09-21 (28 dias sem decisão), mas seguiu recebendo atualizações reais de rodadas seguintes (23/11, 14/12) sem nunca voltar para "Em aberto" — um item vivo preso na seção errada por dez semanas. Movido de volta agora, mecanicamente, sem reavaliar score.
+
+**O que é:** agente no WhatsApp do dono que lê desempenho e devolve recomendação — e, se
+aprovado, **o próprio agente aplica a mudança na plataforma**. 40 mil parceiros hoje, alvo
+de ~1,5 milhão.
+
+**Por que tocava este projeto:** o Manager AI daqui hoje só aconselha — `MANAGER_TOOLS` tem
+uma ferramenta de leitura (`compare_periods`); o branch de `tool_use` já está escrito,
+esperando ferramenta de escrita.
+
+**O que a fonte não prova:** os +15% de pedidos citados não têm baseline nem controle; a
+Delivery Hero não opera no Brasil sob marca própria — a ameaça é indireta, via o acionista
+comum Prosus/iFood.
+
+**A pergunta que ficou sem resposta:** o copiloto vira feature de retenção embutida ou
+continua SKU cobrável? Vale abrir ferramentas de escrita no `manager-agent` com passo de
+aprovação, virando o `claim-linter` em portão de ação?
+
+**Atualização 2026-11-23 — segundo sinal convergente, agora de dentro de um POS: Square leva
+o "Managerbot" a GA como Squaremates (CLI + MCP).** Mesmo padrão exato — agente propõe
+(reengajar cliente inativo, montar escala), dono aprova, agente executa — confirmado em
+texto da própria Square ("the agent proposes actions and solutions, while the user makes the
+final decisions"). Fonte primária (press release) devolveu 429 e o veículo QSR citado deu 403
+em duas tentativas cada — mesmo bloqueio de G1 já registrado no Managerbot beta (`seen.jsonl`)
+— por isso o item isolado travaria em REGISTRAR, mas funde-se aqui por ser o mesmo movimento,
+com o score do item maior preservado (9). Já são **dois sinais independentes** (agregador de
+delivery, POS americano) convergindo no "propõe → aprova → executa", e o `manager-agent.js`
+segue com uma única ferramenta, de leitura (`compare_periods`); o claim-linter (guardrail para
+ação autônoma) só existe hoje em `api/_lib/prospecting/` (Olímpia), sem equivalente aqui.
+**Pergunta atualizada:** com agregador E POS convergindo no mesmo padrão, isso já é piso de
+categoria, não diferencial de ninguém — vale abrir uma primeira ferramenta de escrita no
+`manager-agent.js` (ex.: campanha de reengajamento sobre `customer_ltv`) com aprovação
+explícita no chat, ou o Manager AI do Seatable segue deliberadamente só-leitura por mais um
+ciclo?
+
+**Atualização 2026-12-14 — terceiro e quarto setores convergem: rede de fidelidade e um segundo
+agregador.** Em 12 dias (05–17/11) mais dois setores entraram no mesmo padrão. **Bilt
+Neighborhood OS** (10/11, [newsroom.biltrewards.com](https://newsroom.biltrewards.com/introducing-bilt-neighborhood-os),
+fonte primária) conecta reserva/POS/pagamento/CRM que o negócio já usa (parceiros: OpenTable,
+Grubhub, Adyen, Shift4, Verifone, Clover/Fiserv) e roda "Bilt AI Agents" por cima para reserva,
+atendimento e marketing — reivindica 2M+ "ações reais" em 29 mil negócios em 30 dias, 91% sem
+intervenção humana, sem metodologia publicada nem auditoria. A **Uber Eats**, no seu primeiro
+evento de merchant ("Delivered", 17/11, via [NRN](https://www.nrn.com/restaurant-technology/uber-eats-partners-with-owner-to-offer-ai-generated-websites) —
+a newsroom oficial da Uber checada não reflete ainda o anúncio), lançou o "Merchant Assistant"
+(chat de IA para análise de vendas/promoções) e uma parceria NOVA com a Owner.com para sites
+gerados por IA grátis — distinta da rodada Série D de US$240M da Owner.com, já registrada como
+item aberto separado (31/08). Um quarto logo, a **Gett** ("First Party Everywhere", 05/11, +40
+mil restaurantes — não confundir com a Gett de ride-hailing israelense), é mecanismo diferente:
+rede de roteamento de pedido para canal próprio via assistente de IA/TV/social, sem o "propõe→
+aprova→executa" — não funde aqui, encosta em `BACKLOG.md#ucp-catalogo-legivel` como segunda
+confirmação daquela tese. Com quatro categorias de player tendo embarcado no mesmo mecanismo em
+~3 meses, `manager-agent.js` segue com `MANAGER_TOOLS` de uma ferramenta só, de leitura
+(`compare_periods`); o branch `tool_use` existe (linhas 581/612/726) mas sem tool de escrita,
+aprovação, ou claim-linter equivalente ao da Olímpia. **Pergunta atualizada:** com quatro
+setores diferentes convergindo no mesmo padrão em três meses, abrir a primeira ferramenta de
+escrita (ex.: campanha de reengajamento sobre `customer_ltv`, com aprovação explícita no chat)
+deixou de ser aposta e virou alcançar o piso da categoria — vale priorizar isso no próximo
+ciclo, ou o Manager AI do Seatable segue deliberadamente só-leitura?
+
+**Atualização 2026-12-21 — um quinto sinal aparece, mas não funde: SpotOn Sam ainda não executa nada.** A SpotOn lançou Sam ([spoton.com/ai](https://www.spoton.com/ai/), 17/11), primeiro agente de IA da suíte SpotOn Intelligence — responde o dono em linguagem natural sobre vendas, mão-de-obra, compras e custo, cruzando dado próprio com clima/eventos locais/reviews. A própria página da SpotOn admite que "agentic capabilities" (executar, não só responder) seguem no roadmap, sem data firme. Por não compartilhar o mecanismo central deste item (propõe→aprova→**executa**), Sam não se funde aqui — vira item próprio, `[DISCUTIR 9/15]` logo abaixo, porque o gargalo que ele expõe no Seatable é mais fino (amplitude de pergunta respondível pelo Manager AI) que o gargalo de escrita que este item já rastreia. Score deste item mantido em 9, sem mudança.
+
+---
+
+### [DISCUTIR 9/15] SpotOn lança Sam — e expõe que o Manager AI daqui só sabe responder sobre reserva
+**Data:** 2026-12-21 (lançamento 2026-11-17) · **Fonte:** [spoton.com/ai](https://www.spoton.com/ai/) (press release original, BusinessWire, bloqueou com 403; espelho completo em [Webull](https://www.webull.com/news/15939737344197632)) · **Eixos:** P2 A2 D2 E1 L2
+
+**O que é:** Sam é o primeiro agente de IA da SpotOn (POS americano), parte da suíte SpotOn
+Intelligence. O dono pergunta em linguagem natural — dashboard, app ou SMS bidirecional,
+inglês/espanhol — sobre vendas, mão-de-obra, compras e custos, e recebe relatório, forecast
+ou recomendação, cruzando dado próprio (POS/KDS/labor/hóspede) com clima, eventos locais e
+reviews. A própria página admite que "capacidades agênticas" (executar, não só responder)
+seguem no roadmap, sem data firme — hoje Sam só aconselha. Único número de uso real (não de
+caso isolado): ~5 conversas/mês por cliente SpotOn, 17%+ por SMS; o resto é um case único
+(Weinberger's Deli, Texas, US$124 mil economizados, autodeclarado, sem auditoria).
+
+**Por que toca este projeto:** `api/_app/_lib/manager-agent.js` define `MANAGER_TOOLS` com
+**uma** ferramenta, `compare_periods`, de leitura, escopada a reserva/cover. O Seatable já
+calcula mão-de-obra (`api/_app/_services/staffingService.js` + `staffing-forecast.js`) e
+receita projetada (`api/_app/revenue-stats.js`) — mas nenhum dos dois é exposto como tool
+consultável pelo Manager AI; o forecast de staffing só entra como bloco de texto fixo (3 dias)
+no system prompt via `restaurantSnapshot.js`, não como algo que o dono possa perguntar
+livremente ("por que meu custo de mão-de-obra subiu essa semana?"). É um gargalo mais fino e
+ainda não registrado que o já aberto no item "O agregador virou copiloto" (que é sobre falta
+de ferramenta de **escrita** — este é sobre amplitude de **leitura**).
+
+**O que a fonte não prova:** o número de impacto (US$124 mil) é case único escolhido pela
+própria SpotOn, sem metodologia; o número de uso agregado (~5 conversas/mês) não tem amostra.
+"SpotOn Intelligence" mistura várias ferramentas (Profit AI, AI P&L, menu assistant) sob o
+mesmo guarda-chuva sem atribuir resultado a Sam especificamente.
+
+**A pergunta:** hoje `restaurantSnapshot.js` já injeta `staffing_forecast` como texto fixo no
+prompt, e `revenue-stats.js` existe mas nem chega ao Manager AI. Vale abrir um spike para
+transformar `staffingService`/`revenue-stats` em tools de leitura do `manager-agent.js` (mão-
+de-obra, custo, receita) antes de discutir a tool de escrita já em aberto no item do
+agregador, ou isso é só mais um sinal de mercado sem prioridade agora?
+
+---
+
+### [DISCUTIR 9/15] Fim da escala 6x1: primeira semana real, e o staffing-forecast não modela jornada legal
+**Data:** 2026-12-21 · **Fonte:** [Brasil 61, 18/12](https://brasil61.com/n/bares-e-restaurantes-lutam-para-reorganizar-equipes-apos-fim-da-escala-6x1-bras2617648) · **Eixos:** P1 A2 D3 E1 L2
+**Supersede o Radar de 2026-12-07** (item Band/21% SP, REGISTRAR 7/15, linha preservada abaixo sem edição — pré-vigência, pesquisa de intenção).
+
+**O que é:** a EC 141/2026 (42h semanais; 40h a partir de 16/12/2027) entrou em vigor em
+16/12/2026. Primeiro caso concreto pós-vigência: o restaurante UNV (Brasília) trocou turnos
+únicos de almoço/jantar com dobra de fim de semana por três turnos rotativos com folga
+variável, e perdeu funcionários que não se adaptaram — caso n=1, sem contagem de quantos no
+setor já fizeram o mesmo. A Abrasel (pesquisa de fevereiro, 1.838 empresários; 94,3% dos
+CLT mensalistas tinham 1 folga/semana) estima, pela voz do presidente Paulo Solmucci, alta de
+~20% na folha para manter o mesmo horário de atendimento, repasse de 5-15% ao consumidor e
+alta de 5-8% de fornecedores — estimativa autodeclarada, não dado de folha real de amostra
+pós-vigência.
+
+**Por que toca este projeto:** o Seatable já vende Staffing Intelligence (Fase 8) —
+`api/_app/_services/staffingService.js` (`calculateStaffing(covers, roles)` é só
+`Math.ceil(covers / covers_per_staff)`), `api/_app/staffing-config.js` (schema de `roles` só
+tem `{name, covers_per_staff}`, zero campo de jornada/folga/turno) e
+`api/_app/staffing-forecast.js` (consome os dois para o forecast de 7 dias do dashboard) —
+mas nenhum dos três tem noção de limite legal de horas nem de quantos turnos cabem no dia. É
+exatamente a dor que o caso do UNV expõe: reestruturar turnos dentro do novo limite, às cegas.
+
+**O que a fonte não prova:** os números agregados (20% de folha, 5-15% de repasse) são
+estimativa do presidente da Abrasel sobre pesquisa de fevereiro, não dado de folha realizado
+numa amostra pós-vigência; o caso do UNV é anedota única. Uma fonte secundária sobre proposta
+de escala 5x2 da Abrasel (economicnewsbrasil.com.br, 16/12) bloqueou com 403 em duas
+tentativas — não lida de primeira mão, não contada na pontuação.
+
+**A pergunta:** vale estender `staffing-forecast` para virar ferramenta de conformidade
+(simular 2→3 turnos dentro de 42h/40h, sinalizar excesso de jornada) como diferencial
+vendável agora que a lei está em vigor e restaurantes estão trocando de escala às cegas — ou
+isso é trabalho de RH/jurídico fora do escopo do produto, e o Seatable só deve acompanhar de
+fora?
+
+---
+
 ## Fila de trabalho
 
 Promovido em 2026-12-14:
@@ -379,6 +523,31 @@ Promovidos em 2026-08-24, os quatro com âncora verificada:
 
 ## Radar
 
+- `2026-12-21` **Instinct fecha parceria oficial com DoorDash para pedido por texto** — o
+  usuário conecta a conta DoorDash uma vez, depois só manda texto (ou print de lista/receita)
+  pro agente, que monta o carrinho e finaliza sem abrir o app. É integração oficial, não
+  scraping (diferente do episódio Resy de 09/2026, banimento por martelar API sem permissão) —
+  mas é pedido/delivery por texto, não ligação de voz para reserva; mecanismo e vertical
+  distintos do que já está em `BACKLOG.md#ia-liga-pro-restaurante`. Zero número próprio da
+  parceria. [TechCrunch](https://techcrunch.com/2026/12/07/instinct-and-doordash-team-up-for-agent-led-deliveries/) · 5/15
+- `2026-12-21` **Gojiberry (YC) capta US$4M seed para agente de vendas B2B horizontal** —
+  dispara outreach por email/social a partir de sinal de intenção de compra (tráfego de
+  site, vagas abertas, mudança de cargo); US$5M ARR autodeclarado em 12 meses. Zero
+  especificidade de restaurante ou Brasil — a Olímpia descobre lead via Google Places/
+  Instagram, não via sinal de intenção web, então a técnica não transfere.
+  [Tech.eu](https://tech.eu/2026/12/10/from-prospecting-to-revenue-y-combinator-backed-gojiberry-raises-4m-for-ai-powered-sales/) · 5/15
+- `2026-12-21` **Supabase Storage passa a exigir claim `exp` em signed URL** (v1.104.1+;
+  download/transform/upload) — os três geradores do repo
+  (`api/_app/_lib/briefing-sender.js`, `api/_app/_services/whatsapp/voice-note-sender.js`,
+  `api/_app/_services/pdfReportService.js`) usam `.createSignedUrl()` do SDK padrão, que já
+  embute `exp` — confirmado por leitura direta do código, sem ação necessária.
+  [Supabase](https://supabase.com/changelog/storage-signed-url-expiration-required) · 6/15
+- `2026-12-21` **CBS fixada em 10,5%; STF (Toffoli) nega liminar e mantém início em 2027** —
+  CAE+plenário do Senado (09/12) baixam a alíquota de referência de 11,3% (TCU) para 10,5%;
+  Toffoli indefere pedidos de adiamento das confederações (16/12), Receita alegava R$65,5bi
+  de risco de arrecadação se adiasse um ano. Sem âncora de código (Seatable não processa
+  tributo); a redução de 40% para bares/restaurantes já é da LC 214/2025, não desta decisão.
+  [CNN Brasil](https://www.cnnbrasil.com.br/economia/comissao-do-senado-aprova-aliquota-de-105-para-cbs-em-2027/) · [Gazeta do Povo](https://gazetadopovo.com.br/republica/toffoli-nega-adiamento-reforma-tributaria-mantem-inicio-2027) · 5/15
 - `2026-12-14` **Loman AI vira módulo de voz dentro de Toast e OpenTable** — startup de voz
   seed-stage (US$3,5M, ago/2025) instalada via Toast Partner Integrations (pedido direto no
   POS/KDS) e, desde dez/2025, integrada à OpenTable para reserva por voz (fazer/alterar/
@@ -1940,68 +2109,10 @@ reconciliação custo↔receita de graça)?
 
 </details>
 
-<details>
-<summary>[DISCUTIR 9/15] O agregador virou copiloto de operação do dono — 2026-08-24</summary>
-
-**Eixos:** P2 A2 D2 E1 L2
-**Fonte:** [release da Delivery Hero (EQS), 13/ago](https://www.eqs-news.com/news/corporate/delivery-hero-launches-agentic-ai-assistant-to-help-local-shops-and-restaurants-grow-faster/7fec4e44-4d65-4f45-9ed7-ec935776b0f7_en)
-
-**O que é:** agente no WhatsApp do dono que lê desempenho e devolve recomendação — e, se
-aprovado, **o próprio agente aplica a mudança na plataforma**. 40 mil parceiros hoje, alvo
-de ~1,5 milhão.
-
-**Por que tocava este projeto:** o Manager AI daqui hoje só aconselha — `MANAGER_TOOLS` tem
-uma ferramenta de leitura (`compare_periods`); o branch de `tool_use` já está escrito,
-esperando ferramenta de escrita.
-
-**O que a fonte não prova:** os +15% de pedidos citados não têm baseline nem controle; a
-Delivery Hero não opera no Brasil sob marca própria — a ameaça é indireta, via o acionista
-comum Prosus/iFood.
-
-**A pergunta que ficou sem resposta:** o copiloto vira feature de retenção embutida ou
-continua SKU cobrável? Vale abrir ferramentas de escrita no `manager-agent` com passo de
-aprovação, virando o `claim-linter` em portão de ação?
-
-**Atualização 2026-11-23 — segundo sinal convergente, agora de dentro de um POS: Square leva
-o "Managerbot" a GA como Squaremates (CLI + MCP).** Mesmo padrão exato — agente propõe
-(reengajar cliente inativo, montar escala), dono aprova, agente executa — confirmado em
-texto da própria Square ("the agent proposes actions and solutions, while the user makes the
-final decisions"). Fonte primária (press release) devolveu 429 e o veículo QSR citado deu 403
-em duas tentativas cada — mesmo bloqueio de G1 já registrado no Managerbot beta (`seen.jsonl`)
-— por isso o item isolado travaria em REGISTRAR, mas funde-se aqui por ser o mesmo movimento,
-com o score do item maior preservado (9). Já são **dois sinais independentes** (agregador de
-delivery, POS americano) convergindo no "propõe → aprova → executa", e o `manager-agent.js`
-segue com uma única ferramenta, de leitura (`compare_periods`); o claim-linter (guardrail para
-ação autônoma) só existe hoje em `api/_lib/prospecting/` (Olímpia), sem equivalente aqui.
-**Pergunta atualizada:** com agregador E POS convergindo no mesmo padrão, isso já é piso de
-categoria, não diferencial de ninguém — vale abrir uma primeira ferramenta de escrita no
-`manager-agent.js` (ex.: campanha de reengajamento sobre `customer_ltv`) com aprovação
-explícita no chat, ou o Manager AI do Seatable segue deliberadamente só-leitura por mais um
-ciclo?
-
-**Atualização 2026-12-14 — terceiro e quarto setores convergem: rede de fidelidade e um segundo
-agregador.** Em 12 dias (05–17/11) mais dois setores entraram no mesmo padrão. **Bilt
-Neighborhood OS** (10/11, [newsroom.biltrewards.com](https://newsroom.biltrewards.com/introducing-bilt-neighborhood-os),
-fonte primária) conecta reserva/POS/pagamento/CRM que o negócio já usa (parceiros: OpenTable,
-Grubhub, Adyen, Shift4, Verifone, Clover/Fiserv) e roda "Bilt AI Agents" por cima para reserva,
-atendimento e marketing — reivindica 2M+ "ações reais" em 29 mil negócios em 30 dias, 91% sem
-intervenção humana, sem metodologia publicada nem auditoria. A **Uber Eats**, no seu primeiro
-evento de merchant ("Delivered", 17/11, via [NRN](https://www.nrn.com/restaurant-technology/uber-eats-partners-with-owner-to-offer-ai-generated-websites) —
-a newsroom oficial da Uber checada não reflete ainda o anúncio), lançou o "Merchant Assistant"
-(chat de IA para análise de vendas/promoções) e uma parceria NOVA com a Owner.com para sites
-gerados por IA grátis — distinta da rodada Série D de US$240M da Owner.com, já registrada como
-item aberto separado (31/08). Um quarto logo, a **Gett** ("First Party Everywhere", 05/11, +40
-mil restaurantes — não confundir com a Gett de ride-hailing israelense), é mecanismo diferente:
-rede de roteamento de pedido para canal próprio via assistente de IA/TV/social, sem o "propõe→
-aprova→executa" — não funde aqui, encosta em `BACKLOG.md#ucp-catalogo-legivel` como segunda
-confirmação daquela tese. Com quatro categorias de player tendo embarcado no mesmo mecanismo em
-~3 meses, `manager-agent.js` segue com `MANAGER_TOOLS` de uma ferramenta só, de leitura
-(`compare_periods`); o branch `tool_use` existe (linhas 581/612/726) mas sem tool de escrita,
-aprovação, ou claim-linter equivalente ao da Olímpia. **Pergunta atualizada:** com quatro
-setores diferentes convergindo no mesmo padrão em três meses, abrir a primeira ferramenta de
-escrita (ex.: campanha de reengajamento sobre `customer_ltv`, com aprovação explícita no chat)
-deixou de ser aposta e virou alcançar o piso da categoria — vale priorizar isso no próximo
-ciclo, ou o Manager AI do Seatable segue deliberadamente só-leitura?
+**[DISCUTIR 9/15] O agregador virou copiloto de operação do dono** — movido de volta para
+"Em aberto" em 2026-12-21: o item seguiu recebendo atualizações reais (23/11, 14/12) depois de
+arquivado por idade em 21/09, o que o tornava um item vivo preso na seção errada. Conteúdo
+completo, com histórico, agora na seção "Em aberto" no topo deste arquivo.
 
 </details>
 
