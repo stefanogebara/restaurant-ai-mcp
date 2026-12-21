@@ -367,6 +367,16 @@ páginas que o visitante vê antes de entrar, não para o painel.
 - **Fotos só da casa.** As imagens vivem em `public/images/landing-glass/` e se
   reaproveitam: o salão às 20h32 no login, a mesa vazia no 404. Imagem nova ganha
   nome de arquivo novo, porque o service worker guarda em cache pelo nome.
+- **A barra conforme o papel da página** (21/12/2026). Páginas de venda (início,
+  planos, calculadora, termos, criar a demo, demo de voz) usam a `SiteNav`; em
+  `/demo/setup` o botão "Ver meu restaurante" some, porque levaria à própria
+  página. A prévia do prospect (`/previa`) tem um gesto só, voltar ao WhatsApp,
+  e mostra só a marca. A reserva (`/book/:slug`) é do restaurante e pode ser
+  embutida no site dele: marca pequena e "contate o restaurante", nunca a
+  barra de venda da Seatable.
+- **Seleção tem dois padrões.** Item escolhido numa grade de opções (data,
+  horário, pessoas) é quase-preto cheio; controle segmentado (duas ou três abas
+  numa pílula) usa o polegar branco. Burgundy nunca marca seleção.
 - **O WebGL fica na página inicial.** Nas outras páginas o vidro é o CSS de
   sempre (`.liquid-capsule`, `components/common/glass/`).
 

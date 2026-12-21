@@ -32,7 +32,6 @@ export default function PreviaBlindSpots({ restaurantName, rating }: PreviaBlind
 
   const lo = round50(mesas * WEEKS_PER_MONTH * PER_TABLE_LOW);
   const hi = round50(mesas * WEEKS_PER_MONTH * PER_TABLE_HIGH);
-  const hot = mesas >= 4;
 
   const hasRating = typeof rating === 'number' && rating > 0;
   const ratingPct = hasRating ? Math.min(100, (rating! / 5) * 100) : 0;
@@ -74,14 +73,14 @@ export default function PreviaBlindSpots({ restaurantName, rating }: PreviaBlind
         >
           {mesas === 0 ? (
             <>
-              <div className="font-serif text-2xl tabular-nums text-amber-700">R$ 0</div>
+              <div className="font-serif text-[28px] tabular-nums text-deep-charcoal">R$ 0</div>
               <div className="text-[11.5px] text-muted-stone mt-0.5">
                 nenhuma furando — ótimo. <b className="text-charcoal-dark font-semibold">estimativa</b> pra referência
               </div>
             </>
           ) : (
             <>
-              <div className={`font-serif text-2xl tabular-nums ${hot ? 'text-red-600' : 'text-amber-700'}`}>
+              <div className="font-serif text-[28px] tabular-nums text-deep-charcoal">
                 R$ {brl(lo)} – {brl(hi)}
               </div>
               <div className="text-[11.5px] text-muted-stone mt-0.5">

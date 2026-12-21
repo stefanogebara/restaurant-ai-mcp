@@ -180,7 +180,7 @@ export default function PreviaPage() {
         {/* ATO 1 — o zap atendendo sozinho */}
         <section className="mt-8">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-stone mb-2">
-            Ato 1 · seu zap atendendo sozinho
+            Ato 1 · WhatsApp
           </p>
           <h2 className="font-serif text-[24px] leading-tight text-deep-charcoal mb-4">O WhatsApp do {d.name}, respondendo sozinho</h2>
           {/* A coluna da prévia é mais larga que o chat no computador: o chat

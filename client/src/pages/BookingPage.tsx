@@ -229,7 +229,7 @@ export default function BookingPage() {
       <div className="flex flex-col md:flex-row max-w-[1200px] mx-auto w-full px-4 sm:px-10 py-8 md:py-12 gap-8 md:gap-16">
         {/* Left: Restaurant Info */}
         <div className="md:flex-shrink-0 md:w-[340px] md:sticky md:top-8 md:self-start">
-          <div className="w-full h-[220px] rounded-2xl bg-[#1C1917] bg-[radial-gradient(ellipse_80%_70%_at_20%_15%,rgba(217,119,6,0.38),transparent_65%),radial-gradient(ellipse_70%_60%_at_90%_100%,rgba(120,53,15,0.55),transparent_70%)] mb-7 flex items-end p-6 relative overflow-hidden">
+          <div className="w-full h-[150px] md:h-[220px] rounded-2xl bg-[#1C1917] bg-[radial-gradient(ellipse_80%_70%_at_20%_15%,rgba(217,119,6,0.38),transparent_65%),radial-gradient(ellipse_70%_60%_at_90%_100%,rgba(120,53,15,0.55),transparent_70%)] mb-7 flex items-end p-6 relative overflow-hidden">
             {/* Owner-uploaded cover photo (restaurant-photos bucket) — the
                 real fix for the audit's "biggest emotional-connection miss".
                 Renders as a full-bleed background with a darkening gradient
