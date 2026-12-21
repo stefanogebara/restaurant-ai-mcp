@@ -122,3 +122,18 @@ test('the same guard works in English', async () => {
   expect(reply).not.toMatch(CLAIM);
   expect(reply).toMatch(/not.*(booked|recorded)/i);
 });
+
+describe('the web chat never shows the stand-in phone', () => {
+  const systemOf = () => JSON.stringify(mockCreate.mock.calls[0][0].system);
+  test('a placeholder number is kept out of the prompt, and the model is told not to read a phone back', async () => {
+    mockCreate.mockResolvedValue(text('Qual é o seu nome completo?'));
+    await run('Quero uma mesa');
+    expect(systemOf()).not.toContain('368772880');
+    expect(systemOf()).toMatch(/no phone number on file/);
+  });
+  test('a real WhatsApp number is still given to the model', async () => {
+    mockCreate.mockResolvedValue(text('Qual é o seu nome completo?'));
+    await processWithAI('Quero uma mesa', { ...session, sender_phone: '+5511987654321' }, [], inbound);
+    expect(systemOf()).toContain("Customer's WhatsApp: +5511987654321");
+  });
+});

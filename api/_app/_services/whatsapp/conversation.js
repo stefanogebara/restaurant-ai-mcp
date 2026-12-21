@@ -1,6 +1,7 @@
 // AI conversation handling for WhatsApp
 
 const { createSecureLogger } = require('../../_lib/secure-logger');
+const { isPlaceholderPhone } = require('../../_lib/test-mode');
 const logger = createSecureLogger('WhatsApp');
 const { supabaseAdmin } = require('../../_lib/supabase');
 const { buildGuestContext } = require('../guestMemory');
@@ -26,6 +27,21 @@ EXISTING RESERVATION CHANGES AND RESULT HONESTY:
 - A missing result, timeout or mutation_unavailable can mean a change committed without a confirmed response. Never claim the original booking is unchanged, and never blindly retry a mutation. Obtain a fresh verified lookup and report its current state, or explain uncertainty and refer to restaurant staff if verification is unavailable.
 - Do not claim an email or WhatsApp was sent or delivered unless the tool explicitly proves that outcome.
 `;
+
+// The line that tells the model which phone the booking uses. The web chat of
+// a test restaurant has no real phone: its session carries a stand-in number
+// (test-mode.placeholderPhone), and on 20/12/2026 the model read that number
+// back to the visitor as "your WhatsApp". The model never sees it now.
+function customerPhoneLine(session) {
+  const phone = session?.sender_phone;
+  if (!phone) return '';
+  if (isPlaceholderPhone(phone)) {
+    return 'The guest is on a web chat and has no phone number on file. Never ask for a phone number and never say or read back '
+      + 'one. The booking is recorded without it: in the customer_phone tool argument pass the text "web-chat" (it is ignored). '
+      + 'Your readback covers the name, date, time and party size only.\n';
+  }
+  return `Customer's WhatsApp: ${phone} (use as phone for reservations \u{2014} don't ask for it)\n`;
+}
 
 // ── A confirmation with no booking behind it ────────────────────────────
 // Seen in production on 20/12/2026: after the guest's "yes" the model answered
@@ -369,9 +385,7 @@ ANTI-HALLUCINATION (CRITICAL):
   }
 
   // Customer phone
-  if (session?.sender_phone) {
-    prompt += `Customer's WhatsApp: ${session.sender_phone} (use as phone for reservations \u{2014} don't ask for it)\n`;
-  }
+  prompt += customerPhoneLine(session);
 
   return prompt;
 }
@@ -520,9 +534,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
       systemPrompt += '\nRestaurant timezone unavailable. Do not infer dates from "today" or "tomorrow"; ask for an explicit date.\n';
     }
     systemPrompt += `\nRestaurant: ${fallbackRestaurantName}\n`;
-    if (session?.sender_phone) {
-      systemPrompt += `Customer's WhatsApp: ${session.sender_phone} (use as phone for reservations — don't ask for it)\n`;
-    }
+    systemPrompt += customerPhoneLine(session);
     systemPrompt += '\nCRITICAL: You are already serving the customer of this restaurant. NEVER ask for the restaurant name — it is already set.\n';
     systemPrompt += 'If the customer is providing their name, date, time, or party size, continue the reservation flow naturally.\n';
     systemPrompt += 'IMPORTANT: Do NOT confuse a customer\'s name (e.g. "João Silva") with a restaurant name. Never ask the customer to confirm the restaurant name.\n';
