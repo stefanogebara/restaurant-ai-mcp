@@ -410,23 +410,25 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
             </button>
           </div>
         </div>
-        <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+        {/* No celular, uma fileira que rola de lado (14 quadrados em 4
+            fileiras gastavam a primeira tela inteira); a partir de sm, a grade. */}
+        <div className="-mx-4 flex snap-x gap-1.5 overflow-x-auto scroll-px-4 px-4 pr-10 pb-1 [mask-image:linear-gradient(to_right,black_82%,transparent)] sm:[mask-image:none] sm:pr-0 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-7 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
           {visibleDates.map((d) => (
             <button
               type="button"
               key={d.value}
               onClick={() => setSelectedDate(d.value)}
               title={d.label}
-              className={`aspect-square flex flex-col items-center justify-center rounded-[10px] text-[13px] transition-colors ${
+              className={`h-[58px] w-[52px] shrink-0 snap-start sm:h-auto sm:w-auto sm:aspect-square flex flex-col items-center justify-center rounded-[10px] border text-[13px] transition-colors ${
                 selectedDate === d.value
-                  ? 'bg-deep-charcoal text-white font-semibold'
+                  ? 'border-deep-charcoal bg-deep-charcoal text-white font-semibold'
                   : d.isToday
-                    ? 'text-deep-charcoal font-semibold hover:bg-glass-subtle'
-                    : 'text-stone-gray hover:bg-glass-subtle'
+                    ? 'border-glass-border-input bg-white text-deep-charcoal font-semibold hover:border-muted-stone'
+                    : 'border-glass-border-input bg-white text-stone-gray hover:border-muted-stone'
               }`}
             >
               <span className={`text-[10px] leading-tight ${selectedDate === d.value ? 'text-white/70' : 'text-muted-stone'}`}>
-                {d.isFirstOfMonth || d.isToday ? d.monthShort : d.weekdayShort}
+                {d.weekdayShort}
               </span>
               <span>{d.dayNum}</span>
             </button>
@@ -444,8 +446,8 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
       )}
       {selectedDate && (
         <div className="mb-8">
-          <div className="flex items-baseline justify-between mb-3 gap-3">
-            <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">
+          <div className="mb-3 flex flex-col items-start gap-2 min-[420px]:flex-row min-[420px]:items-baseline min-[420px]:justify-between min-[420px]:gap-3">
+            <div className="whitespace-nowrap text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">
               {t('booking.selectTime')}
             </div>
             {/* Meal-period tabs only render when the day actually has both
@@ -497,9 +499,9 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
                   disabled={!slot.available}
                   className={`py-3 rounded-[10px] text-sm font-medium border transition-colors ${
                     selectedTime === slot.time
-                      ? 'border-burgundy bg-burgundy/[4%] text-burgundy font-semibold'
+                      ? 'border-deep-charcoal bg-deep-charcoal text-white font-semibold'
                       : slot.available
-                        ? 'border-glass-border-input bg-white/60 backdrop-blur-glass-chip text-stone-gray hover:border-muted-stone hover:bg-white/85'
+                        ? 'border-glass-border-input bg-white text-stone-gray hover:border-muted-stone'
                         : 'border-glass-border-dark bg-transparent text-muted-stone/50 cursor-not-allowed'
                   }`}
                 >
@@ -529,7 +531,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
               onClick={() => setPartySize(n)}
               className={`w-12 h-12 rounded-xl border text-[15px] font-medium transition-colors ${
                 partySize === n
-                  ? 'border-burgundy bg-burgundy/[4%] text-burgundy font-semibold'
+                  ? 'border-deep-charcoal bg-deep-charcoal text-white font-semibold'
                   : 'border-glass-border-input bg-white/60 backdrop-blur-glass-chip text-stone-gray hover:border-muted-stone'
               }`}
             >
@@ -542,7 +544,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
               onClick={() => setShowPartySizeInput(true)}
               className={`w-12 h-12 rounded-xl border text-[15px] font-medium transition-colors ${
                 partySize > 7
-                  ? 'border-burgundy bg-burgundy/[4%] text-burgundy font-semibold'
+                  ? 'border-deep-charcoal bg-deep-charcoal text-white font-semibold'
                   : 'border-glass-border-input bg-white/60 backdrop-blur-glass-chip text-stone-gray hover:border-muted-stone'
               }`}
             >
@@ -557,7 +559,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
                 max={restaurant.max_party_size}
                 value={customPartySizeValue}
                 onChange={e => setCustomPartySizeValue(e.target.value)}
-                className="w-20 h-12 rounded-xl border border-burgundy bg-burgundy/[4%] text-burgundy text-center text-[15px] font-semibold focus:outline-none focus:ring-2 focus:ring-burgundy/30"
+                className="w-20 h-12 rounded-xl border border-deep-charcoal bg-white text-deep-charcoal text-center text-[15px] font-semibold focus:outline-none focus:ring-2 focus:ring-deep-charcoal/20"
                 autoFocus
                 onKeyDown={e => {
                   if (e.key === 'Enter') {
@@ -671,11 +673,6 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
       {/* Disabled-reason hint — only shown when the button is disabled and
           we have something specific to say. Keeps users moving instead of
           staring at a grey button. */}
-      {!depositStep && !canSubmit && disabledReason && (
-        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-3">
-          {disabledReason}
-        </p>
-      )}
 
       {/* Submit Button */}
       {!depositStep && (
@@ -697,11 +694,18 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
           )}
         </button>
       )}
+      {/* O que falta, como texto de apoio logo abaixo do botão: não é um erro
+          (ninguém errou nada ainda), então não usa a caixa âmbar de aviso. */}
+      {!depositStep && !canSubmit && disabledReason && (
+        <p className="mt-2.5 text-center text-[12.5px] text-muted-stone" aria-live="polite">
+          {disabledReason}
+        </p>
+      )}
       {/* M2: cancellation policy moved out of the buried "tiny gray text"
           state into a proper info card. Same content, but the surrounding
           card + icon makes it actually readable instead of a footnote. */}
       <div className="mt-5 pt-4 border-t hairline flex items-start gap-2.5">
-        <svg className="w-4 h-4 text-burgundy flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <svg className="w-4 h-4 text-muted-stone flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M12 2L2 7v10l10 5 10-5V7l-10-5z" />
           <path d="M9 12l2 2 4-4" />
         </svg>

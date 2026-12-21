@@ -189,7 +189,9 @@
     appearance: none;
     height: 6px;
     border-radius: 6px;
-    background: linear-gradient(90deg, #D97706 0%, #EF4444 100%);
+    /* Trilho neutro com a parte preenchida em quase-preto: âmbar e vermelho são
+       estado, burgundy é ação, nenhum dos três é decoração de controle. */
+    background: linear-gradient(90deg, #1C1917 var(--fill, 0%), rgba(28, 25, 23, 0.12) var(--fill, 0%));
     outline: none;
   }
   .previa-range::-webkit-slider-thumb {
@@ -199,7 +201,7 @@
     height: 24px;
     border-radius: 50%;
     background: #fff;
-    border: 2px solid #9F1239;
+    border: 2px solid #1C1917;
     box-shadow: 0 2px 6px rgba(28, 25, 23, 0.2);
     cursor: pointer;
   }
@@ -208,12 +210,12 @@
     height: 24px;
     border-radius: 50%;
     background: #fff;
-    border: 2px solid #9F1239;
+    border: 2px solid #1C1917;
     box-shadow: 0 2px 6px rgba(28, 25, 23, 0.2);
     cursor: pointer;
   }
   .previa-range:focus-visible {
-    outline: 2px solid #9F1239;
+    outline: 2px solid #1C1917;
     outline-offset: 3px;
   }
   .previa-pulse {

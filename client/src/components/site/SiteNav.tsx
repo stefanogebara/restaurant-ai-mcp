@@ -65,12 +65,15 @@ export default function SiteNav({ tone = 'light', lng, showLanguage = false }: S
           {current}
         </button>
       )}
+      {/* Na própria página de criar a demo, o botão levaria a ela mesma. */}
+      {pathname !== '/demo/setup' && (
       <Link
         to="/demo/setup"
         className="ml-2 inline-flex h-10 items-center whitespace-nowrap rounded-full bg-burgundy px-[18px] text-[14px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] transition-colors hover:bg-burgundy-dark"
       >
         {t('landing.nav.seeMyRestaurant', 'Ver meu restaurante')}
       </Link>
+      )}
     </nav>
   );
 }

@@ -271,7 +271,7 @@ export default function DemoSetupForm({ onSubmit, isSubmitting, submitError }: D
               type="button"
               onClick={handleSearch}
               disabled={!canSearch || isSearching}
-              className="px-6 py-3.5 bg-burgundy hover:bg-burgundy-dark text-white text-sm font-semibold rounded-xl transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+              className="px-6 py-3.5 bg-burgundy hover:bg-burgundy-dark text-white text-sm font-semibold rounded-xl transition-colors duration-150 disabled:bg-border-gray disabled:text-muted-stone disabled:cursor-not-allowed whitespace-nowrap"
             >
               {isSearching ? (
                 <span className="inline-flex items-center gap-2">

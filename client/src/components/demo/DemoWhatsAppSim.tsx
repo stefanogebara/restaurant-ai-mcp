@@ -64,6 +64,9 @@ interface DemoWhatsAppSimProps {
   onBooking?: (booking: DemoChatBooking) => void;
   /** Pede ao painel que busque o demo de novo: reserva gravada, ou demo vencido (404). */
   onRefreshDemo?: () => void;
+  /** Corpo da conversa mais baixo antes da primeira mensagem (a prévia, onde o
+   *  chat vazio de 360px parecia travado). Cresce até o mesmo teto ao conversar. */
+  compact?: boolean;
 }
 
 interface ChatMsg {
@@ -110,7 +113,7 @@ const labels = {
 const agora = () =>
   new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, presetKey, demoToken, onBooking, onRefreshDemo }: DemoWhatsAppSimProps) {
+export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, presetKey, demoToken, onBooking, onRefreshDemo, compact = false }: DemoWhatsAppSimProps) {
   const t = labels[lang as keyof typeof labels] ?? labels.en;
   const [messages, setMessages] = useState<ChatMsg[]>([
     { role: 'ai', text: t.greeting(restaurantName), at: agora() },
@@ -258,7 +261,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
       {/* Chat area */}
       <div
         ref={scrollRef}
-        className="bg-[#ECE5DD] min-h-[360px] max-h-[420px] overflow-y-auto px-3 py-4 space-y-2"
+        className={`bg-[#ECE5DD] ${compact ? 'min-h-0' : 'min-h-[360px]'} max-h-[420px] overflow-y-auto px-3 py-4 space-y-2`}
       >
         <AnimatePresence mode="popLayout">
           {messages.map((msg, i) => (
@@ -314,7 +317,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
 
         {/* Sugestões de primeira mensagem */}
         {mostrarChips && !isTyping && (
-          <div className="flex flex-wrap gap-2 justify-end pt-2">
+          <div className={`flex flex-wrap gap-2 justify-end pt-2 ${compact ? 'ml-auto max-w-[420px]' : ''}`}>
             {t.chips.map((chip) => (
               <button
                 key={chip}
