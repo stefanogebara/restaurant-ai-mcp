@@ -17,7 +17,7 @@ export default function NotFound() {
       <SiteNav tone="dark" />
 
       <img
-        src="/images/landing-glass/close-2.jpg"
+        src="/images/landing-glass/close-3.jpg"
         alt=""
         className="absolute inset-x-0 bottom-0 h-[40%] w-full object-cover object-[74%_50%] md:inset-y-0 md:left-auto md:right-0 md:h-full md:w-[78%] md:object-[100%_50%]"
       />

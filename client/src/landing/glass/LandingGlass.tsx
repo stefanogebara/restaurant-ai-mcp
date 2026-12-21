@@ -245,7 +245,7 @@ function ChatScene() {
         </div>
       </Rise>
       <div className="lgx-frame lgx-frame--tall" ref={ref}>
-        <img src="/images/landing-glass/reader-2.jpg" alt="" loading="lazy" />
+        <img src="/images/landing-glass/reader-3.jpg" alt="" loading="lazy" />
         <div className="lgx-chat lgx-glass" aria-label="Conversa no WhatsApp">
           <Glass />
           <div className="lgx-cap"><span className="lgx-dot" /><b>WhatsApp</b><span>Helena</span></div>
@@ -400,7 +400,7 @@ function Manager() {
         <p>Toda manhã, o resumo do dia no seu WhatsApp. Pergunte o que quiser sobre a casa.</p>
       </Rise>
       <div className="lgx-frame lgx-frame--strip">
-        <img src="/images/landing-glass/opening.jpg" alt="" loading="lazy" />
+        <img src="/images/landing-glass/opening-2.jpg" alt="" loading="lazy" />
         <div className="lgx-brief lgx-glass">
           <Glass />
           <div className="lgx-cap"><span className="lgx-dot" /><b>Seatable</b><span>08h00</span></div>
@@ -427,7 +427,7 @@ function Closing() {
   };
   return (
     <section className="lgx-scene lgx-close">
-      <div className="lgx-ground"><img src="/images/landing-glass/close-2.jpg" alt="" loading="lazy" /></div>
+      <div className="lgx-ground"><img src="/images/landing-glass/close-3.jpg" alt="" loading="lazy" /></div>
       <div className="lgx-veil" />
       <div className="lgx-body">
         <div className="lgx-end">
