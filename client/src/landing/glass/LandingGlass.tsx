@@ -245,7 +245,7 @@ function ChatScene() {
         </div>
       </Rise>
       <div className="lgx-frame lgx-frame--tall" ref={ref}>
-        <img src="/images/landing-glass/reader-2.jpg" alt="" loading="lazy" />
+        <img src="/images/landing-glass/reader-3.jpg" alt="" loading="lazy" />
         <div className="lgx-chat lgx-glass" aria-label="Conversa no WhatsApp">
           <Glass />
           <div className="lgx-cap"><span className="lgx-dot" /><b>WhatsApp</b><span>Helena</span></div>
@@ -333,11 +333,12 @@ function CallScene() {
 
 type PinState = 'ok' | 'warn' | 'late' | 'free';
 // x/y são o centro da pílula, em % da foto: sempre na borda de baixo da toalha da sua mesa.
-const PINS: Array<{ x: number; y: number; state: PinState; table: string; note: string; who: string; more: string }> = [
-  { x: 83, y: 31, state: 'ok', table: 'Mesa 8', note: 'sentou às 20h32', who: 'Helena · 4 pessoas', more: 'Reservou pelo WhatsApp às 18h12. Faltam três chegar.' },
-  { x: 77, y: 57, state: 'late', table: 'Mesa 5', note: '12 min atrasado', who: 'Rafael · 4 pessoas', more: 'A Seatable já perguntou se ele ainda vem.' },
-  { x: 49.6, y: 27.5, state: 'warn', table: 'Mesa 6', note: 'pediu a conta', who: 'Casal Prado · 2 pessoas', more: 'Deve liberar em uns 10 minutos.' },
-  { x: 49.6, y: 56, state: 'free', table: 'Mesa 11', note: 'livre até 20h45', who: 'Livre agora', more: 'Camila S., 6 pessoas, chega às 20h45.' },
+// tx/ty são o centro da toalha: ali fica o anel da mesa escolhida, que amarra a pílula à mesa.
+const PINS: Array<{ x: number; y: number; tx: number; ty: number; state: PinState; table: string; note: string; who: string; more: string }> = [
+  { x: 83, y: 31, tx: 83.3, ty: 20.8, state: 'ok', table: 'Mesa 8', note: 'sentou às 20h32', who: 'Helena · 4 pessoas', more: 'Reservou pelo WhatsApp às 18h12. Faltam três chegar.' },
+  { x: 77, y: 57, tx: 77.4, ty: 44, state: 'late', table: 'Mesa 5', note: '12 min atrasado', who: 'Rafael · 4 pessoas', more: 'A Seatable já perguntou se ele ainda vem.' },
+  { x: 49.6, y: 27.5, tx: 49.8, ty: 17.1, state: 'warn', table: 'Mesa 6', note: 'pediu a conta', who: 'Casal Prado · 2 pessoas', more: 'Deve liberar em uns 10 minutos.' },
+  { x: 49.6, y: 56, tx: 49.6, ty: 42.7, state: 'free', table: 'Mesa 11', note: 'livre até 20h45', who: 'Livre agora', more: 'Camila S., 6 pessoas, chega às 20h45.' },
 ];
 const NEXT = [
   { time: '20h45', guest: 'Camila S.', detail: '6 · Mesa 11' },
@@ -352,6 +353,8 @@ function Room() {
     <section className="lgx-scene lgx-room" id="salao" data-hour="20h32">
       <div className="lgx-photo-wrap"><div className="lgx-photo">
         <img src="/images/landing-glass/room-2.jpg" alt="" loading="lazy" />
+        <span className="lgx-ring" data-state={chosen.state} key={`ring-${chosen.table}`} aria-hidden="true"
+          style={{ left: `${chosen.tx}%`, top: `${chosen.ty}%` }} />
         {PINS.map((pin, i) => (
           <button key={pin.table} type="button" className="lgx-pin lgx-glass" data-state={pin.state}
             aria-pressed={pick === i} onClick={() => setPick(i)} style={{ left: `${pin.x}%`, top: `${pin.y}%` }}>
@@ -397,7 +400,7 @@ function Manager() {
         <p>Toda manhã, o resumo do dia no seu WhatsApp. Pergunte o que quiser sobre a casa.</p>
       </Rise>
       <div className="lgx-frame lgx-frame--strip">
-        <img src="/images/landing-glass/opening.jpg" alt="" loading="lazy" />
+        <img src="/images/landing-glass/opening-2.jpg" alt="" loading="lazy" />
         <div className="lgx-brief lgx-glass">
           <Glass />
           <div className="lgx-cap"><span className="lgx-dot" /><b>Seatable</b><span>08h00</span></div>
@@ -424,7 +427,7 @@ function Closing() {
   };
   return (
     <section className="lgx-scene lgx-close">
-      <div className="lgx-ground"><img src="/images/landing-glass/close-2.jpg" alt="" loading="lazy" /></div>
+      <div className="lgx-ground"><img src="/images/landing-glass/close-3.jpg" alt="" loading="lazy" /></div>
       <div className="lgx-veil" />
       <div className="lgx-body">
         <div className="lgx-end">
