@@ -12,6 +12,7 @@ const {
 function fakeElevenLabs() {
   const tools = new Map();
   const agents = new Map();
+  const secrets = new Map();
   const calls = [];
   let n = 0;
   const fetchImpl = async (url, { method, body }) => {
@@ -19,6 +20,11 @@ function fakeElevenLabs() {
     const json = body ? JSON.parse(body) : null;
     calls.push({ method, path, json });
     const ok = data => ({ ok: true, status: 200, json: async () => data, text: async () => '' });
+    if (method === 'GET' && path.startsWith('/secrets?')) {
+      return ok({ secrets: [...secrets].map(([secret_id, s]) => ({ secret_id, name: s.name, type: 'stored' })) });
+    }
+    if (method === 'POST' && path === '/secrets') { const id = `sec_${++n}`; secrets.set(id, json); return ok({ type: 'stored', secret_id: id, name: json.name }); }
+    if (method === 'PATCH' && path.startsWith('/secrets/')) { secrets.set(path.slice(9), json); return ok({ type: 'stored', secret_id: path.slice(9), name: json.name }); }
     if (method === 'POST' && path === '/tools') { const id = `tool_${++n}`; tools.set(id, json); return ok({ id }); }
     if (method === 'PATCH' && path.startsWith('/tools/')) { tools.set(path.slice(7), json); return ok({}); }
     if (method === 'GET' && path.startsWith('/tools/')) return ok(tools.get(path.slice(7)));
@@ -27,16 +33,16 @@ function fakeElevenLabs() {
     if (method === 'GET' && path.startsWith('/agents/')) return ok(agents.get(path.slice(8)));
     return { ok: false, status: 404, text: async () => 'nope', json: async () => ({}) };
   };
-  return { fetchImpl, tools, agents, calls };
+  return { fetchImpl, tools, agents, secrets, calls };
 }
 
 test('the tools are exactly the four the webhook accepts, with no restaurant in the URL and the token from the secret variable', () => {
-  const defs = testToolDefinitions(SECRET, 'https://seatable.one');
+  const defs = testToolDefinitions('sec_1', 'https://seatable.one');
   expect(defs.map(d => d.name).sort()).toEqual([...TEST_TOOL_NAMES].sort());
   for (const def of defs) {
     expect(def.api_schema.url).toBe(`https://seatable.one/api/elevenlabs-webhook?action=${def.name}`);
     expect(def.api_schema.request_headers).toEqual({
-      Authorization: `Bearer ${SECRET}`, 'x-test-token': { variable_name: 'secret__test_token' },
+      Authorization: { secret_id: 'sec_1' }, 'x-test-token': { variable_name: 'secret__test_token' },
     });
   }
 });
@@ -69,7 +75,11 @@ test('repeating on the same agent creates nothing new and rewrites the tool head
   expect(again).toMatchObject({ created: false, ok: true });
   expect(el.tools.size).toBe(4);
   expect(el.calls.filter(c => c.path === '/agents/create')).toHaveLength(1);
-  for (const tool of el.tools.values()) expect(tool.tool_config.api_schema.request_headers.Authorization).toBe(`Bearer ${rotated}`);
+  // One workspace secret, its value replaced; every tool points at it.
+  expect(el.secrets.size).toBe(1);
+  const [[secretId, stored]] = [...el.secrets];
+  expect(stored).toEqual({ type: 'update', name: 'seatable_test_tool_authorization', value: `Bearer ${rotated}` });
+  for (const tool of el.tools.values()) expect(tool.tool_config.api_schema.request_headers.Authorization).toEqual({ secret_id: secretId });
 });
 
 test('it refuses to touch an agent that is not the test agent', async () => {
@@ -106,9 +116,7 @@ test('a secret with a trailing line break is trimmed before it reaches a tool he
   const el = fakeElevenLabs();
   const result = await ensureTestAgent({ key: 'k', secret: `${SECRET}\n`, fetchImpl: el.fetchImpl });
   expect(result.ok).toBe(true);
-  for (const tool of el.tools.values()) {
-    expect(tool.tool_config.api_schema.request_headers.Authorization).toBe(`Bearer ${SECRET}`);
-  }
+  expect([...el.secrets.values()][0].value).toBe(`Bearer ${SECRET}`);
 });
 
 test('speech recognition uses scribe_realtime: ElevenLabs refuses the removed elevenlabs provider', () => {
@@ -120,4 +128,30 @@ test('speech recognition uses scribe_realtime: ElevenLabs refuses the removed el
   for (const file of ['_lib/elevenlabs-test-agent.js', '_services/elevenlabsAgentService.js']) {
     expect(fs.readFileSync(path.join(__dirname, '..', file), 'utf8')).not.toMatch(/provider:\s*'elevenlabs'/);
   }
+});
+
+test('no tool ever carries the secret itself: the header is only a pointer to the workspace secret', async () => {
+  const el = fakeElevenLabs();
+  await ensureTestAgent({ key: 'k', secret: SECRET, fetchImpl: el.fetchImpl });
+  expect(JSON.stringify([...el.tools.values()])).not.toContain(SECRET);
+  expect(JSON.stringify([...el.agents.values()])).not.toContain(SECRET);
+});
+
+test('the read-back refuses a tool whose Authorization is a literal value', async () => {
+  const el = fakeElevenLabs();
+  const { agent_id } = await ensureTestAgent({ key: 'k', secret: SECRET, fetchImpl: el.fetchImpl });
+  const tools = [...el.tools.values()];
+  const literal = JSON.parse(JSON.stringify(tools[0]));
+  literal.tool_config.api_schema.request_headers.Authorization = `Bearer ${SECRET}`;
+  expect(checkTestAgent(el.agents.get(agent_id), [literal, ...tools.slice(1)]).checks.tool_headers).toBe(false);
+});
+
+test('an ElevenLabs error that echoes the request never carries the secret into the thrown message', async () => {
+  const fetchImpl = async (url, { method, body }) => {
+    if (method === 'GET') return { ok: true, status: 200, json: async () => ({ secrets: [] }), text: async () => '' };
+    return { ok: false, status: 422, json: async () => ({}), text: async () => `{"detail":[{"input":${body}}]}` };
+  };
+  const err = await ensureTestAgent({ key: 'k', secret: SECRET, fetchImpl }).catch(e => e);
+  expect(err.message).toMatch(/422/);
+  expect(err.message).not.toContain(SECRET);
 });
