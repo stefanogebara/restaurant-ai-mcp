@@ -10,7 +10,9 @@
 // days, limit 6, two tables of 4. Booking X: tomorrow 20:00, 2 guests.
 // Booking Y: tomorrow 21:00, 8 guests (the room is full at 21:00). Booking N:
 // starts in 30 minutes, 2 guests (inside the one-hour notice).
-// A new start (date or time changes) must follow the rule (check_guest_slots):
+// A new start (date or time changes) must follow the rule. Truth since
+// 21/12/2026: check_host_slots, the rule without the guest's one-hour notice
+// (before, check_guest_slots, and the late-guest move was refused):
 // ok or unavailable accept (the host decides on the room), anything else is a
 // 400 and nothing changes. A party change at the same start follows only the
 // party limit: the start is not new, so hours and notice do not apply, as in a
@@ -75,8 +77,8 @@ const CASES = [
   { label: 'X party 5, same start', id: X, change: () => ({ party_size: 5 }), partyOnly: true },
   { label: 'N notes only, starts in 30 min', id: N, change: () => ({ special_requests: 'janela' }), noRule: true },
   // A late guest: the host moves a booking that starts in 30 minutes by 15
-  // minutes. The new start is inside the one-hour notice, so the rule answers
-  // too_soon and the host is refused, as every guest channel is.
+  // minutes. The new start is inside the guest's one-hour notice; the host is
+  // free of it since 21/12/2026 (check_host_slots), so the move is accepted.
   { label: 'N moved +15 min (guest running late)', id: N,
     change: b => ({ time: new Date(Date.parse(`2000-01-01T${b.time}:00Z`) + 15 * 60000).toISOString().slice(11, 16) }) },
   { label: 'N same date and time resent, notes', id: N, change: b => ({ date: b.date, time: b.time, special_requests: 'janela' }), noRule: true },
@@ -96,7 +98,7 @@ const CASES = [
       rule = change.party_size > 6 ? 'party_too_large' : 'ok';
     } else if (!c.noRule && !c.impossible) {
       const start = `${change.date || before.date}T${change.time || before.time}`;
-      const { rows: [{ r }] } = await h.pool.query('SELECT public.check_guest_slots($1::uuid, $2, ARRAY[$3]) AS r',
+      const { rows: [{ r }] } = await h.pool.query('SELECT public.check_host_slots($1::uuid, $2, ARRAY[$3]) AS r',
         [h.R, change.party_size || before.party_size, start]);
       rule = r.slots[0].status;
     }
@@ -111,6 +113,6 @@ const CASES = [
       message: String(res.body?.error || '').slice(0, 55), agree: agree ? 'yes' : 'NO' });
   }
   console.table(rows);
-  console.log(JSON.stringify({ cases: rows.length, disagreements, expected_before_fix: 6, expected_after_fix: 0 }));
+  console.log(JSON.stringify({ cases: rows.length, disagreements, expected_before_host_rule: 1, expected_after_fix: 0 }));
   await h.pool.end();
 })().catch(e => { console.error(e); process.exit(2); });

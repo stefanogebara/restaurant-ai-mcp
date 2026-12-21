@@ -9,7 +9,11 @@
 // Restaurant A (as Casa del Sol, Madrid): 13:00-00:30 every day, window 10
 // days, limit 6, two tables of 4. Restaurant C: 18:00-03:00 every day, one
 // table of 4. Restaurant B: 12:00-23:00, one table of 4, full at 20:00.
-// Truth: check_guest_slots, read only. The host must accept when the rule
+// Restaurant D (added 21/12/2026): 12:00-23:00 in a zone where it is now
+// about 14:00, one table; the host takes a phone booking 30 minutes ahead
+// (inside the guest's one-hour notice) and one 10 minutes in the past.
+// Truth: check_host_slots (the rule without the guest's one-hour notice; until
+// 21/12/2026 check_guest_slots), read only. The host must accept when the rule
 // answers ok or unavailable (seats are the rule's last check, so unavailable
 // means hours, notice, window and party limit all passed), refuse with 400
 // otherwise, and refuse an impossible date or time with 400 (never a 500).
@@ -31,12 +35,26 @@ Module._load = function load(request, parent, isMain) {
 const host = h.load('api/_app/reservations.js');
 
 const T2 = '22222222-2222-4222-8222-222222222222';
+// A fixed-offset zone where the local clock now reads about 14:00.
+function midAfternoonZone() {
+  const k = ((14 - new Date().getUTCHours()) % 24 + 24) % 24;
+  const offset = k > 12 ? k - 24 : k;
+  return offset === 0 ? 'Etc/GMT' : `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`;
+}
+// The local date and HH:MM in a zone, n minutes from now.
+const localAt = (zone, minutes) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(Date.now() + minutes * 60000))
+    .map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+};
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const every = (open, close) => Object.fromEntries(DAYS.map(d => [d, { is_open: true, open_time: open, close_time: close }]));
 const CONFIGS = {
   A: { timezone: 'Europe/Madrid', settings: { advance_booking_days: 10, max_party_size: 6 }, tables: 2, hours: every('13:00', '00:30') },
   B: { timezone: 'America/Sao_Paulo', settings: {}, tables: 1, hours: every('12:00', '23:00'), full: '20:00' },
   C: { timezone: 'America/Sao_Paulo', settings: {}, tables: 1, hours: every('18:00', '03:00') },
+  D: { timezone: midAfternoonZone(), settings: {}, tables: 1, hours: every('12:00', '23:00') },
 };
 let current = 'A';
 const localDay = (zone, n) => {
@@ -71,6 +89,8 @@ const CASES = [
   { key: 'C', day: 2, time: '02:00', party: 2, label: 'C closes 03:00, 02:00 next day' },
   { key: 'C', day: 1, time: '17:00', party: 2, label: 'C before opening, 17:00' },
   { key: 'B', day: 1, time: '20:00', party: 2, label: 'B room full at 20:00 (host decides)' },
+  { key: 'D', soon: 30, party: 2, label: 'D 30 min ahead (phone booking)' },
+  { key: 'D', soon: -10, party: 2, label: 'D 10 min in the past' },
   { key: 'B', date: '2026-13-01', time: '20:00', party: 2, label: 'impossible month', impossible: true },
   { key: 'B', date: '2026-02-30', time: '20:00', party: 2, label: 'impossible day', impossible: true },
   { key: 'B', day: 1, time: '25:99', party: 2, label: 'impossible clock time', impossible: true },
@@ -80,11 +100,13 @@ const CASES = [
   const rows = [];
   let disagreements = 0;
   for (const [i, c] of CASES.entries()) {
-    const date = c.date || localDay(CONFIGS[c.key].timezone, c.day);
+    const at = c.soon != null ? localAt(CONFIGS[c.key].timezone, c.soon) : null;
+    const date = at ? at.date : c.date || localDay(CONFIGS[c.key].timezone, c.day);
+    if (at) c.time = at.time;
     await fixture(c.key);
     let rule = 'n/a';
     if (!c.impossible) {
-      const { rows: [{ r }] } = await h.pool.query('SELECT public.check_guest_slots($1::uuid, $2, ARRAY[$3]) AS r',
+      const { rows: [{ r }] } = await h.pool.query('SELECT public.check_host_slots($1::uuid, $2, ARRAY[$3]) AS r',
         [h.R, c.party, `${date}T${c.time}`]);
       rule = r.slots[0].status;
     }
@@ -101,6 +123,6 @@ const CASES = [
       message: String(res.body?.error || '').slice(0, 60), agree: agree ? 'yes' : 'NO' });
   }
   console.table(rows);
-  console.log(JSON.stringify({ cases: rows.length, disagreements, expected_before_fix: 3, expected_after_fix: 0 }));
+  console.log(JSON.stringify({ cases: rows.length, disagreements, expected_before_host_rule: 1, expected_after_fix: 0 }));
   await h.pool.end();
 })().catch(e => { console.error(e); process.exit(2); });
