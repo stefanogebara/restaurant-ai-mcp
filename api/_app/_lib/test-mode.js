@@ -122,6 +122,11 @@ function placeholderPhone(demoToken) {
   return '+5500' + String(n % 1000000000n).padStart(9, '0');
 }
 
+// True for the stand-in number above: no real phone is on file for this guest.
+function isPlaceholderPhone(phone) {
+  return /^\+5500\d{9}$/.test(String(phone || ''));
+}
+
 // Synchronous, no database: the cached value while fresh, otherwise undefined.
 function peekTestRestaurant(restaurantId) {
   if (!restaurantId || typeof restaurantId !== 'string') return undefined;
@@ -142,5 +147,5 @@ function _resetCache() { cache.clear(); }
 
 module.exports = {
   isTestRestaurant, peekTestRestaurant, noteTestRestaurant, verifiedTestPhone, verifyTestPhoneOnReply, samePhone, guestSendAllowed,
-  guestEmailAllowed, guestEmailDecision, placeholderPhone, _resetCache,
+  guestEmailAllowed, guestEmailDecision, placeholderPhone, isPlaceholderPhone, _resetCache,
 };
