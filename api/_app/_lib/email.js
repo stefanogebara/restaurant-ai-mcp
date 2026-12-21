@@ -117,9 +117,9 @@ function wrapEmailHtml(bodyHtml, language = 'en') {
   };
   const lang = String(language).split('-')[0].toLowerCase();
   return `
-    <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+    <div style="font-family: 'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
       <div style="text-align: center; margin-bottom: 32px;">
-        <h1 style="font-size: 28px; color: #1C1917; margin: 0;">
+        <h1 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 28px; color: #1C1917; margin: 0;">
           Seatable<span style="color: #9F1239;">.</span>
         </h1>
       </div>
@@ -147,7 +147,7 @@ async function sendPaymentReceiptEmail({ customerEmail, amount, currency, invoic
       subject: 'Payment Receipt - Seatable',
       html: wrapEmailHtml(`
         <div style="background: #FAFAF9; border: 1px solid #E7E5E4; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-          <h2 style="font-size: 22px; color: #1C1917; margin: 0 0 8px 0;">Payment Received</h2>
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #1C1917; margin: 0 0 8px 0;">Payment Received</h2>
           <p style="color: #57534E; margin: 0 0 24px 0;">Thank you for your payment.</p>
           <table style="width: 100%; border-collapse: collapse;">
             <tr>
@@ -156,7 +156,7 @@ async function sendPaymentReceiptEmail({ customerEmail, amount, currency, invoic
             </tr>
             <tr>
               <td style="padding: 12px 0; color: #78716C; font-size: 14px;">Invoice</td>
-              <td style="padding: 12px 0; color: #1C1917; font-weight: 600; text-align: right; font-family: monospace;">${invoiceId}</td>
+              <td style="padding: 12px 0; color: #1C1917; font-weight: 600; text-align: right; font-family: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;">${invoiceId}</td>
             </tr>
           </table>
         </div>
@@ -185,7 +185,7 @@ async function sendPaymentFailedEmail({ customerEmail, amount, currency, invoice
       subject: 'Payment Failed - Action Required',
       html: wrapEmailHtml(`
         <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-          <h2 style="font-size: 22px; color: #991B1B; margin: 0 0 8px 0;">Payment Failed</h2>
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #991B1B; margin: 0 0 8px 0;">Payment Failed</h2>
           <p style="color: #57534E; margin: 0 0 24px 0;">We were unable to process your payment. Please update your payment method to avoid service interruption.</p>
           <table style="width: 100%; border-collapse: collapse;">
             <tr>
@@ -194,7 +194,7 @@ async function sendPaymentFailedEmail({ customerEmail, amount, currency, invoice
             </tr>
             <tr>
               <td style="padding: 12px 0; color: #78716C; font-size: 14px;">Invoice</td>
-              <td style="padding: 12px 0; color: #1C1917; font-weight: 600; text-align: right; font-family: monospace;">${invoiceId}</td>
+              <td style="padding: 12px 0; color: #1C1917; font-weight: 600; text-align: right; font-family: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;">${invoiceId}</td>
             </tr>
           </table>
         </div>
@@ -227,7 +227,7 @@ async function sendTrialEndingEmail({ customerEmail, trialEndsAt }) {
       subject: 'Your Seatable Trial Ends Soon',
       html: wrapEmailHtml(`
         <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-          <h2 style="font-size: 22px; color: #92400E; margin: 0 0 8px 0;">Your Trial Ends Soon</h2>
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #92400E; margin: 0 0 8px 0;">Your Trial Ends Soon</h2>
           <p style="color: #57534E; margin: 0 0 16px 0;">
             Your free trial will end on <strong>${formattedDate}</strong>.
             To continue using Seatable without interruption, make sure your payment method is set up.
@@ -281,7 +281,7 @@ async function sendRetentionCampaignEmail({ customerEmail, customerName, message
       subject: copy.subject[campaignType] || copy.fallback,
       html: wrapEmailHtml(`
         <div style="background: #FAFAF9; border: 1px solid #E7E5E4; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-          <h2 style="font-size: 22px; color: #1C1917; margin: 0 0 16px 0;">
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #1C1917; margin: 0 0 16px 0;">
             ${copy.greeting}
           </h2>
           <p style="color: #57534E; margin: 0; font-size: 15px; line-height: 1.6;">
@@ -324,7 +324,7 @@ async function sendReservationConfirmationEmail({
       subject: t.confirmSubject(restaurantName),
       html: wrapEmailHtml(`
         <div style="background: #FAFAF9; border: 1px solid #E7E5E4; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-          <h2 style="font-size: 22px; color: #1C1917; margin: 0 0 8px 0;">
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #1C1917; margin: 0 0 8px 0;">
             ${t.confirmTitle}
           </h2>
           <p style="color: #57534E; margin: 0 0 24px 0;">
@@ -350,7 +350,7 @@ async function sendReservationConfirmationEmail({
             </tr>
             <tr>
               <td style="padding: 12px 0; color: #78716C; font-size: 14px;">${t.confirmationId}</td>
-              <td style="padding: 12px 0; color: #9F1239; font-weight: 700; text-align: right; font-family: monospace;">${he(reservationId)}</td>
+              <td style="padding: 12px 0; color: #9F1239; font-weight: 700; text-align: right; font-family: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;">${he(reservationId)}</td>
             </tr>
           </table>
 
@@ -399,7 +399,7 @@ async function sendNewBookingAlertEmail({
       subject: `New Reservation — ${customerName}, ${partySize} guests on ${formattedDate}`,
       html: wrapEmailHtml(`
         <div style="background: #FAFAF9; border: 1px solid #E7E5E4; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-          <h2 style="font-size: 22px; color: #1C1917; margin: 0 0 8px 0;">
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #1C1917; margin: 0 0 8px 0;">
             New Reservation
           </h2>
           <p style="color: #57534E; margin: 0 0 24px 0;">
@@ -435,7 +435,7 @@ async function sendNewBookingAlertEmail({
             ` : ''}
             <tr>
               <td style="padding: 12px 0; color: #78716C; font-size: 14px;">Confirmation ID</td>
-              <td style="padding: 12px 0; color: #9F1239; font-weight: 700; text-align: right; font-family: monospace;">${he(reservationId)}</td>
+              <td style="padding: 12px 0; color: #9F1239; font-weight: 700; text-align: right; font-family: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;">${he(reservationId)}</td>
             </tr>
           </table>
 
@@ -491,7 +491,7 @@ async function sendReferralRewardEmail(to, { referrerName, refereeRestaurantName
       subject: 'You earned a referral reward!',
       html: wrapEmailHtml(`
         <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-          <h2 style="font-size: 22px; color: #14532D; margin: 0 0 8px 0;">You earned a referral reward!</h2>
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #14532D; margin: 0 0 8px 0;">You earned a referral reward!</h2>
           <p style="color: #57534E; margin: 0 0 16px 0;">
             Hi ${he(referrerName || 'there')},
           </p>
@@ -540,7 +540,7 @@ async function sendInviteEmail({ to, inviteUrl, role }) {
       subject: `You're invited to join a restaurant team as ${roleLabel}`,
       html: wrapEmailHtml(`
         <div style="background: #FAFAF9; border: 1px solid #E7E5E4; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-          <h2 style="font-size: 22px; color: #1C1917; margin: 0 0 8px 0;">You're invited!</h2>
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #1C1917; margin: 0 0 8px 0;">You're invited!</h2>
           <p style="color: #57534E; margin: 0 0 24px 0;">
             You've been invited to join a restaurant team on Seatable as a
             <strong style="color: #1C1917;">${he(roleLabel)}</strong>.
@@ -592,7 +592,7 @@ async function sendReservationCancellationEmail({
       subject: t.cancelSubject(restaurantName),
       html: wrapEmailHtml(`
         <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-          <h2 style="font-size: 22px; color: #991B1B; margin: 0 0 8px 0;">
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #991B1B; margin: 0 0 8px 0;">
             ${t.cancelTitle}
           </h2>
           <p style="color: #57534E; margin: 0 0 24px 0;">
@@ -618,7 +618,7 @@ async function sendReservationCancellationEmail({
             </tr>
             <tr>
               <td style="padding: 12px 0; color: #78716C; font-size: 14px;">${t.confirmationId}</td>
-              <td style="padding: 12px 0; color: #9F1239; font-weight: 700; text-align: right; font-family: monospace;">${he(reservationId)}</td>
+              <td style="padding: 12px 0; color: #9F1239; font-weight: 700; text-align: right; font-family: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;">${he(reservationId)}</td>
             </tr>
           </table>
 
@@ -664,7 +664,7 @@ async function sendReservationModificationEmail({
       subject: t.modifySubject(restaurantName),
       html: wrapEmailHtml(`
         <div style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-          <h2 style="font-size: 22px; color: #92400E; margin: 0 0 8px 0;">
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #92400E; margin: 0 0 8px 0;">
             ${t.modifyTitle}
           </h2>
           <p style="color: #57534E; margin: 0 0 24px 0;">
@@ -690,7 +690,7 @@ async function sendReservationModificationEmail({
             </tr>
             <tr>
               <td style="padding: 12px 0; color: #78716C; font-size: 14px;">${t.confirmationId}</td>
-              <td style="padding: 12px 0; color: #9F1239; font-weight: 700; text-align: right; font-family: monospace;">${he(reservationId)}</td>
+              <td style="padding: 12px 0; color: #9F1239; font-weight: 700; text-align: right; font-family: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;">${he(reservationId)}</td>
             </tr>
           </table>
 
@@ -726,14 +726,14 @@ async function sendRachaRecipientStatusEmail({ ownerEmail, venueName, status, re
   const subject = aprovado ? `Recebimento aprovado — ${nome}` : `Recebimento não aprovado — ${nome}`;
   const body = aprovado
     ? `
-      <h2 style="color:#1C1917;">Seu recebimento foi aprovado ✅</h2>
+      <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; color:#1C1917;">Seu recebimento foi aprovado ✅</h2>
       <p style="color:#44403C; font-size:16px; line-height:1.6;">
         O cadastro de recebimento do <strong>${he(nome)}</strong> foi aprovado no Racha.
         A partir de agora, cada conta paga pelas mesas cai <strong>direto na sua conta</strong>,
         com o repasse automático. É só começar a usar os QRs.
       </p>`
     : `
-      <h2 style="color:#1C1917;">Recebimento não aprovado</h2>
+      <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; color:#1C1917;">Recebimento não aprovado</h2>
       <p style="color:#44403C; font-size:16px; line-height:1.6;">
         O cadastro de recebimento do <strong>${he(nome)}</strong> não foi aprovado pelo Pagar.me.${reason ? ` Motivo: ${he(String(reason))}.` : ''}
         Confira os dados bancários — o titular da conta tem que bater com o CNPJ/CPF informado —

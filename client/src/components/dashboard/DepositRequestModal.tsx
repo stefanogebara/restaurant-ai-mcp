@@ -127,7 +127,7 @@ export default function DepositRequestModal({
         className="glass-modal max-w-md w-full p-6"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="deposit-request-title" className="text-lg font-semibold text-deep-charcoal mb-1">
+        <h2 id="deposit-request-title" className="text-lg text-deep-charcoal mb-1">
           {t('dashboard.depositSuggest.modal.title', 'Request a deposit')}
         </h2>
         <p className="text-sm text-muted-stone mb-4">

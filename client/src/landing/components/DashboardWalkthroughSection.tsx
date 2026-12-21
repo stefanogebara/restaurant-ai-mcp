@@ -916,7 +916,7 @@ export default function DashboardWalkthroughSection() {
           <div className="text-xs font-semibold tracking-[3px] uppercase text-rose-400 mb-4">
             {t('landing.walkthrough.label', 'Beyond Reservations')}
           </div>
-          <h2 className="font-serif text-4xl sm:text-[48px] font-medium tracking-tight text-white mb-3">
+          <h2 className="font-serif text-4xl sm:text-[48px] tracking-tight text-white mb-3">
             {t('landing.walkthrough.heading', 'Watch the AI work.')}
           </h2>
           <p className="text-lg text-white/60 font-light max-w-2xl mx-auto">

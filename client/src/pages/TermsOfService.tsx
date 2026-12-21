@@ -21,7 +21,7 @@ export default function TermsOfService() {
 
         <div className="space-y-10 text-[15px] text-warm-stone leading-relaxed">
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '1. Aceitação dos Termos' : '1. Acceptance of Terms'}
             </h2>
             <p>{showPtNotice
@@ -31,7 +31,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '2. Descrição do Serviço' : '2. Description of Service'}
             </h2>
             <p>{showPtNotice
@@ -41,7 +41,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '3. Assinaturas e Cobrança' : '3. Subscriptions and Billing'}
             </h2>
             <ul className="list-disc pl-5 space-y-2">
@@ -66,7 +66,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '4. Suas Responsabilidades' : '4. Your Responsibilities'}
             </h2>
             <ul className="list-disc pl-5 space-y-2">
@@ -89,7 +89,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '5. Uso Aceitável' : '5. Acceptable Use'}
             </h2>
             <p>{showPtNotice
@@ -99,7 +99,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '6. Propriedade Intelectual' : '6. Intellectual Property'}
             </h2>
             <p>{showPtNotice
@@ -109,7 +109,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '7. Disponibilidade e Uptime' : '7. Availability and Uptime'}
             </h2>
             <p>{showPtNotice
@@ -119,7 +119,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '8. Limitação de Responsabilidade' : '8. Limitation of Liability'}
             </h2>
             <p>{showPtNotice
@@ -129,7 +129,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '9. Rescisão' : '9. Termination'}
             </h2>
             <p>{showPtNotice
@@ -139,7 +139,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '10. Alterações nos Termos' : '10. Changes to Terms'}
             </h2>
             <p>{showPtNotice
@@ -149,7 +149,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '11. Legislação Aplicável' : '11. Governing Law'}
             </h2>
             <p>{showPtNotice
@@ -159,7 +159,7 @@ export default function TermsOfService() {
           </section>
 
           <section>
-            <h2 className="text-lg font-semibold text-deep-charcoal mb-3">
+            <h2 className="text-lg text-deep-charcoal mb-3">
               {showPtNotice ? '12. Contato' : '12. Contact'}
             </h2>
             <p><a href="mailto:hello@seatable.one" className="text-burgundy hover:underline">hello@seatable.one</a></p>

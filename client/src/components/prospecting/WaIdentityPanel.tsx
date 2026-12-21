@@ -129,7 +129,7 @@ export default function WaIdentityPanel() {
   return (
     <GlassPanel className="p-4">
       <div>
-        <h2 className="font-medium">Identidade do WhatsApp</h2>
+        <h2 className="">Identidade do WhatsApp</h2>
         <p className="text-xs text-stone-500">Como a Olímpia aparece para os restaurantes — foto, nome e o que sai automaticamente em cada momento</p>
       </div>
 
@@ -204,7 +204,7 @@ export default function WaIdentityPanel() {
               </div>
 
               <div>
-                <h3 className="text-sm font-medium text-stone-700 mb-2">O que sai automaticamente, e quando</h3>
+                <h3 className="text-sm text-stone-700 mb-2">O que sai automaticamente, e quando</h3>
                 <ul className="space-y-1.5">
                   {SEQUENCE_STEPS.map((step) => {
                     const rows = step.touch ? templatesForTouch(step.touch) : [];

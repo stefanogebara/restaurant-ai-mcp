@@ -175,7 +175,7 @@ export default function StrategyMetricsWidget() {
             <BarChart3 className="w-4.5 h-4.5 text-deep-charcoal" />
           </div>
           <div>
-            <h3 className="font-semibold text-deep-charcoal text-sm">{t('strategy.scorecard', 'Strategy Scorecard')}</h3>
+            <h3 className="text-deep-charcoal text-sm">{t('strategy.scorecard', 'Strategy Scorecard')}</h3>
             <p className="text-xs text-muted-stone mt-0.5">{t('strategy.scorecardSub', 'Is the strategy loop working?')}</p>
           </div>
         </div>

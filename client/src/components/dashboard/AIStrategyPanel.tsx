@@ -152,7 +152,7 @@ export default function AIStrategyPanel() {
             <BookOpen className="w-4.5 h-4.5 text-burgundy" />
           </div>
           <div>
-            <h3 className="font-semibold text-deep-charcoal text-sm">{t('strategy.title', 'AI Strategy Document')}</h3>
+            <h3 className="text-deep-charcoal text-sm">{t('strategy.title', 'AI Strategy Document')}</h3>
             <p className="text-xs text-muted-stone mt-0.5">
               {t('strategy.subtitle', 'Your instructions to the AI — applied by Manager AI & Voice Agent')}
             </p>

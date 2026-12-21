@@ -117,7 +117,7 @@ export default function LandingPage() {
             {t('landing.trustHumanSupport', 'Real humans answer in 24h')}
           </span>
         </div>
-        <h2 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight mb-3">
+        <h2 className="font-serif text-3xl sm:text-4xl tracking-tight mb-3">
           {t('landing.pricingTeaser.heading', 'Planos a partir de R$ 497/mês')}
         </h2>
         <p className="text-[15px] text-warm-stone font-light max-w-md mx-auto mb-7">
@@ -144,7 +144,7 @@ export default function LandingPage() {
       {/* 10. Final CTA */}
       <section className="px-6 sm:px-16 pb-24">
         <div className="max-w-[700px] mx-auto bg-deep-charcoal rounded-3xl p-16 sm:p-20 text-center">
-          <h2 className="font-serif text-3xl sm:text-[40px] font-medium text-white mb-4 tracking-tight">
+          <h2 className="font-serif text-3xl sm:text-[40px] text-white mb-4 tracking-tight">
             {t('landing.cta.heading', 'Ready to reimagine')}{' '}<br />{t('landing.cta.headingLine2', 'your restaurant?')}
           </h2>
           <p className="text-[16px] text-stone-300 font-light mb-9">

@@ -59,7 +59,7 @@ export default function Modal({
           <div className="flex items-start justify-between p-5 sm:p-6 pb-0">
             <div>
               {title && (
-                <h3 className="text-lg font-bold text-deep-charcoal">{title}</h3>
+                <h3 className="text-lg text-deep-charcoal">{title}</h3>
               )}
               {subtitle && (
                 <p className="text-sm text-stone-gray mt-0.5">{subtitle}</p>

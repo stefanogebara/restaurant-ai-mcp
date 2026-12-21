@@ -37,7 +37,7 @@ const CINZA_FRIO = /#(111827|1F2937|374151|4B5563|6B7280|9CA3AF|D1D5DB|E5E7EB|F3
  */
 const CLASSE_FRIA = /\b(bg|text|border|from|via|to|ring|divide|placeholder)-(violet|indigo|blue|sky|cyan|slate|gray|zinc|teal|purple|fuchsia)-\d{2,3}\b/g;
 
-/** Instrument Serif só tem peso 400 e font-synthesis está bloqueado. */
+/** Títulos ficam na Coconat 400: peso em font-serif é desvio. */
 const SERIF_COM_PESO = /class[nN]ame\s*=\s*["'`][^"'`]*(?:font-serif[^"'`]*font-(?:bold|semibold|black|extrabold)|font-(?:bold|semibold|black|extrabold)[^"'`]*font-serif)[^"'`]*["'`]/g;
 
 /** Emoji renderizado como conteúdo de elemento — trabalho de ícone. */

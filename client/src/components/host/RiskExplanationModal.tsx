@@ -90,7 +90,7 @@ export default function RiskExplanationModal({
               <ThiingsIcon name={levelInfo.iconName} size="md" />
             </div>
             <div>
-              <h2 className="text-xl font-semibold text-deep-charcoal">No-Show Risk Analysis</h2>
+              <h2 className="text-xl text-deep-charcoal">No-Show Risk Analysis</h2>
               <p className="text-sm text-stone-gray">
                 {reservation.customer_name} • Party of {reservation.party_size}
               </p>
@@ -132,7 +132,7 @@ export default function RiskExplanationModal({
             <div className="flex items-start gap-3">
               <ThiingsIcon name="info" size="sm" className="mt-0.5 flex-shrink-0" />
               <div>
-                <h3 className="font-semibold text-deep-charcoal mb-1">{t('host.whatThisMeans', 'What This Means')}</h3>
+                <h3 className="text-deep-charcoal mb-1">{t('host.whatThisMeans', 'What This Means')}</h3>
                 <p className="text-sm text-stone-gray leading-relaxed">
                   {riskLevel === 'very-high' && t('host.riskAction.veryHigh', 'This reservation has multiple red flags. Require a credit card deposit ({{deposit}}/person) or make a confirmation call to verify they\'re still coming. Without action, there\'s a strong chance this party won\'t show up.', { deposit: DEPOSIT_RECOMMENDATION })}
                   {riskLevel === 'high' && t('host.riskAction.high', 'This reservation shows elevated no-show risk. Call the customer 24 hours before to confirm they\'re still coming. A quick 2-minute call can prevent an empty table during peak hours.')}
@@ -148,7 +148,7 @@ export default function RiskExplanationModal({
             <div>
               <div className="flex items-center gap-2 mb-3">
                 <ThiingsIcon name="trending-up" size="sm" />
-                <h3 className="font-semibold text-deep-charcoal">{t('host.riskFactors', 'Risk Factors')}</h3>
+                <h3 className="text-deep-charcoal">{t('host.riskFactors', 'Risk Factors')}</h3>
               </div>
               <div className="space-y-2">
                 {riskIncreasing.map((factor, idx) => (
@@ -180,7 +180,7 @@ export default function RiskExplanationModal({
             <div>
               <div className="flex items-center gap-2 mb-3">
                 <ThiingsIcon name="trending-down" size="sm" />
-                <h3 className="font-semibold text-deep-charcoal">{t('host.positiveSignals', 'Positive Signals')}</h3>
+                <h3 className="text-deep-charcoal">{t('host.positiveSignals', 'Positive Signals')}</h3>
               </div>
               <div className="space-y-2">
                 {riskDecreasing.map((factor, idx) => (

@@ -173,7 +173,7 @@ export default function TableLayoutPanel({
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-3">
                 <div>
-                  <h3 className="text-lg font-semibold text-deep-charcoal">
+                  <h3 className="text-lg text-deep-charcoal">
                     {t('tableLayout.table')} {selectedTable.table_number}
                   </h3>
                   <p className="text-sm text-stone-gray">

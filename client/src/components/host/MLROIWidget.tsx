@@ -21,7 +21,7 @@ export default function MLROIWidget() {
     return (
       <div className="glass-card p-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-deep-charcoal flex items-center gap-2">
+          <h2 className="text-xl text-deep-charcoal flex items-center gap-2">
             <ThiingsIcon name="trending-up" size="sm" />
             {t('host.mlRoi.mlPerformance', 'ML Performance')}
           </h2>
@@ -42,7 +42,7 @@ export default function MLROIWidget() {
             <ThiingsIcon name="alert-triangle" pxSize={24} />
           </div>
           <div>
-            <h3 className="text-lg font-semibold text-deep-charcoal">{t('host.mlRoi.noDataYet', 'No ML Data Yet')}</h3>
+            <h3 className="text-lg text-deep-charcoal">{t('host.mlRoi.noDataYet', 'No ML Data Yet')}</h3>
             <p className="text-sm text-stone-gray">{t('host.mlRoi.startRecording', 'Start recording outcomes to see ROI')}</p>
           </div>
         </div>
@@ -61,7 +61,7 @@ export default function MLROIWidget() {
         aria-expanded={isExpanded}
         className="w-full p-6 flex items-center justify-between hover:bg-soft-gray/50 transition-colors rounded-t-2xl"
       >
-        <h2 className="text-xl font-bold text-deep-charcoal flex items-center gap-2">
+        <h2 className="text-xl text-deep-charcoal flex items-center gap-2">
           <ThiingsIcon name="trending-up" size="sm" />
           ML Performance
         </h2>

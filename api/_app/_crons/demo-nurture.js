@@ -153,14 +153,14 @@ function renderNurtureHtml({ title, paragraphs, cta, ctaUrl }) {
     .map((p) => `<p style="color:#57534E;margin:0 0 16px 0;line-height:1.7;">${p}</p>`)
     .join('\n');
   return `
-    <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
+    <div style="font-family: 'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px;">
       <div style="text-align: center; margin-bottom: 32px;">
-        <h1 style="font-size: 28px; color: #1C1917; margin: 0;">
+        <h1 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 28px; color: #1C1917; margin: 0;">
           Seatable<span style="color: #9F1239;">.</span>
         </h1>
       </div>
       <div style="background: #FAFAF9; border: 1px solid #E7E5E4; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
-        <h2 style="font-size: 22px; color: #1C1917; margin: 0 0 16px 0;">${title}</h2>
+        <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #1C1917; margin: 0 0 16px 0;">${title}</h2>
         ${ps}
         <div style="text-align: center; margin: 24px 0 0 0;">
           <a href="${ctaUrl}"

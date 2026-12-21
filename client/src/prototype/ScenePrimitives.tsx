@@ -3,7 +3,7 @@ import { AbsoluteFill } from "remotion";
 
 const INK = "#343730";
 const MUTED = "#62675c";
-const font = '"Instrument Sans", "Inter", sans-serif';
+const font = '"Helvetica Neue", "Geist", Helvetica, Arial, system-ui, sans-serif';
 const digits: Record<string, string[]> = {
   "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
   "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],

@@ -33,7 +33,7 @@ export default function UpgradePromptInline({
             <ThiingsIcon name="lock" pxSize={20} />
           </div>
           <div>
-            <h3 className="font-semibold text-deep-charcoal">{feature}</h3>
+            <h3 className="text-deep-charcoal">{feature}</h3>
             <span className="text-xs text-warm-stone flex items-center gap-1">
               <ThiingsIcon name="sparkles" pxSize={12} />
               {requiredPlan} Feature

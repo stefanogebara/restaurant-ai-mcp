@@ -162,7 +162,7 @@ export default function QuickInterventionModal({
             <div className="p-2 bg-orange-600/15 rounded-xl">
               <ThiingsIcon name="alert-triangle" size="sm" />
             </div>
-            <h2 className="text-xl font-bold text-deep-charcoal">{t.title}</h2>
+            <h2 className="text-xl text-deep-charcoal">{t.title}</h2>
           </div>
           <button
             onClick={onClose}
@@ -211,7 +211,7 @@ export default function QuickInterventionModal({
           {/* Risk Factors */}
           {reservation.ml_risk_factors && reservation.ml_risk_factors.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold text-deep-charcoal mb-2">{t.riskFactors}</h3>
+              <h3 className="text-sm text-deep-charcoal mb-2">{t.riskFactors}</h3>
               <div className="space-y-1">
                 {reservation.ml_risk_factors.slice(0, 3).map((factor, idx) => (
                   <div key={idx} className="text-sm text-stone-gray flex items-start gap-2">
@@ -242,7 +242,7 @@ export default function QuickInterventionModal({
           {!logIntervention.isSuccess && (
             <>
               <div>
-                <h3 className="text-sm font-semibold text-deep-charcoal mb-3">{t.quickActions}</h3>
+                <h3 className="text-sm text-deep-charcoal mb-3">{t.quickActions}</h3>
                 <div className="grid grid-cols-2 gap-2">
                   {actionOptions.map((action) => {
                     const isSelected = selectedAction === action.id;

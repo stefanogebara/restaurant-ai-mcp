@@ -269,7 +269,7 @@ export default function OlimpiaOps() {
 
         {ov && ov.meetings.length > 0 && (
           <GlassPanel className="p-4">
-            <h2 className="font-medium mb-2">Próximas reuniões</h2>
+            <h2 className="mb-2">Próximas reuniões</h2>
             <ul className="space-y-1">
               {ov.meetings.map((m) => (
                 <li key={m.id} className="text-sm text-stone-700 flex flex-wrap items-center gap-2">

@@ -245,7 +245,7 @@ export default function RealRestaurantCard({
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {t('demo.realCard.liveBadge', 'Pulled from Google in real time')}
           </span>
-          <h2 className="text-base font-semibold text-deep-charcoal">
+          <h2 className="text-base text-deep-charcoal">
             {t('demo.realCard.heading', "Here's your restaurant — already in our system")}
           </h2>
           <p className="text-xs text-warm-stone mt-1">

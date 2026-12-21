@@ -67,7 +67,7 @@ export default function CampaignList() {
   return (
     <section aria-label={t('campaigns.history')}>
       <div className="flex items-baseline justify-between gap-3 mb-4">
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">
+        <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">
           {t('campaigns.history')}
         </h2>
         <span className="text-sm text-stone-gray">{campaigns.length}</span>

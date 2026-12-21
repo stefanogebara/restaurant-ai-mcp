@@ -62,7 +62,7 @@ export default function TableAreaCard({
       <div className="space-y-4">
         {TABLE_CAPACITIES.map((capacity) => (
           <div key={capacity} className="glass-card p-4">
-            <h4 className="text-sm font-semibold text-deep-charcoal mb-3">{t('onboarding.personTables', { count: capacity })}</h4>
+            <h4 className="text-sm text-deep-charcoal mb-3">{t('onboarding.personTables', { count: capacity })}</h4>
             <div className="grid grid-cols-2 gap-3">
               {(['round', 'square'] as TableShape[]).map((shape) => (
                 <div key={shape} className="p-3 bg-soft-gray rounded-xl">

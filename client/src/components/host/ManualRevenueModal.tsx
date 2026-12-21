@@ -133,7 +133,7 @@ export default function ManualRevenueModal({
             <div className="p-2 bg-rose-600/10 rounded-xl">
               <ThiingsIcon name="dollar" size="sm" />
             </div>
-            <h2 className="text-xl font-bold text-deep-charcoal">{t.title}</h2>
+            <h2 className="text-xl text-deep-charcoal">{t.title}</h2>
           </div>
           <button
             onClick={onClose}

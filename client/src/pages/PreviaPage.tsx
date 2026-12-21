@@ -161,7 +161,7 @@ export default function PreviaPage() {
 
           {d.topReview && (
             <div className="mt-5 border-t hairline pt-4">
-              <p className="font-serif italic text-[19px] leading-snug text-charcoal-dark text-pretty">“{d.topReview.text}”</p>
+              <p className="font-serif text-[19px] leading-snug text-charcoal-dark text-pretty">“{d.topReview.text}”</p>
               <p className="text-[12.5px] text-muted-stone mt-2">— {d.topReview.author} · no Google</p>
             </div>
           )}

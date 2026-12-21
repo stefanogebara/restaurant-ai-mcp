@@ -350,7 +350,7 @@ export default function VoiceSettingsPage() {
                   />
                   {isBrowserOpen && (
                     <section className="py-5">
-                      <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone mb-4 flex items-center gap-2">
+                      <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone mb-4 flex items-center gap-2">
                         <ThiingsIcon name="search" pxSize={20} />
                         {t('voiceSettings.voiceLibrary', 'Voice Library')}
                       </h2>

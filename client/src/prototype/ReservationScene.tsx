@@ -32,7 +32,7 @@ export function ReservationScene() {
   if (width < 500) return <CompactReservation arrival={arrival} selection={selection} placeholder={placeholder} information={information} detail={detail} />;
 
   return (
-    <Canvas padding={0} fontFamily='"DM Sans", "Inter", sans-serif'>
+    <Canvas padding={0} fontFamily='"Helvetica Neue", "Geist", Helvetica, Arial, system-ui, sans-serif'>
       <div style={{ position: "absolute", inset: 0, background: canvas }} />
       <div style={{ position: "absolute", left: 26, right: 26, top: 23, display: "flex", justifyContent: "space-between", alignItems: "center", color: ink }}>
         <span style={{ fontSize: 18, letterSpacing: "-.35px" }}>Casa Tuim</span>

@@ -136,7 +136,7 @@ export default function CnpjConfirmPanel({ nome, cidade, onConfirm: aoConfirmar,
 
   return (
     <div className="py-2">
-      <h3 className="text-sm font-semibold text-deep-charcoal">
+      <h3 className="text-sm text-deep-charcoal">
         {t('onboarding.cnpj.title', 'Confirme sua empresa')}
       </h3>
       <p className="text-xs text-stone-gray mt-1 mb-3">

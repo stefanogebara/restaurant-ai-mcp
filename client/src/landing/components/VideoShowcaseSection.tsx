@@ -106,7 +106,7 @@ function PlaceholderIcon({ type }: { type: 'whatsapp' | 'phone' | 'dashboard' })
   return (
     <div className="w-16 h-16 rounded-full bg-burgundy/10 flex items-center justify-center">
       <svg viewBox="0 0 32 32" className="w-9 h-9" aria-label="Seatable">
-        <text x="6" y="24" fontFamily="Georgia, 'Palatino Linotype', serif" fontSize="22" fontWeight="700" fill="#8B1A4A">S</text>
+        <text x="6" y="24" fontFamily="'Coconat','Iowan Old Style',Georgia,serif" fontSize="22" fontWeight="400" fill="#8B1A4A">S</text>
         <circle cx="24" cy="22" r="3" fill="#8B1A4A" opacity="0.5" />
       </svg>
     </div>
@@ -219,7 +219,7 @@ export default function VideoShowcaseSection() {
           <div className="text-xs font-semibold tracking-[2px] uppercase text-burgundy mb-4">
             {t('landing.showcase.label', 'See It in Action')}
           </div>
-          <h2 className="font-serif text-4xl sm:text-[48px] font-medium tracking-tight text-deep-charcoal mb-3">
+          <h2 className="font-serif text-4xl sm:text-[48px] tracking-tight text-deep-charcoal mb-3">
             {t('landing.showcase.heading', 'Your AI team, working 24/7')}
           </h2>
           <p className="text-lg text-warm-stone font-light max-w-2xl mx-auto">
@@ -262,7 +262,7 @@ export default function VideoShowcaseSection() {
 
           {/* Description below video */}
           <div className="mt-4 text-center">
-            <h3 className="text-lg font-semibold text-deep-charcoal mb-1">
+            <h3 className="text-lg text-deep-charcoal mb-1">
               {t(activeItem.titleKey, activeItem.id)}
             </h3>
             <p className="text-sm text-warm-stone font-light max-w-lg mx-auto">

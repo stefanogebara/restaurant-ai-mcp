@@ -58,7 +58,7 @@ export default function WhatsAppWidgetSection() {
                 <div className="bg-[#075E54] px-4 pb-3 pt-1 flex items-center gap-3">
                   <div className="w-9 h-9 rounded-full bg-burgundy flex items-center justify-center">
                     <svg viewBox="0 0 32 32" className="w-6 h-6" aria-label="Seatable">
-                      <text x="6" y="24" fontFamily="Georgia, 'Palatino Linotype', serif" fontSize="22" fontWeight="700" fill="white">S</text>
+                      <text x="6" y="24" fontFamily="'Coconat','Iowan Old Style',Georgia,serif" fontSize="22" fontWeight="400" fill="white">S</text>
                       <circle cx="24" cy="22" r="3" fill="white" opacity="0.6" />
                     </svg>
                   </div>
@@ -109,7 +109,7 @@ export default function WhatsAppWidgetSection() {
           <div className="text-xs font-semibold tracking-[2px] uppercase text-warm-stone mb-4">
             {t('landing.whatsapp.label', 'Real AI, real WhatsApp')}
           </div>
-          <h2 className="font-serif text-4xl sm:text-[48px] font-medium tracking-tight text-deep-charcoal leading-tight mb-4">
+          <h2 className="font-serif text-4xl sm:text-[48px] tracking-tight text-deep-charcoal leading-tight mb-4">
             {t('landing.whatsapp.heading', 'Text our AI right now')}
           </h2>
           <p className="text-lg text-stone-gray font-light leading-relaxed mb-8">

@@ -55,7 +55,7 @@ export default function MetricCard({
         <div className="flex-1">
           <p className="text-sm font-medium text-warm-stone mb-1">{title}</p>
           <div className="flex items-baseline gap-2">
-            <h3 className="text-3xl font-bold text-deep-charcoal">{value}</h3>
+            <h3 className="text-3xl text-deep-charcoal">{value}</h3>
             {trend && (
               <div
                 className={`flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ${

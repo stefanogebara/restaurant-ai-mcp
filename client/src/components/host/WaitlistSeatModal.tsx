@@ -84,7 +84,7 @@ export default function WaitlistSeatModal({ isOpen, entry, onClose, onSuccess }:
       <div role="dialog" aria-modal="true" aria-label="Seat Waitlist Customer" className="bg-white rounded-2xl shadow-2xl border border-glass-border-dark max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <div className="p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-2xl font-bold text-deep-charcoal">Seat Waitlist Customer</h2>
+            <h2 className="text-2xl text-deep-charcoal">Seat Waitlist Customer</h2>
             <button
               type="button"
               onClick={onClose}
@@ -146,7 +146,7 @@ export default function WaitlistSeatModal({ isOpen, entry, onClose, onSuccess }:
           {/* Step 2: Table Recommendations */}
           {recommendations && (
             <>
-              <h3 className="font-semibold text-deep-charcoal mb-4">Available Table Options</h3>
+              <h3 className="text-deep-charcoal mb-4">Available Table Options</h3>
               <div className="space-y-3 mb-6">
                 {recommendations.map((option, index) => (
                   <button

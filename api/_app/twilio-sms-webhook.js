@@ -23,8 +23,8 @@ function generateHtmlViewer(messages) {
   const messageRows = messages.map(msg => `
     <tr>
       <td style="padding: 12px; border-bottom: 1px solid #e5e7eb;">${escapeHtml(new Date(msg.created_at).toLocaleString())}</td>
-      <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; font-family: monospace;">${escapeHtml(msg.from_number || 'Unknown')}</td>
-      <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; font-family: monospace;">${escapeHtml(msg.to_number || 'Unknown')}</td>
+      <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; font-family: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;">${escapeHtml(msg.from_number || 'Unknown')}</td>
+      <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; font-family: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;">${escapeHtml(msg.to_number || 'Unknown')}</td>
       <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; font-weight: 600; color: #059669;">${escapeHtml(msg.body || '')}</td>
       <td style="padding: 12px; border-bottom: 1px solid #e5e7eb; font-size: 12px; color: #6b7280;">${escapeHtml(msg.from_city || '')} ${escapeHtml(msg.from_state || '')} ${escapeHtml(msg.from_country || '')}</td>
     </tr>
@@ -37,10 +37,12 @@ function generateHtmlViewer(messages) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="refresh" content="10">
   <title>SMS Logs - Seatable</title>
+  <link rel="stylesheet" href="/fonts/coconat.css">
+  <link rel="stylesheet" href="/fonts/geist.css">
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 20px; background: #f3f4f6; }
+    body { font-family: 'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; margin: 0; padding: 20px; background: #f3f4f6; }
     .container { max-width: 1200px; margin: 0 auto; }
-    h1 { color: #1f2937; margin-bottom: 8px; }
+    h1 { font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; color: #1f2937; margin-bottom: 8px; }
     .subtitle { color: #6b7280; margin-bottom: 24px; }
     .card { background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); overflow: hidden; }
     table { width: 100%; border-collapse: collapse; }

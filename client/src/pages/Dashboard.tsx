@@ -228,7 +228,7 @@ export default function Dashboard() {
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <ThiingsIcon name="alert-circle" pxSize={32} className="text-red-600" />
             </div>
-            <h3 className="text-lg font-bold text-red-900 mb-2">{t('dashboard.errorTitle')}</h3>
+            <h3 className="text-lg text-red-900 mb-2">{t('dashboard.errorTitle')}</h3>
             <p className="text-sm text-red-700 mb-4">{t('errors.serverError')}</p>
             <button
               onClick={() => refetch()}
@@ -439,7 +439,7 @@ export default function Dashboard() {
           {/* ---- Welcome Guide for New Users ---- */}
           {isDashboardEmpty && !isLoading && (
             <div className={`rounded-xl border px-4 sm:px-6 py-4 sm:py-5 mb-8 sm:mb-12 ${isNight ? 'border-amber-400/25 bg-amber-400/[0.08]' : 'bg-[#FFF7ED] border-amber-200'}`}>
-              <h3 className={`text-sm font-semibold mb-1 ${isNight ? 'text-amber-200' : 'text-amber-900'}`}>
+              <h3 className={`text-sm mb-1 ${isNight ? 'text-amber-200' : 'text-amber-900'}`}>
                 {t('dashboard.welcomeGuide.title', 'Your dashboard is ready!')}
               </h3>
               <p className={`text-sm ${isNight ? 'text-amber-100/70' : 'text-amber-800'}`}>

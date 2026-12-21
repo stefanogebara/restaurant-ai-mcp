@@ -51,7 +51,7 @@ function buildWeeklyReservationsChart(data, restaurantName) {
     },
     options: {
       plugins: {
-        title: { display: true, text: `${restaurantName} — Reservas da Semana`, font: { size: 16, family: 'Inter' }, color: BRAND_COLORS.charcoal },
+        title: { display: true, text: `${restaurantName} — Reservas da Semana`, font: { size: 16, family: "'Helvetica Neue','Geist',Helvetica,Arial,system-ui,sans-serif" }, color: BRAND_COLORS.charcoal },
         legend: { display: false },
       },
       scales: {

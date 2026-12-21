@@ -46,7 +46,7 @@ export default function OnboardingSuccessModal({ countdown, ownReferral, booking
           <div className="w-20 h-20 bg-burgundy rounded-full flex items-center justify-center mx-auto mb-6">
             <ThiingsIcon name="check" pxSize={40} className="text-white" />
           </div>
-          <h2 id="onboarding-success-title" className="font-serif text-3xl font-medium text-deep-charcoal mb-3">{t('onboarding.welcomeAboard')}</h2>
+          <h2 id="onboarding-success-title" className="font-serif text-3xl text-deep-charcoal mb-3">{t('onboarding.welcomeAboard')}</h2>
           <p className="text-[15px] text-stone-gray font-light mb-6">
             {t('onboarding.restaurantReady')}
           </p>

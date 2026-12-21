@@ -10,7 +10,7 @@ body .rm-examples-section {
   padding-bottom: 76px;
   color: var(--demo-ink);
   background: var(--demo-paper);
-  font-family: "DM Sans", var(--ui);
+  font-family: var(--ui);
 }
 
 body .rm-examples-section .env {

@@ -43,7 +43,7 @@ export default function TableClef({ table, seatedGuests = 0, night = false, size
       <text
         x={cx} y={cy + 1} textAnchor="middle" dominantBaseline="middle"
         fill={st.text} fontSize={26} fontWeight={400}
-        fontFamily="'Instrument Serif',Georgia,serif"
+        fontFamily="'Coconat','Iowan Old Style',Georgia,serif"
       >
         {table.table_number}
       </text>

@@ -125,7 +125,7 @@ export default function POSIntegrationPanel() {
 
   return (
     <section className="py-5">
-      <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone mb-3">
+      <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone mb-3">
         {t('pos.title', 'Square POS')}
       </h2>
 

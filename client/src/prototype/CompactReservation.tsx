@@ -22,7 +22,7 @@ export function CompactReservation({ arrival, selection, placeholder, detail }: 
 }) {
   const bookingReveal = Math.max(0, Math.min(1, (selection - 0.58) / 0.42));
   return (
-    <Canvas padding={0} fontFamily='"DM Sans", "Inter", sans-serif'>
+    <Canvas padding={0} fontFamily='"Helvetica Neue", "Geist", Helvetica, Arial, system-ui, sans-serif'>
       <div style={{ position: "absolute", inset: 0, background: canvas }} />
       <div style={{ position: "absolute", left: 22, right: 22, top: 17, display: "flex", justifyContent: "space-between", alignItems: "baseline", color: ink }}>
         <span style={{ fontSize: 19, letterSpacing: "-.4px" }}>Casa Tuim</span>

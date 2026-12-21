@@ -21,7 +21,7 @@ export default function QuickStats({ analyticsData, isLoading }: QuickStatsProps
     return (
       <div className="glass-card p-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-deep-charcoal flex items-center gap-2">
+          <h2 className="text-xl text-deep-charcoal flex items-center gap-2">
             <ThiingsIcon name="bar-chart" size="sm" />
             Quick Stats
           </h2>
@@ -47,7 +47,7 @@ export default function QuickStats({ analyticsData, isLoading }: QuickStatsProps
         aria-controls="quick-stats-content"
         className="w-full p-6 flex items-center justify-between hover:bg-soft-gray transition-colors rounded-t-2xl"
       >
-        <h2 className="text-xl font-bold text-deep-charcoal flex items-center gap-2">
+        <h2 className="text-xl text-deep-charcoal flex items-center gap-2">
           <ThiingsIcon name="bar-chart" size="sm" />
           Quick Stats
         </h2>

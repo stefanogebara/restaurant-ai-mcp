@@ -72,7 +72,7 @@ export default function VariantsPanel() {
   return (
     <GlassPanel className="p-4">
       <div>
-        <h2 className="font-medium">Abordagens (A/B)</h2>
+        <h2 className="">Abordagens (A/B)</h2>
         <p className="text-xs text-stone-500">Teste A/B: duas primeiras mensagens competindo — a que gera mais resposta vence. Cada abordagem usa um modelo aprovado (Meta) e pode ter lembretes (toques 2 e 3).</p>
       </div>
 

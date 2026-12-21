@@ -44,7 +44,7 @@ export default function Footer() {
     <footer className="border-t border-glass-border-dark">
       {/* FAQ Accordion */}
       <div className="max-w-3xl mx-auto px-6 sm:px-16 py-16">
-        <h3 className="font-serif text-2xl font-medium text-deep-charcoal text-center mb-8">
+        <h3 className="font-serif text-2xl text-deep-charcoal text-center mb-8">
           {t('landing.footer.faq', 'Frequently Asked Questions')}
         </h3>
         <div className="border-t border-glass-border-dark">
@@ -60,7 +60,7 @@ export default function Footer() {
       <div className="border-t border-glass-border-dark">
         <div className="max-w-3xl mx-auto px-6 sm:px-16 py-12 grid grid-cols-1 sm:grid-cols-3 gap-8">
           <div>
-            <h4 className="text-xs font-semibold tracking-wider uppercase text-deep-charcoal mb-3">
+            <h4 className="text-xs tracking-wider uppercase text-deep-charcoal mb-3">
               {t('landing.footer.contact', 'Contact')}
             </h4>
             <a
@@ -74,7 +74,7 @@ export default function Footer() {
             </p>
           </div>
           <div>
-            <h4 className="text-xs font-semibold tracking-wider uppercase text-deep-charcoal mb-3">
+            <h4 className="text-xs tracking-wider uppercase text-deep-charcoal mb-3">
               {t('landing.footer.product', 'Product')}
             </h4>
             <Link to="/live-demo" className="block text-[13px] text-warm-stone hover:text-burgundy transition-colors">
@@ -88,7 +88,7 @@ export default function Footer() {
             </Link>
           </div>
           <div>
-            <h4 className="text-xs font-semibold tracking-wider uppercase text-deep-charcoal mb-3">
+            <h4 className="text-xs tracking-wider uppercase text-deep-charcoal mb-3">
               {t('landing.footer.legal', 'Legal')}
             </h4>
             <Link to="/privacy" className="block text-[13px] text-warm-stone hover:text-burgundy transition-colors">

@@ -119,7 +119,7 @@ export default function RevenueQuickWinsCard() {
           <ThiingsIcon name="bar-chart" pxSize={16} className="text-rose-600" />
         </div>
         <div>
-          <h2 className="text-sm font-semibold text-deep-charcoal">{t('insights.revenueQuickWins')}</h2>
+          <h2 className="text-sm text-deep-charcoal">{t('insights.revenueQuickWins')}</h2>
           <p className="text-xs text-warm-stone">{t('insights.topOpportunities')}</p>
         </div>
         {data?.summary && (

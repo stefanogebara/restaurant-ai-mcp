@@ -60,7 +60,7 @@ export default function FeedbackSettingsPanel() {
         <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center">
           <ThiingsIcon name="chat" pxSize={16} className="text-amber-600" />
         </div>
-        <h3 className="text-sm font-semibold text-deep-charcoal">{t('dashboard.feedback.title', 'Post-Visit Feedback')}</h3>
+        <h3 className="text-sm text-deep-charcoal">{t('dashboard.feedback.title', 'Post-Visit Feedback')}</h3>
       </div>
 
       <p className="text-xs text-muted-stone mb-4">

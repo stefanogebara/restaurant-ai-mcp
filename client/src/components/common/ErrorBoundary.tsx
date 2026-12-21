@@ -109,7 +109,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             <div className="w-14 h-14 bg-red-600/10 rounded-xl flex items-center justify-center mx-auto mb-4">
               <ThiingsIcon name="alert-triangle" pxSize={28} className="text-red-600" />
             </div>
-            <h3 className="text-lg font-bold text-deep-charcoal mb-2">Something went wrong</h3>
+            <h3 className="text-lg text-deep-charcoal mb-2">Something went wrong</h3>
             <p className="text-sm text-stone-gray mb-4">
               An unexpected error occurred. Please refresh the page.
             </p>

@@ -46,8 +46,8 @@ async function sendEventBookingEmail(booking, event, restaurantName) {
       to: booking.customer_email,
       subject: `Reserva Confirmada — ${event.title}`,
       html: `
-        <div style="font-family: Inter, sans-serif; max-width: 500px; margin: 0 auto; padding: 24px;">
-          <h2 style="color: #1C1917; margin-bottom: 8px;">Reserva confirmada!</h2>
+        <div style="font-family: 'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; max-width: 500px; margin: 0 auto; padding: 24px;">
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; color: #1C1917; margin-bottom: 8px;">Reserva confirmada!</h2>
           <p style="color: #706A65; font-size: 14px;">
             Olá ${booking.customer_name}, sua reserva para o evento está confirmada.
           </p>

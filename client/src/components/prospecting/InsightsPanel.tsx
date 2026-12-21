@@ -45,7 +45,7 @@ export default function InsightsPanel() {
   return (
     <GlassPanel className="p-4">
       <div>
-        <h2 className="font-medium">Insights</h2>
+        <h2 className="">Insights</h2>
         <p className="text-xs text-stone-500">O que as conversas estão ensinando: objeções, quantos leads respondem e quais merecem mais atenção</p>
       </div>
 

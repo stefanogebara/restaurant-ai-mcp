@@ -431,7 +431,7 @@ export default function FloorPlanEditor() {
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <ThiingsIcon name="alert-circle" pxSize={32} className="text-red-600" />
             </div>
-            <h3 className="text-lg font-bold text-red-900 mb-2">{t('floorPlan.errorTitle')}</h3>
+            <h3 className="text-lg text-red-900 mb-2">{t('floorPlan.errorTitle')}</h3>
             <p className="text-sm text-red-700 mb-4">{t('errors.serverError')}</p>
             <button
               onClick={() => refetch()}
@@ -470,7 +470,7 @@ export default function FloorPlanEditor() {
             drag-position or delete after. */}
         {!isLoading && tables.length === 0 && (
           <div className="my-4 rounded-2xl border border-glass-border-dark bg-white/60 backdrop-blur-glass-card p-5">
-            <h2 className="text-sm font-semibold text-deep-charcoal mb-1">
+            <h2 className="text-sm text-deep-charcoal mb-1">
               {t('floorPlan.starterTitle', 'Comece com um modelo')}
             </h2>
             <p className="text-xs text-stone-gray mb-3">
