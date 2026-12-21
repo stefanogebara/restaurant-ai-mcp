@@ -137,7 +137,7 @@ Faults found and fixed on the way:
 - A test restaurant is seeded with a generic English greeting. The demo call now uses the restaurant's name in its language (#410).
 - ElevenLabs removed the `elevenlabs` speech-recognition provider on 21/12/2026 and refuses an agent update that sends it. Fixed in #411 for the test agent and for new restaurant agents.
 
-Known limit: a literal `Authorization` header is shown in plain text in the ElevenLabs call history. A workspace secret (`secret_id`) would hide it.
+The tool secret lives in an ElevenLabs workspace secret (`seatable_test_tool_authorization`, value `Bearer <secret>`), and each tool header holds only `{ "secret_id": ... }` (#412). Checked 21/12/2026 on a live call: the tool authenticates, and the call history shows the header as "REDACTED". ElevenLabs sends the stored value unchanged, so the stored value keeps the `Bearer ` prefix. Test conversations from before #412 (21/12, 13:15 to 14:40 UTC) still show the header value in their history.
 
 ### 5.6 No message leaves a test to a stranger
 
