@@ -65,7 +65,10 @@ async function chamada(session, falas, { semVariavel = false } = {}) {
     const inicio = Date.now();
     const antes = linhas.length;
     while (Date.now() - inicio < 45_000 && !fechou) {
-      if (linhas.length > antes && Date.now() - ultimaResposta > 4_000) return;
+      // "Um momento enquanto verifico..." precede uma ferramenta: espera mais.
+      const ultima = linhas[linhas.length - 1];
+      const quieto = ultima?.quem === 'IA' && /(\.\.\.|…)\s*$/.test(ultima.texto) ? 15_000 : 4_000;
+      if (linhas.length > antes && Date.now() - ultimaResposta > quieto) return;
       await dorme(300);
     }
   };
@@ -89,7 +92,7 @@ const FALAS = [
 ];
 
 let falhou = false;
-for (const token of TOKENS.slice(0, 2)) {
+for (const token of process.env.SO_SEM_VARIAVEL ? [] : TOKENS.slice(0, 2)) {
   console.log(`\n=== Demo ${curto(token)}`);
   try {
     const s = await sessao(token);
@@ -106,7 +109,7 @@ for (const token of TOKENS.slice(0, 2)) {
 console.log(`\n=== Sem a variável secreta (demo ${curto(TOKENS[0])}) — não pode funcionar`);
 try {
   const s = await sessao(TOKENS[0]);
-  const r = await chamada(s, [FALAS[1]], { semVariavel: true });
+  const r = await chamada(s, [FALAS[1], 'Pode verificar, por favor?'], { semVariavel: true });
   console.log(`conversa: ${r.conversationId || '(sem id)'}${r.fechou ? ` · fechou (${r.fechou.code} ${r.fechou.reason})` : ' · ficou aberta'}`);
   for (const l of r.linhas) console.log(`  ${l.quem}: ${l.texto.replace(/\s+/g, ' ').slice(0, 400)}`);
 } catch (err) {
