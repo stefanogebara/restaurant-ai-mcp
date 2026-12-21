@@ -181,7 +181,11 @@ export default function PreviaPage() {
             Ato 1 · seu zap atendendo sozinho
           </p>
           <h2 className="font-serif text-[24px] leading-tight text-deep-charcoal mb-4">O WhatsApp do {d.name}, respondendo sozinho</h2>
-          <DemoWhatsAppSim restaurantName={d.name} lang="pt-BR" demoToken={token} />
+          {/* A coluna da prévia é mais larga que o chat no computador: o chat
+              acompanha a coluna em vez de ficar centrado e desalinhado. */}
+          <div className="[&>div]:max-w-none">
+            <DemoWhatsAppSim restaurantName={d.name} lang="pt-BR" demoToken={token} />
+          </div>
           <p className="text-[12px] text-charcoal-dark mt-3 leading-relaxed">
             E na sexta ela confirma sozinha — <b>quem some você descobre antes</b> da mesa ficar vazia.
           </p>

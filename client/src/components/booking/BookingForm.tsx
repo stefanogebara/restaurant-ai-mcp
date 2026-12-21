@@ -412,7 +412,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
         </div>
         {/* No celular, uma fileira que rola de lado (14 quadrados em 4
             fileiras gastavam a primeira tela inteira); a partir de sm, a grade. */}
-        <div className="-mx-4 flex snap-x gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-7 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 flex snap-x gap-1.5 overflow-x-auto scroll-px-4 px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-7 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
           {visibleDates.map((d) => (
             <button
               type="button"
