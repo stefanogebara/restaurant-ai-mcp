@@ -2978,6 +2978,8 @@
       "guests": "Convidados",
       "dashboard": "Painel",
       "todayDate": "Hoje · 15 de Março",
+      "people_one": "1 pessoa",
+      "people_other": "{{count}} pessoas",
       "aiActive": "IA Ativa",
       "todaysReservations": "Reservas de Hoje",
       "confirmed": "confirmada",

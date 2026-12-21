@@ -4,6 +4,7 @@ import DemoWhatsAppSim from '../components/demo/DemoWhatsAppSim';
 import PreviaBlindSpots from '../components/previa/PreviaBlindSpots';
 import { useDemoSession } from '../hooks/useDemoSession';
 import type { ScrapedRestaurantData } from '../components/demo/RealRestaurantCard';
+import Wordmark from '../components/site/Wordmark';
 
 /**
  * A Prévia — a página que a Olímpia oferece no WhatsApp durante a prospecção.
@@ -69,17 +70,12 @@ function sendPreviaBeacon(token: string, event: 'opened' | 'cta_tapped') {
 
 function HeroPhoto({ photoRef, name }: { photoRef: string | null; name: string }) {
   const [failed, setFailed] = useState(false);
-  if (!photoRef || failed) {
-    return (
-      <div className="mt-4 h-[150px] rounded-2xl overflow-hidden relative bg-gradient-to-br from-amber-200 via-amber-500/70 to-amber-900/70">
-        <span className="absolute left-3 bottom-2 text-[10px] text-white/90 bg-black/25 px-2 py-0.5 rounded-full">
-          {name}
-        </span>
-      </div>
-    );
-  }
+  // Sem foto do Google, sem foto: um bloco de cor no lugar dela lia como
+  // imagem quebrada, e uma foto genérica mentiria ao lado de "puxado do seu
+  // Google agora".
+  if (!photoRef || failed) return null;
   return (
-    <div className="mt-4 h-[150px] rounded-2xl overflow-hidden relative bg-soft-gray">
+    <div className="mt-5 h-[180px] md:h-[240px] rounded-2xl overflow-hidden relative bg-soft-gray">
       <img
         src={`/api/places-photo?ref=${encodeURIComponent(photoRef)}&maxWidth=1200`}
         alt={name}
@@ -144,22 +140,26 @@ export default function PreviaPage() {
 
   return (
     <div className="min-h-screen px-5 pb-16 pt-6">
-      <div className="max-w-md mx-auto">
+      <div className="max-w-md md:max-w-[600px] mx-auto">
+        <a href="/" className="inline-flex min-h-[44px] items-center" aria-label="Seatable">
+          <Wordmark className="text-[20px]" />
+        </a>
+
 
         {/* ATO 0 — abertura: mata o golpe em 3s com dado real */}
-        <section>
+        <section className="mt-4">
           {ratingLabel && (
             <span className="glass-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[12.5px] text-charcoal-dark">
               <span className="text-amber-600 font-bold">★ {ratingLabel}</span>
               {d.reviewCount > 0 && <span className="text-muted-stone">· {d.reviewCount} avaliações no Google</span>}
             </span>
           )}
-          <h1 className="font-serif text-[40px] leading-[1.02] text-deep-charcoal mt-3 mb-1">{d.name}</h1>
+          <h1 className="font-serif text-[40px] md:text-[52px] leading-[1.02] text-deep-charcoal mt-3 mb-1">{d.name}</h1>
           {d.address && <p className="text-[12.5px] text-muted-stone">{d.address}</p>}
 
           {d.topReview && (
-            <div className="glass-card p-4 mt-4">
-              <p className="text-[15px] leading-relaxed text-charcoal-dark">“{d.topReview.text}”</p>
+            <div className="mt-5 border-t hairline pt-4">
+              <p className="font-serif text-[22px] leading-snug text-deep-charcoal text-pretty">“{d.topReview.text}”</p>
               <p className="text-[12.5px] text-muted-stone mt-2">— {d.topReview.author} · no Google</p>
             </div>
           )}
@@ -177,10 +177,10 @@ export default function PreviaPage() {
 
         {/* ATO 1 — o zap atendendo sozinho */}
         <section className="mt-8">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-burgundy mb-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-stone mb-2">
             Ato 1 · seu zap atendendo sozinho
           </p>
-          <h2 className="font-serif text-xl text-deep-charcoal mb-3">O WhatsApp do {d.name}, respondendo sozinho</h2>
+          <h2 className="font-serif text-[24px] leading-tight text-deep-charcoal mb-4">O WhatsApp do {d.name}, respondendo sozinho</h2>
           <DemoWhatsAppSim restaurantName={d.name} lang="pt-BR" demoToken={token} />
           <p className="text-[12px] text-charcoal-dark mt-3 leading-relaxed">
             E na sexta ela confirma sozinha — <b>quem some você descobre antes</b> da mesa ficar vazia.
@@ -191,8 +191,8 @@ export default function PreviaPage() {
         <PreviaBlindSpots restaurantName={d.name} rating={d.rating} />
 
         {/* FECHO — o gesto de menor atrito */}
-        <section className="mt-6">
-          <div className="glass-panel p-6 text-center">
+        <section className="mt-10">
+          <div className="border-t hairline pt-8 text-center">
             <p className="font-serif text-[21px] leading-tight text-deep-charcoal mb-4">
               Quer ver isso rodando no zap do {d.name}?
             </p>

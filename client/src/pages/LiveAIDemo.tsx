@@ -7,6 +7,7 @@ import VoiceOrb from '../components/voice/VoiceOrb';
 import { useVoiceAgent } from '../components/voice/useVoiceAgent';
 import VoiceDemoDashboard from './VoiceDemoDashboard';
 import type { MockReservation } from './VoiceDemoDashboard';
+import SiteNav, { SITE_NAV_OFFSET } from '../components/site/SiteNav';
 
 /** Parse agent messages for reservation keywords.
  *  Multilingual — Sofia speaks PT-BR by default for Brazilian prospects, so
@@ -155,25 +156,15 @@ export default function LiveAIDemo() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-white flex flex-col">
-      {/* Minimal top bar */}
-      <nav className="flex items-center justify-between px-6 py-4 border-b border-white/[5%]">
-        <Link
-          to="/"
-          className="font-serif text-xl text-white/90 tracking-tight"
-        >
-          seatable<span className="text-burgundy">.</span>
-        </Link>
-        <Link
-          to="/"
-          className="text-sm text-white/40 hover:text-white/60 transition-colors"
-        >
-          {t('landing.voiceDemo.backToSite', '\u2190 Back')}
-        </Link>
-      </nav>
+    <div className="relative min-h-screen overflow-hidden bg-[#0a0908] text-warm-white flex flex-col">
+      {/* A mesma barra do site, no tom escuro do início e do 404. */}
+      <SiteNav tone="dark" />
+      <div className={SITE_NAV_OFFSET} aria-hidden="true" />
+      {/* Brilho quente atrás do orbe: o canvas escuro é da casa, não azulado. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_55%_45%_at_30%_45%,rgba(217,119,6,0.10),transparent_70%),radial-gradient(ellipse_45%_40%_at_75%_60%,rgba(120,53,15,0.12),transparent_70%)]" />
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-16 px-6 py-8 lg:py-0">
+      <div className="relative flex-1 flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-16 px-6 py-8 lg:py-0">
         {/* Left: Voice Orb + Controls */}
         <div className="flex flex-col items-center gap-6 max-w-md w-full">
           {/* Restaurant info */}
@@ -183,10 +174,10 @@ export default function LiveAIDemo() {
             transition={{ delay: 0.2 }}
             className="text-center mb-2"
           >
-            <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-white/90 mb-1">
+            <h1 className="font-serif text-[34px] sm:text-[44px] leading-[1.05] tracking-tight text-warm-white mb-2">
               {t('landing.voiceDemo.title', 'Talk to our AI host')}
             </h1>
-            <p className="text-sm text-white/35 font-light">
+            <p className="text-[15px] text-warm-white/55 text-balance">
               {t('landing.voiceDemo.subtitle', 'Ask to book a table, check availability, or inquire about the menu')}
             </p>
           </motion.div>
@@ -222,14 +213,14 @@ export default function LiveAIDemo() {
                 exit={{ opacity: 0, y: 10 }}
                 className="flex flex-col items-center gap-3"
               >
-                <p className="text-sm text-white/50">
+                <p className="text-sm text-warm-white/60">
                   {t('landing.voiceDemo.readyPrompt', 'This will use your microphone to talk with our AI host.')}
                 </p>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={confirmStart}
-                    className="flex items-center gap-2 px-6 py-2.5 bg-rose-600 hover:bg-rose-500 text-white text-sm font-medium rounded-full transition-colors"
+                    className="flex items-center gap-2 px-6 py-2.5 bg-burgundy hover:bg-burgundy-dark text-white text-sm font-medium rounded-full transition-colors"
                   >
                     <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2}>
                       <path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 3.09 5.18 2 2 0 0 1 5.11 3h3a2 2 0 0 1 2 1.72c.13.81.36 1.6.68 2.34a2 2 0 0 1-.45 2.11L8.91 10.6a16 16 0 0 0 6.49 6.49l1.43-1.43a2 2 0 0 1 2.11-.45c.74.32 1.53.55 2.34.68A2 2 0 0 1 22 16.92z" />
@@ -239,7 +230,7 @@ export default function LiveAIDemo() {
                   <button
                     type="button"
                     onClick={cancelStart}
-                    className="px-5 py-2.5 text-white/40 hover:text-white/60 text-sm font-medium rounded-full transition-colors"
+                    className="px-5 py-2.5 text-warm-white/50 hover:text-warm-white/80 text-sm font-medium rounded-full transition-colors"
                   >
                     {t('landing.voiceDemo.cancel', 'Cancel')}
                   </button>
@@ -257,7 +248,7 @@ export default function LiveAIDemo() {
                 exit={{ opacity: 0, y: 10 }}
                 className="flex items-center gap-6"
               >
-                <span className="text-sm text-white/40 font-mono tabular-nums">
+                <span className="text-sm text-warm-white/50 tabular-nums">
                   {formatTime(callDuration)}
                 </span>
                 <button
@@ -289,7 +280,7 @@ export default function LiveAIDemo() {
               >
                 <Link
                   to="/demo/setup"
-                  className="block bg-gradient-to-r from-burgundy to-rose-600 hover:from-burgundy-dark hover:to-rose-500 text-white rounded-2xl px-5 py-4 transition-all shadow-lg shadow-burgundy/20"
+                  className="block bg-burgundy hover:bg-burgundy-dark text-white rounded-2xl px-5 py-4 transition-colors shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
                 >
                   <div className="text-[11px] uppercase tracking-wider text-white/70 mb-0.5">
                     {t('landing.voiceDemo.midCallCtaLabel', 'This could be YOUR restaurant')}
@@ -318,7 +309,7 @@ export default function LiveAIDemo() {
 
           {/* L3: tell mobile users the live dashboard is desktop-only — the
               magic real-time moment is hidden behind `lg:block`. */}
-          <p className="lg:hidden text-xs text-white/30 text-center max-w-xs italic">
+          <p className="lg:hidden text-xs text-warm-white/40 text-center max-w-xs">
             {t('landing.voiceDemo.liveDashboardMobileHint', 'Open this on desktop to watch reservations appear in real-time during your call.')}
           </p>
 
@@ -339,8 +330,8 @@ export default function LiveAIDemo() {
                     transition={{ duration: 0.2 }}
                     className={`text-sm px-3 py-2 rounded-xl ${
                       msg.role === 'user'
-                        ? 'bg-white/[6%] text-white/60 ml-8 rounded-br-sm'
-                        : 'bg-burgundy/15 text-white/70 mr-8 rounded-bl-sm'
+                        ? 'bg-white/[0.05] text-warm-white/65 ml-8 rounded-br-sm'
+                        : 'bg-white/[0.09] text-warm-white/80 mr-8 rounded-bl-sm'
                     }`}
                   >
                     {msg.text}
@@ -360,10 +351,10 @@ export default function LiveAIDemo() {
         >
           <div className="mb-3 flex items-center gap-2">
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-reduce:animate-none" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
             </span>
-            <span className="text-xs text-white/30">
+            <span className="text-xs text-warm-white/50">
               {t('landing.voiceDemo.liveDashboard', 'Live dashboard \u2014 reservations appear in real-time')}
             </span>
           </div>
@@ -372,8 +363,8 @@ export default function LiveAIDemo() {
       </div>
 
       {/* Bottom bar */}
-      <div className="border-t border-white/[5%] px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-        <p className="text-xs text-white/20">
+      <div className="relative border-t border-white/[0.07] px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <p className="text-xs text-warm-white/40">
           {t('landing.voiceDemo.powered', 'Seatable AI \u2014 answers in your guest\'s language')}
         </p>
         <div className="flex items-center gap-4">
@@ -385,7 +376,7 @@ export default function LiveAIDemo() {
           </Link>
           <Link
             to="/precos"
-            className="text-xs text-white/30 hover:text-white/50 transition-colors"
+            className="text-xs text-warm-white/50 hover:text-warm-white/80 transition-colors"
           >
             {t('landing.voiceDemo.pricing', 'Pricing')}
           </Link>

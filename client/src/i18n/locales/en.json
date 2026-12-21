@@ -2964,6 +2964,8 @@
       "guests": "Guests",
       "dashboard": "Dashboard",
       "todayDate": "Today · March 15",
+      "people_one": "1 person",
+      "people_other": "{{count}} people",
       "aiActive": "AI Active",
       "todaysReservations": "Today's Reservations",
       "confirmed": "confirmed",

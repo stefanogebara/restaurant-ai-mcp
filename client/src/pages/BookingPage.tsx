@@ -3,6 +3,7 @@ import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import ThiingsIcon, { type IconName } from '../components/common/ThiingsIcon';
 import BookingForm from '../components/booking/BookingForm';
+import Wordmark from '../components/site/Wordmark';
 import { useRestaurantBySlug } from '../hooks/useBooking';
 import { preloadAndSwitchLanguage } from '../i18n/config';
 
@@ -213,9 +214,7 @@ export default function BookingPage() {
       {/* Top Bar */}
       {!isEmbed && (
         <header className="flex justify-between items-center px-6 sm:px-10 py-4 border-b border-glass-border-dark bg-glass-panel backdrop-blur-glass-nav">
-          <div className="font-serif text-lg text-deep-charcoal">
-            seatable<span className="text-burgundy">.</span>
-          </div>
+          <Wordmark className="text-[20px]" />
           {restaurant?.phone && restaurant.phone !== 'N/A' ? (
             <a href={`tel:${restaurant.phone.replace(/[\s()-]/g, '')}`} className="text-[13px] text-warm-stone hover:text-burgundy transition-colors">
               {t('reservations.needHelp')}
@@ -230,7 +229,7 @@ export default function BookingPage() {
       <div className="flex flex-col md:flex-row max-w-[1200px] mx-auto w-full px-4 sm:px-10 py-8 md:py-12 gap-8 md:gap-16">
         {/* Left: Restaurant Info */}
         <div className="md:flex-shrink-0 md:w-[340px]">
-          <div className="w-full h-[220px] rounded-2xl bg-gradient-to-br from-burgundy via-burgundy/80 to-stone-700 mb-7 flex items-end p-6 relative overflow-hidden">
+          <div className="w-full h-[220px] rounded-2xl bg-[#1C1917] bg-[radial-gradient(ellipse_80%_70%_at_20%_15%,rgba(217,119,6,0.38),transparent_65%),radial-gradient(ellipse_70%_60%_at_90%_100%,rgba(120,53,15,0.55),transparent_70%)] mb-7 flex items-end p-6 relative overflow-hidden">
             {/* Owner-uploaded cover photo (restaurant-photos bucket) — the
                 real fix for the audit's "biggest emotional-connection miss".
                 Renders as a full-bleed background with a darkening gradient
@@ -248,40 +247,12 @@ export default function BookingPage() {
                 <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
               </>
             )}
-            {/* Cuisine-type emoji watermark — audit found the booking left
-                card had no visual personality (just burgundy gradient + name).
-                Skipped entirely when a real photo is present. */}
-            {!restaurant.cover_image_url && (() => {
-              const cuisineEmoji: Record<string, string> = {
-                'fine-dining':   '🍽️',
-                'casual-dining': '🍴',
-                'fast-casual':   '🥗',
-                'cafe':          '☕',
-                'bar':           '🍷',
-                'bistro':        '🥐',
-                'pizzeria':      '🍕',
-                'steakhouse':    '🥩',
-                'seafood':       '🦐',
-              };
-              const emoji = cuisineEmoji[typeKey];
-              return emoji ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1/2 right-6 -translate-y-1/2 text-[120px] sm:text-[140px] leading-none select-none pointer-events-none opacity-[0.13]"
-                >
-                  {emoji}
-                </span>
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 font-serif text-[40px] sm:text-[48px] text-white/[0.06] leading-tight select-none pointer-events-none text-center max-w-[92%] overflow-hidden break-words"
-                >
-                  {restaurant.name}
-                </span>
-              );
-            })()}
+            {/* Sem foto de capa: só o gradiente quente, sem marca d'água. A
+                cópia fantasma do nome e o emoji por cozinha liam como defeito
+                de desenho; o nome aparece uma vez, abaixo. Burgundy é ação,
+                então o cartão não usa burgundy de fundo. */}
             <div className="relative z-10 max-w-full">
-              <h2 className="font-serif text-[24px] sm:text-[28px] font-medium text-white tracking-tight mb-1 break-words">
+              <h2 className="font-serif text-[26px] sm:text-[30px] leading-[1.05] text-white tracking-tight mb-1 break-words">
                 {restaurant.name}
               </h2>
               <p className="text-[13px] text-white/75 font-light">

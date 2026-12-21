@@ -410,14 +410,16 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
             </button>
           </div>
         </div>
-        <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+        {/* No celular, uma fileira que rola de lado (14 quadrados em 4
+            fileiras gastavam a primeira tela inteira); a partir de sm, a grade. */}
+        <div className="-mx-4 flex snap-x gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-7 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
           {visibleDates.map((d) => (
             <button
               type="button"
               key={d.value}
               onClick={() => setSelectedDate(d.value)}
               title={d.label}
-              className={`aspect-square flex flex-col items-center justify-center rounded-[10px] text-[13px] transition-colors ${
+              className={`h-[58px] w-[52px] shrink-0 snap-start sm:h-auto sm:w-auto sm:aspect-square flex flex-col items-center justify-center rounded-[10px] text-[13px] transition-colors ${
                 selectedDate === d.value
                   ? 'bg-deep-charcoal text-white font-semibold'
                   : d.isToday
@@ -671,11 +673,6 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
       {/* Disabled-reason hint — only shown when the button is disabled and
           we have something specific to say. Keeps users moving instead of
           staring at a grey button. */}
-      {!depositStep && !canSubmit && disabledReason && (
-        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 mb-3">
-          {disabledReason}
-        </p>
-      )}
 
       {/* Submit Button */}
       {!depositStep && (
@@ -696,6 +693,13 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
             t('booking.confirmReservation')
           )}
         </button>
+      )}
+      {/* O que falta, como texto de apoio logo abaixo do botão: não é um erro
+          (ninguém errou nada ainda), então não usa a caixa âmbar de aviso. */}
+      {!depositStep && !canSubmit && disabledReason && (
+        <p className="mt-2.5 text-center text-[12.5px] text-muted-stone" aria-live="polite">
+          {disabledReason}
+        </p>
       )}
       {/* M2: cancellation policy moved out of the buried "tiny gray text"
           state into a proper info card. Same content, but the surrounding

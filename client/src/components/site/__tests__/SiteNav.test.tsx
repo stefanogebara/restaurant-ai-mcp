@@ -22,6 +22,11 @@ describe('SiteNav', () => {
     expect(screen.getByRole('navigation').querySelector('a[href="#produto"]')).not.toBeNull();
   });
 
+  it('na página de criar a demo não repete o botão que leva a ela mesma', () => {
+    renderAt('/demo/setup', <SiteNav />);
+    expect(screen.getByRole('navigation').querySelector('a[href="/demo/setup"]')).toBeNull();
+  });
+
   it('só mostra o seletor de idioma quando a página tem as três línguas', () => {
     const { unmount } = renderAt('/', <SiteNav />);
     expect(screen.queryByRole('button')).toBeNull();

@@ -6,7 +6,8 @@
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import SiteNav, { SITE_NAV_OFFSET } from '../components/site/SiteNav';
 import { motion } from 'framer-motion';
 import DemoSetupForm from '../components/landing/DemoSetupForm';
 import { trackDemoCompleted } from '../lib/analytics';
@@ -92,16 +93,10 @@ export default function DemoSetupPage() {
     // No page fill — the body's warm 4-orb gradient (index.css) shows through.
     // Painting bg-warm-white here would flatten it (DESIGN.md: pages never fill).
     <div className="min-h-screen text-deep-charcoal">
-      <nav className="sticky top-0 z-50 flex items-center justify-between px-6 sm:px-16 py-4 bg-white/55 backdrop-blur-xl border-b border-glass-border-dark">
-        <Link to="/" className="font-serif text-2xl text-deep-charcoal tracking-tight">
-          seatable<span className="text-burgundy">.</span>
-        </Link>
-        <Link to="/login" className="text-sm font-medium text-stone-gray hover:text-deep-charcoal transition-colors">
-          {t('landing.demoSetup.nav.signIn', 'Entrar')}
-        </Link>
-      </nav>
+      <SiteNav tone="light" />
+      <div className={SITE_NAV_OFFSET} aria-hidden="true" />
 
-      <main className="px-6 py-14 sm:py-20">
+      <main className="px-6 pt-10 pb-14 sm:pt-16 sm:pb-20">
         <div className="max-w-[560px] mx-auto">
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }} className="text-center mb-10">
             <h1 className="font-serif text-[38px] sm:text-[52px] leading-[1.05] tracking-tight text-deep-charcoal text-balance">

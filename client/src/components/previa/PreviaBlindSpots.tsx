@@ -41,13 +41,13 @@ export default function PreviaBlindSpots({ restaurantName, rating }: PreviaBlind
 
   return (
     <section className="mt-8">
-      <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-burgundy mb-2">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-stone mb-2">
         Ato 2 · o que hoje passa batido
       </p>
 
       {/* Card A — perda de no-show, faixa controlada pelo dono */}
       <div className="glass-card p-4">
-        <h3 className="text-[15px] font-semibold text-deep-charcoal">Quanto o no-show pode estar custando?</h3>
+        <h3 className="font-serif text-[21px] leading-tight text-deep-charcoal">Quanto o no-show pode estar custando?</h3>
         <p className="text-[12.5px] text-muted-stone mt-0.5 mb-4">arrasta pra ver — é a sua conta, não a minha</p>
 
         <div className="flex items-baseline justify-between gap-2">
@@ -69,11 +69,7 @@ export default function PreviaBlindSpots({ restaurantName, rating }: PreviaBlind
         />
 
         <div
-          className={`rounded-xl px-4 py-3 border transition-colors ${
-            hot
-              ? 'bg-red-500/10 border-red-500/25'
-              : 'bg-amber-500/10 border-amber-500/25'
-          }`}
+          className="border-t hairline pt-3"
         >
           {mesas === 0 ? (
             <>
@@ -98,7 +94,7 @@ export default function PreviaBlindSpots({ restaurantName, rating }: PreviaBlind
 
       {/* Card B — nota real vs benchmark de referência (honesto, sem bairro fake) */}
       {hasRating && (
-        <div className="glass-card p-4 mt-3">
+        <div className="mt-6 border-t hairline pt-5">
           <div className="flex items-center justify-between text-[12.5px] text-charcoal-dark mb-2">
             <span>
               Sua nota: <b className="text-emerald-600">{rating!.toLocaleString('pt-BR', { minimumFractionDigits: 1 })}</b>
@@ -108,7 +104,7 @@ export default function PreviaBlindSpots({ restaurantName, rating }: PreviaBlind
           <div className="relative h-2.5 rounded-full bg-black/[0.06] overflow-hidden">
             <span className="absolute inset-y-0 left-0 rounded-full bg-emerald-500" style={{ width: `${ratingPct}%` }} />
             {/* marcador da referência */}
-            <span className="absolute inset-y-0 w-0.5 bg-amber-500/80" style={{ left: `${benchPct}%` }} aria-hidden />
+            <span className="absolute inset-y-0 w-0.5 bg-deep-charcoal/50" style={{ left: `${benchPct}%` }} aria-hidden />
           </div>
           <p className="text-[12px] text-charcoal-dark mt-2.5 leading-relaxed">
             {acima ? (
@@ -120,7 +116,7 @@ export default function PreviaBlindSpots({ restaurantName, rating }: PreviaBlind
         </div>
       )}
 
-      <p className="text-[11px] text-stone-400 mt-3 text-center">
+      <p className="text-[11px] text-muted-stone mt-4 text-center">
         números são estimativa pra dar ordem de grandeza, não conta fechada.
       </p>
     </section>
