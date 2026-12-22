@@ -38,16 +38,15 @@ const DELETE = [
   ['public.service_records', { restaurant_id: '$R', reservation_id: '$C', customer_name: 'Prova', customer_phone: PHONE, party_size: 2, status: 'active' }],
   ['public.waitlist', { restaurant_id: '$R', customer_name: 'Prova', customer_phone: PHONE, party_size: 2 }],
   ['public.usage_tracking', { restaurant_id: '$R', metric_type: 'ai_call', period: '2099-01-01', count: 1 }],
-  ['public.guest_memories', { restaurant_id: '$R', guest_phone: PHONE, memory_type: 'preference', content: 'Prova', importance: 5, source_type: 'conversation' }],
+  ['public.guest_memories', { restaurant_id: '$R', guest_phone: PHONE, memory_type: 'preference', content: 'Prova', importance: 5, source_type: 'whatsapp' }],
   ['public.manager_conversations', { restaurant_id: '$R', role: 'manager', content: 'Prova', channel: 'app' }],
   ['public.manager_alerts_log', { restaurant_id: '$R', alert_type: 'low_covers' }],
   ['public.briefings_log', { restaurant_id: '$R', briefing_type: 'morning' }],
   ['public.manager_whatsapp_messages', { restaurant_id: '$R', kind: 'briefing', body: 'Prova' }, byRestaurant, { optional: true }],
   ['public.reservation_whatsapp_messages', { restaurant_id: '$R', reservation_id: '$B', recipient_phone: PHONE, sender_id: 'prova' }],
-  ['public.ml_interventions', { restaurant_id: '$R', intervention_type: 'confirmation_call', ml_risk_level: 'high', ml_risk_score: 80 }],
-  // As the code writes it: linked by the booking only. `notes` finds the row
-  // even after a delete of the booking sets reservation_id to NULL.
-  ['public.ml_interventions', { reservation_id: '$B', notes: 'prova-$B', intervention_type: 'confirmation_call', ml_risk_level: 'high', ml_risk_score: 80 }, "notes = 'prova-$B'"],
+  // `notes` finds the row even after a delete of the booking sets reservation_id
+  // to NULL. Production requires restaurant_id here (checked 2026-12-22).
+  ['public.ml_interventions', { restaurant_id: '$R', reservation_id: '$B', notes: 'prova-$B', intervention_type: 'confirmation_call', ml_risk_level: 'high', ml_risk_score: 80 }, "notes = 'prova-$B'"],
   ['public.customer_push_subscriptions', { restaurant_id: '$R', reservation_id: '$B', subscription: {} }],
   ['public.whatsapp_test_messages', { restaurant_id: '$R', recipient_phone: PHONE }],
   ['public.whatsapp_inbound_replies', { restaurant_id: '$R', reply_text: 'Prova', purpose: 'feedback' }],
@@ -62,7 +61,7 @@ const DELETE = [
   ['public.whatsapp_sessions', { sender_phone: 'web-prova', inbound_provider: 'web', inbound_receiver: 'web:$R' }, "inbound_receiver = 'web:$R'"],
   ['public.agent_conversations', { id: '$V', restaurant_info_id: '$R', caller_phone: PHONE }, "restaurant_info_id::text = '$R'"],
   // No restaurant key of its own: it hangs on the voice log.
-  ['public.conversation_flags', { conversation_id: '$V', flag_type: 'tool_error', severity: 'low' }, "conversation_id::text = '$V'"],
+  ['public.conversation_flags', { conversation_id: '$V', flag_type: 'tool_error', severity: 'info' }, "conversation_id::text = '$V'"],
   ['restaurant.customer_ltv', { restaurant_id: '$R', customer_id: PHONE, customer_phone: PHONE }],
   ['restaurant.customer_notes', { restaurant_id: '$R', customer_id: PHONE, content: 'Prova' }],
   ['restaurant.survey_responses', { restaurant_id: '$R', reservation_id: '$B', customer_phone: PHONE, rating: 5 }],

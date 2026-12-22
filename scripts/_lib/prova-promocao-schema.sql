@@ -85,11 +85,13 @@ CREATE TABLE public.waitlist (
 );
 CREATE TABLE public.guest_memories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), restaurant_id uuid NOT NULL, guest_phone text NOT NULL, memory_type text NOT NULL,
-  content text NOT NULL, importance integer NOT NULL DEFAULT 5, source_type text, source_id text, embedding vector(1536), created_at timestamptz DEFAULT now()
+  content text NOT NULL, importance integer NOT NULL DEFAULT 5,
+  source_type text CHECK (source_type IN ('voice_call', 'whatsapp', 'booking_portal', 'walk_in', 'manager_input', 'reflection_synthesis', 'dna_import')),
+  source_id text, embedding vector(1536), created_at timestamptz DEFAULT now()
 );
 CREATE TABLE public.ml_interventions (
   intervention_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  restaurant_id uuid REFERENCES restaurant.restaurant_config(id) ON DELETE CASCADE,
+  restaurant_id uuid NOT NULL REFERENCES restaurant.restaurant_config(id) ON DELETE CASCADE,
   reservation_id uuid REFERENCES public.reservations(id) ON DELETE SET NULL, notes text, ml_risk_score numeric, ml_risk_level text,
   intervention_type text, action_taken boolean DEFAULT false, actual_outcome text, created_at timestamptz DEFAULT now()
 );
@@ -115,7 +117,7 @@ CREATE TABLE public.agent_conversations (
 );
 CREATE TABLE public.conversation_flags (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id uuid NOT NULL REFERENCES public.agent_conversations(id) ON DELETE CASCADE,
-  flag_type text NOT NULL, severity text, details jsonb
+  flag_type text NOT NULL, severity text NOT NULL CHECK (severity IN ('critical', 'warning', 'info')), details jsonb
 );
 CREATE TABLE public.subscriptions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), restaurant_id uuid NOT NULL REFERENCES restaurant.restaurant_config(id) ON DELETE CASCADE,
