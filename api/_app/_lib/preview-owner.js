@@ -58,7 +58,8 @@ async function canKeep(row) {
     // would equal the mobile that only adds a 9 to it.
     if (!isMobile(lead?.whatsapp_phone)) return refused('lead_without_mobile');
     const verified = row.demo_test_phone_verified_at ? row.demo_test_phone : null;
-    return samePhone(verified, lead.whatsapp_phone) ? { allowed: true } : refused();
+    // Same rule for the typed number. Accepted: Meta's sender id of an old mobile can look like a landline, which verifyTestPhoneOnReply cannot tell apart.
+    return isMobile(verified) && samePhone(verified, lead.whatsapp_phone) ? { allowed: true } : refused();
   } catch (err) {
     logger.warn('preview owner could not be checked: refused');
     return refused();

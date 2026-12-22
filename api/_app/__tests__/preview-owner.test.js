@@ -109,6 +109,14 @@ test.each([
   expect(await canKeep(preview(extra))).toEqual(NO_MOBILE);
 });
 
+// The other side of the same collision: a mobile whose eight digits start with
+// 2 to 5 after the 9, and the landline that shares them.
+test.each(['2', '3', '4', '5'])('lead mobile 9%s…: the verified landline is refused, the full mobile is allowed', async (first) => {
+  leadHas(`+55119${first}3334444`);
+  expect(await canKeep(preview(verified(`+5511${first}3334444`)))).toEqual(NEED_PHONE);
+  expect(await canKeep(preview(verified(`+55119${first}3334444`)))).toEqual(ALLOWED);
+});
+
 test.each(['+551163334444', '+551193334444'])('old-form mobile %s + the same line with the ninth digit: allowed', async (old) => {
   leadHas(old);
   const withNinth = `${old.slice(0, 5)}9${old.slice(5)}`;
