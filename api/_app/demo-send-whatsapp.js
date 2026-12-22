@@ -29,7 +29,7 @@
  * é recusado para número de cliente real, e aí `can_reply` vem false. O telefone
  * só vira o do visitante quando manda, de lá, o código de quatro dígitos que a
  * página mostra. Com o número em espera, o mesmo demo recebe o código de volta
- * e o vínculo é refeito (a sessão expira em 30 minutos), sem novo envio.
+ * enquanto a sessão do telefone ainda aponta para ele, sem envio e sem escrita.
  */
 
 const crypto = require('crypto');
@@ -46,7 +46,7 @@ const {
   buildMetaTemplateAttempts,
   isTemplateTranslationMissing,
 } = require('./_lib/whatsapp-meta-templates');
-const { vincularTelefoneAoDemo } = require('./_lib/demo-whatsapp-link');
+const { vincularTelefoneAoDemo, sessaoLigadaAoDemo } = require('./_lib/demo-whatsapp-link');
 const { samePhone } = require('./_lib/test-mode');
 
 const logger = createSecureLogger('DemoWhatsAppTest');
@@ -68,33 +68,17 @@ function mascarar(telefone) {
   return `${telefone.slice(0, 4)}****${telefone.slice(-2)}`;
 }
 
-/** Liga o telefone à IA do demo. Nunca lança: falhar aqui não desfaz o envio. */
-async function ligarAoDemo(demo, telefone, nome) {
-  const r = await vincularTelefoneAoDemo({
-    telefone,
-    demoId: demo.id,
-    nome,
-    idioma: demo.agent_language || 'pt-BR',
-  }).catch((err) => {
-    logger.error('Vínculo com o demo lançou — sem diálogo de volta', {
-      erro: err?.message || String(err),
-    });
-    return { vinculado: false, motivo: 'excecao' };
-  });
-  return r.vinculado;
-}
-
 /**
  * Página recarregada com o número em espera: o código volta apenas quando este é
- * o telefone, ainda não verificado, que ESTE demo já guarda, e o vínculo pôde
- * ser refeito. Para qualquer outro número devolve null, e a resposta não diz se
- * ele já foi usado em algum lugar.
+ * o telefone, ainda não verificado, que ESTE demo já guarda, e a resposta dele
+ * ainda chegaria aqui. Só lê: este caminho não manda mensagem, então não pode
+ * mexer na conversa de ninguém. Fora disso devolve null, e a resposta não diz
+ * se o número já foi usado em algum lugar.
  */
 async function retomarTeste(demo, telefone) {
   if (!demo.demo_test_code || demo.demo_test_phone_verified_at) return null;
   if (!samePhone(demo.demo_test_phone, telefone)) return null;
-  const ligado = await ligarAoDemo(demo, telefone, demo.restaurant_name || 'seu restaurante');
-  return ligado ? demo.demo_test_code : null;
+  return (await sessaoLigadaAoDemo(telefone, demo.id)) ? demo.demo_test_code : null;
 }
 
 module.exports = async function handler(req, res) {
@@ -326,7 +310,18 @@ module.exports = async function handler(req, res) {
   //      não terá diálogo de volta. Falhar aqui não pode desfazer o envio. ──
   let dialogo = false;
   if (restaurante_do_demo) {
-    dialogo = await ligarAoDemo(restaurante_do_demo, telefone, nome);
+    const r = await vincularTelefoneAoDemo({
+      telefone,
+      demoId: restaurante_do_demo.id,
+      nome,
+      idioma,
+    }).catch((err) => {
+      logger.error('Vínculo com o demo lançou — teste enviado, mas sem diálogo de volta', {
+        erro: err?.message || String(err),
+      });
+      return { vinculado: false, motivo: 'excecao' };
+    });
+    dialogo = r.vinculado;
   }
 
   return res.status(200).json({

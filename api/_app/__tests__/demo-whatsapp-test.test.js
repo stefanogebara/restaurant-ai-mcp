@@ -30,9 +30,42 @@ jest.mock('../_lib/whatsapp-meta-templates', () => ({
   isTemplateTranslationMissing: (r) => /132001/.test(String(r?.error || '')),
 }));
 
+// Só o vínculo (que escreve) é trocado. A leitura da sessão é a de verdade, sobre
+// um banco central falso que aplica os filtros e anota qualquer escrita.
 jest.mock('../_lib/demo-whatsapp-link', () => ({
+  ...jest.requireActual('../_lib/demo-whatsapp-link'),
   vincularTelefoneAoDemo: (...a) => mockVincular(...a),
 }));
+jest.mock('../_lib/central-supabase', () => ({
+  isCentralConfigured: () => true,
+  centralSupabase: { from: () => mockCentral() },
+}));
+jest.mock('../_lib/restaurant-registry', () => ({
+  getAllActiveRestaurants: async () => mockAtivos,
+  upsertRestaurant: (...a) => mockRegistrar(...a),
+}));
+
+const mockAtivos = [{ id: 'casa', restaurant_name: 'Casa', whatsapp_phone_number_id: null }];
+const mockRegistrar = jest.fn();
+const mockEscritas = [];
+let mockSessao = null;
+let mockErroDeLeitura = null;
+const mockCentral = () => {
+  const filtros = [];
+  const escrever = (tipo) => () => { mockEscritas.push(tipo); return q; };
+  const q = {
+    select: () => q, order: () => q, limit: () => q,
+    eq: (k, v) => { filtros.push((r) => r[k] === v); return q; },
+    gt: (k, v) => { filtros.push((r) => r[k] > v); return q; },
+    insert: escrever('insert'), update: escrever('update'), upsert: escrever('upsert'), delete: escrever('delete'),
+    single: async () => {
+      if (mockErroDeLeitura) return { data: null, error: mockErroDeLeitura };
+      return mockSessao && filtros.every((f) => f(mockSessao))
+        ? { data: mockSessao, error: null } : { data: null, error: { code: 'PGRST116' } };
+    },
+  };
+  return q;
+};
 
 const mockVincular = jest.fn();
 const TOKEN = 'aaaaaaaa-1111-4111-8111-111111111111';
@@ -448,47 +481,67 @@ describe('o demo vem do token secreto', () => {
 });
 
 describe('número em espera: o código volta só para quem já o tinha neste demo', () => {
+  const { inboundIdentity, resolveReceiver, demoConversationId } = require('../_lib/channels/receiver-identity');
+  const RECEIVER = '99999999999';
+  const anterior = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const guardado = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR',
     demo_test_phone: '5511999998888', demo_test_phone_verified_at: null, demo_test_code: '0042' };
   const comoHoje = { success: false, code: 'PHONE_COOLDOWN', error: 'já enviamos', retryAfter: 3600 };
+  const sessao = (demoId = 'demo-1', validaPorMs = 60000) => {
+    const scope = inboundIdentity('meta', RECEIVER, '5511999998888');
+    return { sender_phone: '+5511999998888', inbound_provider: scope.provider, inbound_receiver: scope.receiver,
+      restaurant_id: demoId, conversation_id: demoConversationId(demoId, resolveReceiver(scope, mockAtivos)),
+      expires_at: new Date(Date.now() + validaPorMs).toISOString() };
+  };
+  beforeEach(() => {
+    process.env.WHATSAPP_PHONE_NUMBER_ID = RECEIVER;
+    mockEscritas.length = 0;
+    mockErroDeLeitura = null;
+    mockDemoRow = guardado;
+    mockSessao = sessao();
+  });
+  afterAll(() => {
+    if (anterior === undefined) delete process.env.WHATSAPP_PHONE_NUMBER_ID;
+    else process.env.WHATSAPP_PHONE_NUMBER_ID = anterior;
+  });
+
   const pedir = async (phone = '5511999998888') => {
     mockCheckRateLimit.mockResolvedValueOnce(BLOQUEADO('já enviamos'));
     const res = fakeRes();
     await handler({ method: 'POST', body: { phone, token: TOKEN } }, res);
     expect(res.statusCode).toBe(429);
     expect(mockSendTemplate).not.toHaveBeenCalled();
+    // Este caminho só lê: nem o restaurante, nem a sessão, nem o registro.
     expect(mockUpdates).toHaveLength(0);
+    expect(mockEscritas).toEqual([]);
+    expect(mockRegistrar).not.toHaveBeenCalled();
+    expect(mockVincular).not.toHaveBeenCalled();
     return res;
   };
 
-  test('devolve o código guardado, liga a sessão de novo e não envia nada', async () => {
-    mockDemoRow = guardado;
+  test('sessão viva neste demo: devolve o código guardado', async () => {
     const res = await pedir();
     expect(res.body).toEqual({ ...comoHoje, data: { code: '0042' } });
-    expect(mockVincular).toHaveBeenCalledWith({ telefone: '5511999998888', demoId: 'demo-1',
-      nome: 'Mocotó', idioma: 'pt-BR' });
     expect(JSON.stringify(Object.values(mockLogger).map(f => f.mock.calls))).not.toContain('0042');
   });
 
   test.each([
-    ['outro número', guardado, '5521988887777'],
-    ['demo sem telefone', { ...guardado, demo_test_phone: null }, undefined],
-    ['telefone já verificado', { ...guardado, demo_test_phone_verified_at: '2026-12-20T10:00:00Z' }, undefined],
-    ['sem código guardado', { ...guardado, demo_test_code: null }, undefined],
-  ])('%s: a resposta é a de hoje e nada é ligado', async (_r, linha, phone) => {
-    mockDemoRow = linha;
-    const res = await pedir(phone);
-    expect(res.body).toEqual(comoHoje);
-    expect(mockVincular).not.toHaveBeenCalled();
-  });
-
-  test.each([
-    ['o vínculo é recusado (cliente real)', () => mockVincular.mockResolvedValue({ vinculado: false, motivo: 'telefone_de_cliente_ativo' })],
-    ['o vínculo falha', () => mockVincular.mockRejectedValue(new Error('boom'))],
-  ])('%s: nenhum código', async (_r, preparar) => {
-    mockDemoRow = guardado;
+    ['sessão em outro demo', () => { mockSessao = sessao('demo-do-lead'); }],
+    ['sessão sem a marca deste vínculo', () => { mockSessao = { ...sessao(), conversation_id: 'meta-1' }; }],
+    ['sessão vencida', () => { mockSessao = sessao('demo-1', -1000); }],
+    ['nenhuma sessão', () => { mockSessao = null; }],
+    ['erro ao ler a sessão', () => { mockErroDeLeitura = { code: '500', message: 'boom' }; }],
+    ['telefone já verificado', () => { mockDemoRow = { ...guardado, demo_test_phone_verified_at: '2026-12-20T10:00:00Z' }; }],
+    ['sem código guardado', () => { mockDemoRow = { ...guardado, demo_test_code: null }; }],
+    ['demo sem telefone', () => { mockDemoRow = { ...guardado, demo_test_phone: null }; }],
+  ])('%s: a resposta é a de hoje', async (_r, preparar) => {
     preparar();
     const res = await pedir();
+    expect(res.body).toEqual(comoHoje);
+  });
+
+  test('outro número: a resposta é a de hoje', async () => {
+    const res = await pedir('5521988887777');
     expect(res.body).toEqual(comoHoje);
   });
 });

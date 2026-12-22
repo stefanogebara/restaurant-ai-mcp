@@ -123,4 +123,25 @@ async function vincularTelefoneAoDemo({ telefone, demoId, nome, idioma }) {
   return { vinculado: true };
 }
 
-module.exports = { vincularTelefoneAoDemo };
+/**
+ * A resposta deste telefone chegaria HOJE a este demo? Só lê: não cria, não
+ * renova e não move sessão. A validade é a de `getSessionByPhone`; a marca da
+ * conversa é a mesma que o message-processor exige para atender um demo.
+ * Qualquer dúvida (ou erro de leitura) é não.
+ */
+async function sessaoLigadaAoDemo(telefone, demoId) {
+  try {
+    const scope = inboundIdentity('meta', process.env.WHATSAPP_PHONE_NUMBER_ID, telefone);
+    if (!scope || !demoId) return false;
+    const route = resolveReceiver(scope, await getAllActiveRestaurants({ fresh: true }));
+    if (!route || route.restaurant?.whatsapp_phone_number_id) return false;
+    const sessao = await getSessionByPhone(telefone, scope, { strict: true });
+    return sessao?.restaurant_id === demoId &&
+      sessao.conversation_id === demoConversationId(demoId, route);
+  } catch (err) {
+    logger.warn('Não foi possível ler a sessão do demo', { erro: err?.message || String(err) });
+    return false;
+  }
+}
+
+module.exports = { vincularTelefoneAoDemo, sessaoLigadaAoDemo };
