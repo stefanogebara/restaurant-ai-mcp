@@ -5,7 +5,7 @@ import type { VoiceSession } from '../voice/useVoiceAgent';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 
-type Refusal = 'DEMO_NOT_FOUND' | 'DEMO_LIMIT' | 'RATE_LIMIT' | 'GLOBAL_LIMIT' | 'UNAVAILABLE';
+type Refusal = 'DEMO_NOT_FOUND' | 'IP_LIMIT' | 'DEMO_LIMIT' | 'RATE_LIMIT' | 'GLOBAL_LIMIT' | 'UNAVAILABLE';
 
 /** Why the server gave no session; `code` is what the page explains. */
 export class VoiceSessionError extends Error {
@@ -21,6 +21,7 @@ export class VoiceSessionError extends Error {
 const REASONS: Record<'pt' | 'en' | 'es', Record<Refusal | 'MIC_DENIED', string>> = {
   pt: {
     DEMO_NOT_FOUND: 'Este teste venceu. Crie um novo para ligar.',
+    IP_LIMIT: 'Esta conexão chegou ao limite de hoje para ligações de teste. Tente amanhã ou use o chat.',
     DEMO_LIMIT: 'Este teste chegou ao limite de hoje para ligações. Tente amanhã ou use o chat.',
     RATE_LIMIT: 'Muitas tentativas seguidas. Espere um minuto e tente de novo.',
     GLOBAL_LIMIT: 'As ligações de teste estão pausadas. Tente mais tarde ou use o chat.',
@@ -29,6 +30,7 @@ const REASONS: Record<'pt' | 'en' | 'es', Record<Refusal | 'MIC_DENIED', string>
   },
   en: {
     DEMO_NOT_FOUND: 'This test expired. Create a new one to call.',
+    IP_LIMIT: 'This connection reached today’s limit of test calls. Try again tomorrow or use the chat.',
     DEMO_LIMIT: 'This test reached today’s limit of calls. Try again tomorrow or use the chat.',
     RATE_LIMIT: 'Too many tries in a row. Wait a minute and try again.',
     GLOBAL_LIMIT: 'Test calls are paused. Try again later or use the chat.',
@@ -37,6 +39,7 @@ const REASONS: Record<'pt' | 'en' | 'es', Record<Refusal | 'MIC_DENIED', string>
   },
   es: {
     DEMO_NOT_FOUND: 'Esta prueba venció. Crea una nueva para llamar.',
+    IP_LIMIT: 'Esta conexión llegó al límite de hoy para llamadas de prueba. Inténtalo mañana o usa el chat.',
     DEMO_LIMIT: 'Esta prueba llegó al límite de hoy para llamadas. Inténtalo mañana o usa el chat.',
     RATE_LIMIT: 'Demasiados intentos seguidos. Espera un minuto y vuelve a intentarlo.',
     GLOBAL_LIMIT: 'Las llamadas de prueba están en pausa. Inténtalo más tarde o usa el chat.',
