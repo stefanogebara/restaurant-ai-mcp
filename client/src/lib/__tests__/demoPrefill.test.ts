@@ -37,6 +37,12 @@ describe('e-mail placeholder do demo', () => {
     const { updates } = mapDemoSessionToOnboarding({ email: 'dono@mocoto.com.br' }, vazio);
     expect(updates.email).toBe('dono@mocoto.com.br');
   });
+
+  // A sessão responde null no lugar do previa+…@seatable.one de uma prévia.
+  it('e-mail null (prévia) não preenche nada', () => {
+    const { updates } = mapDemoSessionToOnboarding({ email: null }, vazio);
+    expect(updates.email).toBeUndefined();
+  });
 });
 
 describe('tipo de restaurante (três vocabulários)', () => {

@@ -16,7 +16,7 @@ const { createSecureLogger } = require('../_lib/secure-logger');
 const { initSentry, captureException } = require('../_lib/sentry');
 const { checkAndApplyRateLimit } = require('../_lib/rate-limit');
 const { suggestTimezone } = require('../_lib/timezone');
-const { canKeep } = require('../_lib/preview-owner');
+const { canKeep, isPreviewEmail, isPlainObject } = require('../_lib/preview-owner');
 const { buildFakeTables, buildFakeReservations } = require('../_lib/demo-seeds');
 const { validateEmail } = require('../_lib/validation');
 const { Resend } = require('resend');
@@ -527,10 +527,16 @@ async function handleSession(req, res) {
 
   // Never return the phone itself, only whether it has replied.
   const { demo_test_phone: _testPhone, demo_test_phone_verified_at: testPhoneVerifiedAt, ...restaurant } = config;
-  // Nor the prospecting lead a preview was made for.
-  if (restaurant.scraped_data && 'prospect_lead_id' in restaurant.scraped_data) {
+  // Nor the prospecting lead a preview was made for: its id sits in scraped_data
+  // and its first 8 characters in both e-mails. The restaurant's public phone stays.
+  if (isPlainObject(restaurant.scraped_data)) {
     const { prospect_lead_id: _leadId, ...scrapedData } = restaurant.scraped_data;
     restaurant.scraped_data = scrapedData;
+  } else if (restaurant.scraped_data) {
+    restaurant.scraped_data = null;
+  }
+  for (const field of ['email', 'demo_contact_email']) {
+    if (isPreviewEmail(restaurant[field])) restaurant[field] = null;
   }
 
   return res.status(200).json({

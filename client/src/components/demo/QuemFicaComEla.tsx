@@ -25,7 +25,7 @@ const COPY = {
   },
   es: {
     title: 'Quién se queda con ella',
-    lead_phone_required: 'Esta vista previa se hizo para un restaurante concreto. Para quedarte con ella, confirma el WhatsApp en el que os escribimos. O crea la tuya.',
+    lead_phone_required: 'Esta vista previa se hizo para un restaurante concreto. Para quedarte con ella, confirma el WhatsApp en el que te escribimos. O crea la tuya.',
     lead_without_mobile: 'Esta vista previa se hizo para un restaurante concreto y no tenemos un móvil para confirmar que eres tú. Crea la tuya para quedártela.',
     whatsapp: 'Confirmar mi WhatsApp',
     own: 'Crear la mía',
@@ -44,6 +44,11 @@ interface Props {
   lang: string;
   onGoToDoor: () => void;
 }
+
+const BUTTON = 'min-h-11 rounded-full px-5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-deep-charcoal/50 disabled:opacity-50';
+// DESIGN.md: the primary CTA is a filled burgundy pill; the other one is outlined.
+const PRIMARY = `${BUTTON} bg-burgundy text-white hover:bg-burgundy-dark`;
+const SECONDARY = `${BUTTON} border border-deep-charcoal/40 bg-white text-deep-charcoal hover:bg-soft-gray`;
 
 /** Shown when this test cannot become the visitor's: why, and the ways out. */
 export default function QuemFicaComEla({ reason, name, city, country, scrapedData, lang, onGoToDoor }: Props) {
@@ -98,7 +103,7 @@ export default function QuemFicaComEla({ reason, name, city, country, scrapedDat
           <button
             type="button"
             onClick={onGoToDoor}
-            className="min-h-11 rounded-full bg-deep-charcoal px-5 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-deep-charcoal/50"
+            className={PRIMARY}
           >
             {copy.whatsapp}
           </button>
@@ -107,7 +112,7 @@ export default function QuemFicaComEla({ reason, name, city, country, scrapedDat
           type="button"
           onClick={createOwn}
           disabled={creating}
-          className="min-h-11 rounded-full border border-glass-border-dark px-5 text-sm font-medium text-deep-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-deep-charcoal/50 disabled:opacity-50"
+          className={reason === 'lead_without_mobile' ? PRIMARY : SECONDARY}
         >
           {creating ? copy.creating : copy.own}
         </button>

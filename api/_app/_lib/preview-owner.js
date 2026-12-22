@@ -26,25 +26,37 @@ const PREVIEW_EMAIL = /^previa\+[^@]*@seatable\.one$/i;
 
 const refused = (reason = 'lead_phone_required') => ({ allowed: false, reason });
 
+const isPreviewEmail = (email) => PREVIEW_EMAIL.test(String(email || '').trim());
+
+// A Brazilian mobile: 55 + DDD + 9 and eight digits, or the old form, eight
+// digits starting with 6 to 9.
+const BR_MOBILE = /^55[1-9]\d(9\d{8}|[6-9]\d{7})$/;
+const isMobile = (phone) => BR_MOBILE.test(String(phone || '').replace(/\D/g, ''));
+
+const isPlainObject = (value) => Object.prototype.toString.call(value) === '[object Object]';
+
 async function canKeep(row) {
   if (!row || COLUMNS.some((column) => row[column] === undefined)) return refused();
+  // The lead mark lives in it: a shape that cannot be read is not "no mark".
+  if (row.scraped_data !== null && !isPlainObject(row.scraped_data)) return refused();
 
   const leadId = row.scraped_data?.prospect_lead_id;
-  const emailMark = [row.email, row.demo_contact_email]
-    .some((email) => PREVIEW_EMAIL.test(String(email || '').trim()));
+  const emailMark = [row.email, row.demo_contact_email].some(isPreviewEmail);
   if (!leadId && !emailMark) return { allowed: true };
   // Marked by e-mail only: there is no lead to compare a phone with.
   if (!leadId) return refused('lead_without_mobile');
 
   try {
-    // Only whatsapp_phone: prospect_leads.phone can be a landline.
+    // whatsapp_phone, never phone. Discovery stores landlines in both.
     const { data: lead, error } = await supabaseAdmin
       .from('prospect_leads')
       .select('whatsapp_phone')
       .eq('id', leadId)
       .maybeSingle();
     if (error) throw new Error('read failed');
-    if (!lead?.whatsapp_phone) return refused('lead_without_mobile');
+    // Before any comparison: samePhone ignores the ninth digit, so a landline
+    // would equal the mobile that only adds a 9 to it.
+    if (!isMobile(lead?.whatsapp_phone)) return refused('lead_without_mobile');
     const verified = row.demo_test_phone_verified_at ? row.demo_test_phone : null;
     return samePhone(verified, lead.whatsapp_phone) ? { allowed: true } : refused();
   } catch (err) {
@@ -53,4 +65,4 @@ async function canKeep(row) {
   }
 }
 
-module.exports = { canKeep };
+module.exports = { canKeep, isPreviewEmail, isPlainObject };

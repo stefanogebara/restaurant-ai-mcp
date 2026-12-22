@@ -496,24 +496,47 @@ describe('GET ?action=session', () => {
     const body = await askSession();
     expect(body.keep).toEqual({ allowed: true });
     expect(mockFrom).not.toHaveBeenCalledWith('prospect_leads');
-    expect(select.mock.calls.flat().join()).toMatch(/\bdemo_test_phone\b/);
+    // canKeep refuses a row read without one of these.
+    expect(select.mock.calls[0][0].split(',').map((column) => column.trim())).toEqual(expect.arrayContaining(
+      ['scraped_data', 'email', 'demo_contact_email', 'demo_test_phone', 'demo_test_phone_verified_at']));
     mockFrom.mockReset();
   });
 
-  test('preview: keep says why, and neither the lead nor a phone leaves the server', async () => {
+  // The row as criarPreviaDemo writes it: both previa+ e-mails carry the first 8
+  // characters of the lead id. The restaurant's public Google number stays in the
+  // answer: onboarding uses it, and verifying needs a message sent from it.
+  test('preview: the lead id, its e-mail mark and the test phone stay on the server; the public restaurant phone goes', async () => {
     const config = sessionRow({
-      scraped_data: { name: 'Mocotó', prospect_lead_id: 'lead-secret-id' },
+      email: 'previa+9f3c1a7b@seatable.one',
+      demo_contact_email: 'previa+9f3c1a7b@seatable.one',
+      phone: '(11) 3333-4444',
+      scraped_data: {
+        name: 'Mocotó', phone: '(11) 3333-4444', source: 'prospect_previa',
+        prospect_lead_id: '9f3c1a7b-0000-4000-8000-000000000000',
+      },
       demo_test_phone: '+5511911112222', demo_test_phone_verified_at: '2026-12-20T10:00:00Z',
     });
     sessionWith(config, { whatsapp_phone: '+5511987654321' });
     const body = await askSession();
     expect(body.keep).toEqual({ allowed: false, reason: 'lead_phone_required' });
-    expect(body.restaurant.scraped_data).toEqual({ name: 'Mocotó' });
+    expect(body.restaurant.email).toBeNull();
+    expect(body.restaurant.demo_contact_email).toBeNull();
+    expect(body.restaurant.phone).toBe('(11) 3333-4444');
+    expect(body.restaurant.scraped_data).toEqual({ name: 'Mocotó', phone: '(11) 3333-4444', source: 'prospect_previa' });
     expect(body.test_phone_verified).toBe(true);
     expect(JSON.stringify(body)).not.toMatch(
-      /lead-secret-id|prospect_lead_id|11911112222|11987654321|demo_test_phone|whatsapp_phone|2026-12-20T10/);
+      /9f3c1a7b|previa\+|prospect_lead_id|11911112222|11987654321|demo_test_phone|whatsapp_phone|2026-12-20T10/);
     // The row read from the database is not changed by hiding the id.
-    expect(config.scraped_data.prospect_lead_id).toBe('lead-secret-id');
+    expect(config.scraped_data.prospect_lead_id).toBe('9f3c1a7b-0000-4000-8000-000000000000');
+    mockFrom.mockReset();
+  });
+
+  test('scraped_data that is not an object: 200, refused, and not echoed', async () => {
+    sessionWith(sessionRow({ scraped_data: 'prospect_lead_id 9f3c1a7b' }), null);
+    const body = await askSession();
+    expect(body.success).toBe(true);
+    expect(body.keep).toEqual({ allowed: false, reason: 'lead_phone_required' });
+    expect(body.restaurant.scraped_data).toBeNull();
     mockFrom.mockReset();
   });
 

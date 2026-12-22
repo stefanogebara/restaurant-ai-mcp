@@ -99,6 +99,41 @@ test('lead id mark alone, after both e-mails were replaced, is still a preview',
   expect(await canKeep(preview({ email: 'x@y.com', demo_contact_email: 'x@y.com' }))).toEqual(NEED_PHONE);
 });
 
+// whatsapp_phone also holds landlines. samePhone drops the ninth digit, so the
+// mobile (11) 9 3333-4444 would equal the landline (11) 3333-4444.
+test.each([
+  ['with the colliding verified mobile', verified('+5511933334444')],
+  ['with no verified phone', {}],
+])('landline lead %s: lead_without_mobile', async (_label, extra) => {
+  leadHas('+551133334444');
+  expect(await canKeep(preview(extra))).toEqual(NO_MOBILE);
+});
+
+test.each(['+551163334444', '+551193334444'])('old-form mobile %s + the same line with the ninth digit: allowed', async (old) => {
+  leadHas(old);
+  const withNinth = `${old.slice(0, 5)}9${old.slice(5)}`;
+  expect(await canKeep(preview(verified(withNinth)))).toEqual(ALLOWED);
+});
+
+test.each([
+  ['without the country code', '11987654321'],
+  ['of another country', '+34612345678'],
+  ['eight digits starting with 5', '+551153334444'],
+  ['nine digits not starting with 9', '+5511833334444'],
+])('lead number %s: lead_without_mobile', async (_label, phone) => {
+  leadHas(phone);
+  expect(await canKeep(preview(verified(phone)))).toEqual(NO_MOBILE);
+});
+
+test.each([
+  ['a string', 'prospect_lead_id'],
+  ['a number', 7],
+  ['an array', []],
+])('scraped_data that is %s: refused', async (_label, scraped_data) => {
+  expect(await canKeep(selfMade({ scraped_data }))).toEqual(NEED_PHONE);
+  expect(mockFrom).not.toHaveBeenCalled();
+});
+
 test('database error: refused, never allowed, and no personal data in the log', async () => {
   mockMaybeSingle.mockResolvedValue({ data: null, error: { message: `bad ${LEAD_ID} ${LEAD_PHONE}` } });
   expect(await canKeep(preview(verified(LEAD_PHONE)))).toEqual(NEED_PHONE);

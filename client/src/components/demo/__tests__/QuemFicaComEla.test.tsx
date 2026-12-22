@@ -29,19 +29,25 @@ describe('QuemFicaComEla', () => {
     expect(screen.getByText(/confirme o WhatsApp/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar meu WhatsApp' }));
     expect(onGoToDoor).toHaveBeenCalledTimes(1);
-    expect(create()).toHaveClass('min-h-11');
+    expect(create()).toHaveClass('min-h-11', 'border-deep-charcoal/40');
   });
 
   it('lead_without_mobile: its own reason and only "Criar a minha"', () => {
     setup({ reason: 'lead_without_mobile' });
     expect(screen.getByText(/não temos um celular/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Confirmar meu WhatsApp' })).not.toBeInTheDocument();
-    expect(create()).toBeInTheDocument();
+    // The only action: DESIGN.md's primary CTA, a filled burgundy pill.
+    expect(create()).toHaveClass('bg-burgundy', 'text-white', 'rounded-full');
   });
 
   it.each([['en', 'Create my own'], ['es', 'Crear la mía']])('speaks %s', (lang, label) => {
     setup({ lang });
     expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+  });
+
+  it('writes to the reader as "tú" in Spanish', () => {
+    setup({ lang: 'es' });
+    expect(screen.getByText(/en el que te escribimos/)).toBeInTheDocument();
   });
 
   it('posts the same name, city and scraped data, and opens the new test', async () => {
