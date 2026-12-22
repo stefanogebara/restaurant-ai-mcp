@@ -130,8 +130,8 @@ module.exports = async function handler(req, res) {
       if (error || !restaurant) {
         return res.status(400).json({ error: 'Invalid or non-demo restaurant' });
       }
-      // The guest's chat is one of the three tests, and they close on day 7.
-      if (persona === 'recepcionista' && isDemoOver(restaurant)) {
+      // Both chats, the guest's and the manager's, close with the test on day 7.
+      if (isDemoOver(restaurant)) {
         return res.status(404).json({ error: 'Demo expired', code: 'demo_expired' });
       }
       nomeDoBanco = restaurant.restaurant_name || null;

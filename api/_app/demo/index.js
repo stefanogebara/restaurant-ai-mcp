@@ -510,7 +510,7 @@ async function handleSession(req, res) {
     return res.status(500).json({ error: 'Internal server error' });
   }
   if (!config) {
-    return res.status(404).json({ error: 'Demo not found' });
+    return res.status(404).json({ error: 'Demo not found', code: 'demo_not_found' });
   }
   const expired = isDemoOver(config);
 

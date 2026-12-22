@@ -1286,7 +1286,6 @@
     "staleAdvanced": "Onboarding continued in another tab. Reload to sync your progress.",
     "staleReload": "Reload",
     "staleDismiss": "Dismiss",
-    "loadingDemoData": "Loading your demo data…",
     "saveExitProgress": "Progress saved — come back any time to finish.",
     "saveExitDone": "Your restaurant is live. Finish the optional steps from your dashboard whenever you like.",
     "sidebarGoBack": "Go back to {{name}}",

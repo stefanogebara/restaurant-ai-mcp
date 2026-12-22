@@ -41,7 +41,7 @@ function languageDisplayName(code: string, uiLocale: string): string {
   }
 }
 
-export default function Step1Welcome({ data, updateData, onNext, isDemoLoading }: OnboardingStepProps & { isDemoLoading?: boolean }) {
+export default function Step1Welcome({ data, updateData, onNext }: OnboardingStepProps) {
   const { t, i18n } = useTranslation();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -96,12 +96,6 @@ export default function Step1Welcome({ data, updateData, onNext, isDemoLoading }
       <div>
         <h2 className="font-serif text-3xl text-deep-charcoal mb-2">{t('onboarding.step1Heading')}</h2>
         <p className="text-stone-gray text-sm">{t('onboarding.step1Subtitle')}</p>
-        {isDemoLoading && (
-          <div className="flex items-center gap-2 mt-2 text-sm text-muted-stone">
-            <div className="w-3 h-3 border border-muted-stone border-t-transparent rounded-full animate-spin" />
-            {t('onboarding.loadingDemoData')}
-          </div>
-        )}
       </div>
 
       {/* Restaurant Name */}

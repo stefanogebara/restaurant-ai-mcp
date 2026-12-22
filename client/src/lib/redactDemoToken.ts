@@ -7,10 +7,15 @@
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 // Also the encoded forms, as in ?redirect_to=https%3A%2F%2F…%2Fwelcome%3Ftoken%3D…
 const SLASH = '(?:/|%(?:25)*2F)';
-const PATH = new RegExp(`(${SLASH}(?:demo|previa)${SLASH})${UUID}`, 'gi');
-const QUERY = /((?:^|[?&#;]|%(?:25)*(?:3F|26|23))(?:demo_token|token)(?:=|%(?:25)*3D))[^&#%\s"'<>\\]+/gi;
+// Whole, or cut short by a length limit on the way: hex and dashes up to a non-word character.
+const PATH = new RegExp(`(${SLASH}(?:demo|previa)${SLASH})(?:${UUID}|[0-9a-f][0-9a-f-]*(?![\\w-]))`, 'gi');
+const QUERY = /((?:^|[?&#;]|%(?:25)*(?:3F|26|23)|\\u00(?:3F|26|23))(?:demo_token|token)(?:=|%(?:25)*3D|\\u003D))[^&#%\s"'<>\\]+/gi;
 const JSON_FIELD = new RegExp(`((?:demo_?token|token)\\\\*"\\s*:\\s*\\\\*")${UUID}`, 'gi');
 const TOKEN_KEYS = new Set(['demo_token', 'demoToken']);
+const ONLY_UUID = new RegExp(`^${UUID}$`, 'i');
+// `token` is also the name of PostHog's own project key, which must arrive.
+const holdsToken = (key: string, value: unknown) =>
+  typeof value === 'string' && (TOKEN_KEYS.has(key) || (key === 'token' && ONLY_UUID.test(value)));
 
 export function redactDemoToken(text: string): string {
   if (!/demo|previa|token/i.test(text)) return text;
@@ -33,7 +38,7 @@ export function redactDeep<T>(value: T, seen = new Map<object, unknown>()): T {
   const copy: Record<string, unknown> = {};
   seen.set(value, copy);
   for (const [key, item] of Object.entries(value)) {
-    copy[redactDemoToken(key)] = TOKEN_KEYS.has(key) && typeof item === 'string' ? 'redacted' : redactDeep(item, seen);
+    copy[redactDemoToken(key)] = holdsToken(key, item) ? 'redacted' : redactDeep(item, seen);
   }
   return copy as T;
 }

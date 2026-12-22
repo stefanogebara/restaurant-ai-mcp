@@ -249,6 +249,8 @@ describe('DemoDashboard', () => {
       expect(rows).toHaveLength(2);
       expect(rows[0]).toHaveTextContent('Ana do Teste');
       expect(rows[0]).toHaveTextContent('20:30');
+      // Its answers would be the ready-made ones, with invented numbers.
+      expect(screen.queryByTestId('ai-insights-bar')).not.toBeInTheDocument();
       expect(screen.queryByText(/dias restantes/)).not.toBeInTheDocument();
 
       fireEvent.click(keep);

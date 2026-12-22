@@ -6,6 +6,7 @@
  * error or a lost connection.
  */
 import { LS_PENDING_DEMO_TOKEN } from '../config/localStorageKeys';
+import type { DemoSessionRestaurant } from './demoPrefill';
 
 export function readPendingDemo(): string | null {
   try { return localStorage.getItem(LS_PENDING_DEMO_TOKEN); } catch { return null; }
@@ -22,6 +23,27 @@ export function dropPendingDemo(token: string): void {
   } catch { /* private mode */ }
 }
 
+/** `gone` only when the server says so: any other failure is no answer about the test. */
+export type TestSession = { kind: 'gone' | 'unknown' } | { kind: 'found'; restaurant: DemoSessionRestaurant; expired: boolean };
+
+export async function readTestSession(token: string, patience = 10000): Promise<TestSession> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), patience);
+  try {
+    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+    const response = await fetch(`${apiBase}/demo/session?token=${encodeURIComponent(token)}`, { signal: controller.signal });
+    const data = await response.json();
+    if (response.status === 404 && data?.code === 'demo_not_found') return { kind: 'gone' };
+    return response.ok && data?.success === true && data.restaurant
+      ? { kind: 'found', restaurant: data.restaurant, expired: data.expired === true }
+      : { kind: 'unknown' };
+  } catch {
+    return { kind: 'unknown' };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 /**
  * The account has a restaurant: what became of the test?
  *  - gone: it no longer exists as a test. Most often it IS that restaurant.
@@ -31,19 +53,6 @@ export function dropPendingDemo(token: string): void {
 export type TestFate = { kind: 'gone' | 'unknown' } | { kind: 'not_kept'; name: string };
 
 export async function findTestFate(token: string): Promise<TestFate> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 5000);
-  try {
-    const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
-    const response = await fetch(`${apiBase}/demo/session?token=${encodeURIComponent(token)}`, { signal: controller.signal });
-    if (response.status === 404) return { kind: 'gone' };
-    const data = await response.json();
-    return response.ok && data?.success === true
-      ? { kind: 'not_kept', name: String(data.restaurant?.restaurant_name || '') }
-      : { kind: 'unknown' };
-  } catch {
-    return { kind: 'unknown' };
-  } finally {
-    window.clearTimeout(timer);
-  }
+  const session = await readTestSession(token, 5000);
+  return session.kind === 'found' ? { kind: 'not_kept', name: session.restaurant.restaurant_name || '' } : session;
 }

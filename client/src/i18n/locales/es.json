@@ -1286,7 +1286,6 @@
     "staleAdvanced": "La configuración continuó en otra pestaña. Recarga para sincronizar tu progreso.",
     "staleReload": "Recargar",
     "staleDismiss": "Descartar",
-    "loadingDemoData": "Cargando datos de tu demo...",
     "saveExitProgress": "Progreso guardado — vuelve cuando quieras para terminar.",
     "saveExitDone": "Tu restaurante está activo. Termina los pasos opcionales desde tu panel cuando quieras.",
     "sidebarGoBack": "Volver a {{name}}",

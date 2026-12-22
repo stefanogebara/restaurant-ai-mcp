@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Onboarding from '../Onboarding';
@@ -6,7 +6,8 @@ import { authFetch } from '../../services/api';
 
 /** "Ficar com ela": the sheet of a visitor who has a test turns that test into the restaurant. */
 
-vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'keeper', email: 'owner@example.com' } }) }));
+const signOut = vi.hoisted(() => vi.fn(async () => { localStorage.removeItem('pending_demo_token'); }));
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user: { id: 'keeper', email: 'owner@example.com' }, signOut }) }));
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }));
 vi.mock('../../lib/analytics', () => ({ trackOnboardingStepCompleted: vi.fn(), trackOnboardingCompleted: vi.fn() }));
 vi.mock('../../services/api', () => ({ authFetch: vi.fn() }));
@@ -15,6 +16,7 @@ const originalFetch = globalThis.fetch;
 afterAll(() => { globalThis.fetch = originalFetch; });
 
 const TOKEN = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
+const OTHER = '99999999-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const areas = [{ name: 'Garden', is_active: true, tables: [{ capacity: 6, count: 3, shape: 'round', is_joinable: false, is_fixed_seating: true }] }];
 const draft = {
@@ -29,35 +31,44 @@ const steps = Object.fromEntries(Object.keys(setup).map(key => [key, { status: '
 
 type Answer = () => Response | Promise<Response>;
 /** `has`: does the account have a restaurant when the page asks? */
-const state = { has: false, promote: saved as Answer, complete: saved as Answer, session: 200 as number | 'down' };
+const state = { has: false, status: 200, promote: saved as Answer, complete: saved as Answer, session: 200 as number | 'down' };
 const calls = (url: string) => api.mock.calls.filter(([asked]) => asked === url);
 const body = (url: string, n = 0) => JSON.parse(String(calls(url)[n][1]?.body));
 const pending = () => localStorage.getItem('pending_demo_token');
 
 beforeEach(() => {
   localStorage.clear(); vi.clearAllMocks();
-  Object.assign(state, { has: false, promote: saved, complete: saved, session: 200 });
+  Object.assign(state, { has: false, status: 200, promote: saved, complete: saved, session: 200 });
   api.mockImplementation(async (url) => {
     if (url === '/api/demo/promote') return state.promote();
     if (url === '/api/onboarding/complete') return state.complete();
     if (url === '/api/onboarding/status') {
+      if (state.status !== 200) return Response.json({ error: 'x' }, { status: state.status });
       return Response.json({ restaurant: state.has ? restaurant : null, steps: state.has ? steps : {}, needs_recovery: false });
     }
     return Response.json({ success: false });
   });
-  globalThis.fetch = vi.fn(async () => {
+  globalThis.fetch = vi.fn(async (url: string) => {
     if (state.session === 'down') throw new TypeError('Failed to fetch');
+    if (state.session === 404) return Response.json({ error: 'Demo not found', code: 'demo_not_found' }, { status: 404 });
+    const name = String(url).includes(OTHER) ? 'Outra Casa' : 'Mocotó';
     return Response.json(state.session === 200
-      ? { success: true, restaurant: { restaurant_name: 'Casa Azul', city: 'São Paulo', country: 'BR', scraped_data: { name: 'Casa Azul' } } }
+      ? { success: true, restaurant: { restaurant_name: name, city: 'Recife', country: 'BR', business_hours: { Monday: { is_open: true, open_time: '18:00', close_time: '22:00' } }, scraped_data: { name } } }
       : { error: 'x' }, { status: state.session });
   }) as unknown as typeof fetch;
 });
+afterEach(() => { vi.unstubAllGlobals(); });
 
-async function open({ token = TOKEN as string | null, step = '1' } = {}) {
-  localStorage.setItem('onboarding_step:keeper', step);
-  localStorage.setItem('onboarding_data:keeper', JSON.stringify(draft));
+/** `token`: the test last chosen. `tie`: the test that filled in the saved draft. */
+type Start = { token?: string | null; tie?: string | null; step?: string; saved?: object | null };
+function visit({ token = TOKEN, tie = TOKEN, step = '1', saved: savedDraft = draft }: Start = {}) {
+  if (savedDraft) {
+    localStorage.setItem('onboarding_step:keeper', step);
+    localStorage.setItem('onboarding_data:keeper', JSON.stringify(savedDraft));
+    if (tie) localStorage.setItem('onboarding_data:keeper:demo', tie);
+  }
   if (token) localStorage.setItem('pending_demo_token', token);
-  render(
+  return render(
     <MemoryRouter initialEntries={['/onboarding']}>
       <Routes>
         <Route path="/onboarding" element={<Onboarding />} />
@@ -65,11 +76,170 @@ async function open({ token = TOKEN as string | null, step = '1' } = {}) {
       </Routes>
     </MemoryRouter>,
   );
-  const button = await screen.findByRole('button', { name: step === '1' ? 'Colocar no ar' : 'Create My Restaurant' });
+}
+async function open(start: Start = {}) {
+  visit(start);
+  const button = await screen.findByRole('button', { name: start.step === '4' ? 'Create My Restaurant' : 'Colocar no ar' });
   await waitFor(() => expect(button).toBeEnabled());
   return button;
 }
-const press = async (options = {}) => { fireEvent.click(await open(options)); };
+const press = async (start: Start = {}) => { fireEvent.click(await open(start)); };
+const savedDraft = () => JSON.parse(localStorage.getItem('onboarding_data:keeper') ?? 'null');
+const posts = () => [...calls('/api/demo/promote'), ...calls('/api/onboarding/complete')];
+
+describe('the sheet and the test that filled it in', () => {
+  it('names the test that will be kept, and a draft of the same test stays as the owner left it', async () => {
+    await open({ step: '4' });
+    expect(screen.getByText(/keeps the test of Mocotó/)).toBeVisible();
+    expect(screen.queryByText(/was replaced/)).not.toBeInTheDocument();
+    expect(savedDraft()).toMatchObject({ restaurant_name: 'Casa Azul', city: 'São Paulo', areas });
+  });
+
+  it.each([['of no test', null], ['of another test', OTHER]])('a draft %s gives way to the pending test, and the page says so', async (_name, tie) => {
+    visit({ step: '4', tie });
+    expect(await screen.findByText(/was replaced with the details of this test/)).toBeVisible();
+    expect(screen.getByText(/keeps the test of Mocotó/)).toBeVisible();
+    // The sheet, not step 4 of the old form, and nothing of the old draft in it.
+    const button = screen.getByRole('button', { name: 'Colocar no ar' });
+    await waitFor(() => expect(savedDraft()).toMatchObject({ restaurant_name: 'Mocotó', city: 'Recife' }));
+    expect(button).toBeDisabled();
+    expect(savedDraft().business_hours[0]).toMatchObject({ day: 'Monday', open_time: '18:00' });
+    expect(JSON.stringify(savedDraft())).not.toMatch(/Garden|contact@example|999990000/);
+    expect(localStorage.getItem('onboarding_data:keeper:demo')).toBe(TOKEN);
+  });
+
+  it('without an unfinished form nothing is said about one', async () => {
+    visit({ saved: null });
+    expect(await screen.findByText(/keeps the test of Mocotó/)).toBeVisible();
+    expect(screen.queryByText(/was replaced/)).not.toBeInTheDocument();
+  });
+
+  it('another test chosen in another tab: nothing is sent, and the owner can load that one', async () => {
+    const button = await open();
+    localStorage.setItem('pending_demo_token', OTHER);
+    fireEvent.click(button);
+    expect(await screen.findByText(/Another test was chosen in another tab/)).toBeVisible();
+    expect(posts()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Load that test' }));
+    expect(await screen.findByText(/keeps the test of Outra Casa/)).toBeVisible();
+    expect(screen.queryByText(/Another test was chosen/)).not.toBeInTheDocument();
+    await waitFor(() => expect(savedDraft()).toMatchObject({ restaurant_name: 'Outra Casa' }));
+    expect(localStorage.getItem('onboarding_data:keeper:demo')).toBe(OTHER);
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('that other test no longer exists: the sheet is as it was, and keeps its own test', async () => {
+    const button = await open();
+    localStorage.setItem('pending_demo_token', OTHER);
+    fireEvent.click(button);
+    state.session = 404;
+    fireEvent.click(await screen.findByRole('button', { name: 'Load that test' }));
+    expect(await screen.findByText(/keeps the test of Mocotó/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Colocar no ar' }));
+    await waitFor(() => expect(calls('/api/demo/promote')).toHaveLength(1));
+    expect(body('/api/demo/promote')).toMatchObject({ demo_token: TOKEN, restaurant_name: 'Casa Azul' });
+  });
+
+  it('a sheet without a test is not sent for a test chosen in another tab', async () => {
+    const button = await open({ token: null, tie: null });
+    localStorage.setItem('pending_demo_token', TOKEN);
+    fireEvent.click(button);
+    expect(await screen.findByText(/Another test was chosen in another tab/)).toBeVisible();
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('another tab finished: one check, the restaurant opens, and nothing is sent', async () => {
+    const button = await open();
+    localStorage.removeItem('pending_demo_token');
+    state.has = true;
+    fireEvent.click(button);
+    expect(await screen.findByRole('link', { name: 'Go to Dashboard' })).toBeVisible();
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('the token is gone and that check fails: nothing is sent', async () => {
+    const button = await open();
+    localStorage.removeItem('pending_demo_token');
+    state.status = 500;
+    fireEvent.click(button);
+    expect(await screen.findByText(/couldn’t check your saved setup/)).toBeVisible();
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('the token is gone and there is no restaurant: still promotes the test of the sheet', async () => {
+    const button = await open();
+    localStorage.removeItem('pending_demo_token');
+    fireEvent.click(button);
+    await waitFor(() => expect(calls('/api/demo/promote')).toHaveLength(1));
+    expect(body('/api/demo/promote').demo_token).toBe(TOKEN);
+    expect(calls('/api/onboarding/complete')).toHaveLength(0);
+  });
+
+  it('after a new sign-in without the pending token, the draft still knows its test', async () => {
+    await press({ token: null });
+    await waitFor(() => expect(calls('/api/demo/promote')).toHaveLength(1));
+    expect(body('/api/demo/promote').demo_token).toBe(TOKEN);
+  });
+
+  it.each([['429', 429], ['500', 500], ['a lost connection', 'down']] as Array<[string, number | 'down']>)(
+    'the test cannot be loaded (%s): no sheet, nothing lost, and "Try again" loads it', async (_name, session) => {
+      state.session = session;
+      visit({ tie: null });
+      expect(await screen.findByText(/couldn’t load your test/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Colocar no ar' })).not.toBeInTheDocument();
+      expect(savedDraft()).toMatchObject({ restaurant_name: 'Casa Azul' });
+      expect(pending()).toBe(TOKEN);
+      state.session = 200;
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByText(/keeps the test of Mocotó/)).toBeVisible();
+    });
+
+  it('a 404 that does not say demo_not_found is no answer about the test', async () => {
+    globalThis.fetch = vi.fn(async () => new Response('Not found', { status: 404 })) as unknown as typeof fetch;
+    visit();
+    expect(await screen.findByText(/couldn’t load your test/)).toBeVisible();
+    expect(pending()).toBe(TOKEN);
+  });
+
+  it('the test no longer exists: the normal sign-up, with the unfinished form as it was', async () => {
+    state.session = 404;
+    await press({ tie: null });
+    await waitFor(() => expect(calls('/api/onboarding/complete')).toHaveLength(1));
+    expect(body('/api/onboarding/complete')).toMatchObject({ restaurant_name: 'Casa Azul', areas });
+    expect(calls('/api/demo/promote')).toHaveLength(0);
+    expect(pending()).toBeNull();
+  });
+});
+
+describe('the sign-in expired', () => {
+  const assign = vi.fn();
+  beforeEach(() => { vi.stubGlobal('location', { ...window.location, assign }); });
+
+  it('401 at the press: a way to the sign-in that keeps the sheet and the test', async () => {
+    state.promote = () => { state.status = 401; return Response.json({ error: 'Unauthorized' }, { status: 401 }); };
+    await press();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('/login'));
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(pending()).toBe(TOKEN);
+    expect(savedDraft()).toMatchObject({ restaurant_name: 'Casa Azul', areas });
+    expect(localStorage.getItem('onboarding_data:keeper:demo')).toBe(TOKEN);
+  });
+
+  it('401 on opening the page: the same way', async () => {
+    state.status = 401;
+    visit();
+    expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeVisible();
+    expect(pending()).toBe(TOKEN);
+  });
+
+  it('another failure of the check offers no sign-in', async () => {
+    state.status = 500;
+    visit();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Sign in again' })).not.toBeInTheDocument();
+  });
+});
 
 describe('with a pending test', () => {
   it('posts the confirmed sheet and layout to /api/demo/promote, never to convert or complete', async () => {
@@ -84,7 +254,7 @@ describe('with a pending test', () => {
     expect(pending()).toBeNull();
   });
 
-  it('the full form promotes too', async () => {
+  it('the full form of the same test promotes too', async () => {
     await press({ step: '4' });
     await waitFor(() => expect(calls('/api/demo/promote')).toHaveLength(1));
     expect(calls('/api/onboarding/complete')).toHaveLength(0);
@@ -185,10 +355,18 @@ describe('with a pending test', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to my details' }));
     expect(await screen.findByRole('button', { name: 'Colocar no ar' })).toBeEnabled();
   });
+
+  it('403 for an expired test: the closed WhatsApp door is not offered', async () => {
+    globalThis.fetch = vi.fn(async () => Response.json({ success: true, expired: true, restaurant: { restaurant_name: 'Mocotó' } })) as unknown as typeof fetch;
+    state.promote = () => Response.json({ error: 'x', code: 'lead_phone_required' }, { status: 403 });
+    await press();
+    expect(await screen.findByRole('button', { name: 'Create my own' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Confirm my WhatsApp' })).not.toBeInTheDocument();
+  });
 });
 
 it('without a pending test, sign-up is as before', async () => {
-  await press({ token: null });
+  await press({ token: null, tie: null });
   await waitFor(() => expect(calls('/api/onboarding/complete')).toHaveLength(1));
   expect(calls('/api/demo/promote')).toHaveLength(0);
   expect(body('/api/onboarding/complete')).not.toHaveProperty('demo_token');

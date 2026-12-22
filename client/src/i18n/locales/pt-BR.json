@@ -1284,7 +1284,6 @@
     "staleAdvanced": "O cadastro continuou em outra aba. Recarregue para sincronizar o progresso.",
     "staleReload": "Recarregar",
     "staleDismiss": "Dispensar",
-    "loadingDemoData": "Carregando dados do seu demo…",
     "saveExitProgress": "Progresso salvo — volte quando quiser para terminar.",
     "saveExitDone": "Seu restaurante está no ar. Termine os passos opcionais pelo painel quando quiser.",
     "sidebarGoBack": "Voltar para {{name}}",

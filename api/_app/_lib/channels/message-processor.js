@@ -495,11 +495,12 @@ async function processMessage(adapter, msg, options = {}) {
           config = data;
           existe = Boolean(data);
         } catch (e) {
-          // Não deu para confirmar a ausência → não limpa. Preferir uma sessão
-          // possivelmente órfã a apagar o vínculo de um restaurante real por
-          // causa de uma falha de leitura.
+          // Unknown: a live test, an expired one, a restaurant or nothing. The AI
+          // must not answer for it and the session must not be cleared, so the
+          // message waits for the next delivery. A restaurant in the active
+          // registry never gets here.
           logger.warn(`[${providerName}] Não foi possível checar se o restaurante ainda existe:`, e.message);
-          existe = true;
+          return { handled: false, retryable: true, skipped: 'restaurant_lookup_failed' };
         }
 
         if (config?.is_demo === true && isDemoOver(config)) expiredDemo = config;

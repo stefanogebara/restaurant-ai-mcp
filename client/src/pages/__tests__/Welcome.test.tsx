@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Welcome from '../Welcome';
 import { authFetch } from '../../services/api';
 
 let user = { id: 'u1' };
-vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user, loading: false }) }));
+const signOut = vi.hoisted(() => vi.fn(async () => { localStorage.removeItem('pending_demo_token'); }));
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ user, loading: false, signOut }) }));
 vi.mock('../../services/api', () => ({ authFetch: vi.fn() }));
 const api = vi.mocked(authFetch);
 
@@ -50,6 +51,18 @@ describe('Welcome with a pending test', () => {
     expect(await screen.findByText('at /host-dashboard/simple')).toBeVisible();
   });
 
+  it('from the notice, the owner can sign out and sign in with another account, and the test goes along', async () => {
+    const assign = vi.fn();
+    localStorage.setItem('pending_demo_token', TOKEN);
+    open();
+    const button = await screen.findByRole('button', { name: 'Sign out and use another account' });
+    vi.stubGlobal('location', { ...window.location, assign });
+    fireEvent.click(button);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(`/login?from=demo&token=${TOKEN}`));
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(pending()).toBe(TOKEN);
+  });
+
   it('the notice stays when the sign-in is renewed', async () => {
     localStorage.setItem('pending_demo_token', TOKEN);
     const page = open();
@@ -61,14 +74,14 @@ describe('Welcome with a pending test', () => {
   });
 
   it('the test already became this restaurant (404): straight to the panel, and nothing false is said', async () => {
-    session = () => Response.json({ error: 'Demo not found' }, { status: 404 });
+    session = () => Response.json({ error: 'Demo not found', code: 'demo_not_found' }, { status: 404 });
     localStorage.setItem('pending_demo_token', TOKEN);
     open();
     expect(await screen.findByText('at /host-dashboard/simple')).toBeVisible();
     expect(pending()).toBeNull();
   });
 
-  it.each([['a lost connection', () => { throw new TypeError('Failed to fetch'); }], ['500', () => Response.json({}, { status: 500 })]])(
+  it.each([['a lost connection', () => { throw new TypeError('Failed to fetch'); }], ['500', () => Response.json({}, { status: 500 })], ['a 404 of another kind', () => new Response('Not found', { status: 404 })]])(
     '%s: straight to the panel, and the token stays for the next time', async (_name, answer) => {
       session = answer as () => Response;
       localStorage.setItem('pending_demo_token', TOKEN);

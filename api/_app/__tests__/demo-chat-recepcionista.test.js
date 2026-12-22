@@ -104,6 +104,12 @@ describe('persona recepcionista — fala com o CLIENTE, com os dados do restaura
       expect(r.statusCode).toBe(404);
       expect(r.body).toMatchObject({ code: 'demo_expired' });
       expect(mockCreate).not.toHaveBeenCalled();
+      // The manager's chat closes with it.
+      const gerente = res();
+      await handler(req({ ...corpo, persona: undefined }), gerente);
+      expect(gerente.statusCode).toBe(404);
+      expect(gerente.body).toMatchObject({ code: 'demo_expired' });
+      expect(mockCreate).not.toHaveBeenCalled();
     });
 
   test('horários e pratos REAIS do banco entram no prompt', async () => {

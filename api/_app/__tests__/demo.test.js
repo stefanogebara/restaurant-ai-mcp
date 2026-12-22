@@ -590,6 +590,7 @@ describe('GET ?action=session', () => {
     const res = makeRes();
     await handler({ method: 'GET', query: { action: 'session', token: 'valid-token-abc' }, headers: {} }, res);
     expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Demo not found', code: 'demo_not_found' });
     expect(select.filters).toEqual([['demo_token', 'valid-token-abc'], ['is_demo', true]]);
     mockFrom.mockReset();
   });

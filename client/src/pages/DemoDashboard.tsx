@@ -10,7 +10,7 @@ import ConversaPrimeiro from '../components/demo/ConversaPrimeiro';
 import CapturaPosAha from '../components/demo/CapturaPosAha';
 import TesteAgora from '../components/demo/TesteAgora';
 import QuemFicaComEla from '../components/demo/QuemFicaComEla';
-import TesteTerminou, { WhatsAppFechado } from '../components/demo/TesteTerminou';
+import TesteTerminou, { ParteFechada } from '../components/demo/TesteTerminou';
 import TestarNoMeuWhatsApp from '../components/demo/TestarNoMeuWhatsApp';
 import DemoAnalyticsPanel from '../components/demo/DemoAnalyticsPanel';
 import DemoRestaurantInfoCard from '../components/demo/DemoRestaurantInfoCard';
@@ -447,7 +447,7 @@ export default function DemoDashboard() {
         )}
 
         {/* View: WhatsApp Simulator */}
-        {activeView === 'whatsapp' && expired && <WhatsAppFechado lang={lang} />}
+        {activeView === 'whatsapp' && expired && <ParteFechada lang={lang} part="whatsapp" />}
         {activeView === 'whatsapp' && !expired && (
           <DemoWhatsAppSim
             restaurantName={restaurantName}
@@ -460,7 +460,8 @@ export default function DemoDashboard() {
         )}
 
         {/* View: Manager AI — full-page chat */}
-        {activeView === 'manager-ai' && (
+        {activeView === 'manager-ai' && expired && <ParteFechada lang={lang} part="manager" />}
+        {activeView === 'manager-ai' && !expired && (
           <div className="space-y-4">
             <div>
               <h1 className="font-serif text-[22px] text-stone-900 tracking-tight">{restaurantName}</h1>
@@ -567,20 +568,22 @@ export default function DemoDashboard() {
           <DemoRestaurantInfoCard info={presetInfo} lang={lang} />
         )}
 
-        {/* AI Insights Bar */}
-        <DemoAIInsightsBar
-          restaurantName={restaurantName}
-          restaurantId={tokenSession?.restaurant?.id}
-          occupiedTables={demo.stats.occupiedTables}
-          totalTables={demo.stats.totalTables}
-          reservationsToday={demo.stats.reservationsToday}
-          waitlistCount={demo.stats.waitlistCount}
-          totalGuests={demo.stats.totalGuests}
-          completedCount={demo.stats.completedCount}
-          totalRevenue={demo.stats.totalRevenue}
-          lang={lang}
-          presetKey={presetKey}
-        />
+        {/* AI Insights Bar. Closed with the test: offline, it answers with invented numbers. */}
+        {!expired && (
+          <DemoAIInsightsBar
+            restaurantName={restaurantName}
+            restaurantId={tokenSession?.restaurant?.id}
+            occupiedTables={demo.stats.occupiedTables}
+            totalTables={demo.stats.totalTables}
+            reservationsToday={demo.stats.reservationsToday}
+            waitlistCount={demo.stats.waitlistCount}
+            totalGuests={demo.stats.totalGuests}
+            completedCount={demo.stats.completedCount}
+            totalRevenue={demo.stats.totalRevenue}
+            lang={lang}
+            presetKey={presetKey}
+          />
+        )}
 
         {/* Main Content: Unified container with 2px dividers */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8">

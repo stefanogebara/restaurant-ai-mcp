@@ -105,8 +105,48 @@ it('PostHog session replay: the recorder passes page and request addresses throu
   const recording = init.mock.calls[0][1]!.session_recording!;
   // Compressed events would pass the event filter unread.
   expect(recording.compress_events).toBe(false);
-  expect(recording.maskCapturedNetworkRequestFn!({ name: `https://seatable.one/api/demo/session?token=${T}` } as never))
-    .toMatchObject({ name: 'https://seatable.one/api/demo/session?token=redacted' });
+  // With a mask of our own, PostHog no longer scrubs bodies: none is recorded,
+  // whatever the project's settings say.
+  expect(recording).toMatchObject({ recordBody: false, recordHeaders: false });
+  const masked = recording.maskCapturedNetworkRequestFn!({
+    name: `https://seatable.one/api/demo/session?token=${T}`, status: 200,
+    requestBody: '{"password":"hunter2"}', responseBody: '{"access_token":"jwt"}',
+    requestHeaders: { authorization: 'Bearer jwt' }, responseHeaders: { 'set-cookie': 'jwt' },
+  } as never);
+  expect(masked).toMatchObject({ name: 'https://seatable.one/api/demo/session?token=redacted', status: 200 });
+  expect(JSON.stringify(masked)).not.toMatch(/hunter2|jwt|Body|Headers/);
+});
+
+/** Reading any field of it fails, so it cannot be redacted. */
+const unreadable = () => Object.defineProperty({}, 'url', { enumerable: true, get: () => { throw new Error('unreadable'); } });
+
+it('PostHog: what cannot be redacted is dropped, never sent as it is', async () => {
+  vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
+  const { default: posthog } = await import('posthog-js');
+  const init = vi.spyOn(posthog, 'init').mockReturnValue(posthog);
+  (await import('../analytics')).initAnalytics();
+  const options = init.mock.calls[0][1]!;
+  const beforeSend = options.before_send as (event: unknown) => unknown;
+  expect(beforeSend({ event: 'x', properties: unreadable() })).toBeNull();
+  expect(options.session_recording!.maskCapturedNetworkRequestFn!(unreadable() as never)).toBeUndefined();
+});
+
+it('PostHog: a stored first address that cannot be redacted is replaced', async () => {
+  open(`/demo/${T}`);
+  vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
+  const { default: posthog } = await import('posthog-js');
+  const init = vi.spyOn(posthog, 'init').mockReturnValue(posthog);
+  (await import('../analytics')).initAnalytics();
+  const stored: Record<string, unknown> = { $initial_person_info: unreadable(), $initial_referrer_info: unreadable(), $stored_person_properties: { from: `/demo/${T}` } };
+  init.mock.calls[0][1]!.loaded!({
+    get_property: (key: string) => stored[key],
+    register: (values: object) => Object.assign(stored, values),
+    unregister: (key: string) => { delete stored[key]; },
+  } as never);
+  expect(stored).toEqual({
+    $initial_person_info: { r: '$direct', u: `${window.location.origin}/` },
+    $stored_person_properties: { from: '/demo/:token' },
+  });
 });
 
 it('Sentry session replay: the recording is not compressed, so its addresses can be read and redacted', async () => {

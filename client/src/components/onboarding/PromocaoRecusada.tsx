@@ -16,6 +16,7 @@ interface Props {
   city: string;
   country?: string;
   scrapedData?: ScrapedRestaurantData | null;
+  expired?: boolean;
   onBack: () => void;
 }
 
@@ -24,7 +25,7 @@ interface Props {
  * sheet are as they were. The code step of a lead (`lead_code_required`) belongs
  * here, in place of QuemFicaComEla for that reason.
  */
-export default function PromocaoRecusada({ reason, token, name, city, country, scrapedData, onBack }: Props) {
+export default function PromocaoRecusada({ reason, token, name, city, country, scrapedData, expired, onBack }: Props) {
   const { i18n } = useTranslation();
   const lang = i18n?.language || 'pt';
   const copy = COPY[lang.startsWith('es') ? 'es' : lang.startsWith('en') ? 'en' : 'pt'];
@@ -34,7 +35,7 @@ export default function PromocaoRecusada({ reason, token, name, city, country, s
     <main className="mx-auto flex min-h-screen max-w-[620px] flex-col justify-center gap-6 px-6 py-12">
       <h1 className="font-serif text-3xl text-deep-charcoal text-balance">{copy.title}</h1>
       <QuemFicaComEla
-        reason={reason} name={name} city={city} country={country} scrapedData={scrapedData} lang={lang}
+        reason={reason} name={name} city={city} country={country} scrapedData={scrapedData} lang={lang} expired={expired}
         onGoToDoor={() => window.location.assign(testHref)}
       />
       <div className="flex flex-wrap gap-x-6">

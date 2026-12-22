@@ -18,13 +18,19 @@ describe('redactDemoToken', () => {
       'https://x.supabase.co/auth/v1/authorize?redirect_to=https%3A%2F%2Fseatable.one%2Fwelcome%3Ffrom%3Ddemo%26token%3Dredacted'],
     [`{"demo_token":"${T}","n":1}`, '{"demo_token":"redacted","n":1}'],
     [JSON.stringify(JSON.stringify({ token: T })), '"{\\"token\\":\\"redacted\\"}"'],
+    // Cut short by a length limit somewhere on the way.
+    [`https://seatable.one/demo/${T.slice(0, 20)}`, 'https://seatable.one/demo/:token'],
+    [`/previa/${T.slice(0, 3)}…`, '/previa/:token…'],
+    [`%2Fdemo%2F${T.slice(0, 30)}`, '%2Fdemo%2F:token'],
+    [`"/login?from=demo\\u0026token=${T}"`, '"/login?from=demo\\u0026token=redacted"'],
+    [`"/login\\u003ftoken\\u003d${T}\\u0026x=1"`, '"/login\\u003ftoken\\u003dredacted\\u0026x=1"'],
     [`see /demo/${T} and /previa/${T}`, 'see /demo/:token and /previa/:token'],
   ])('%s', (text, expected) => {
     expect(redactDemoToken(text)).toBe(expected);
     expect(redactDemoToken(expected)).toBe(expected);
   });
 
-  it.each(['/demo', '/demo/setup', '/demo/chat', '/api/demo/create', '/previa', '/book/casa-azul', `/api/x?restaurant_id=${T}`, 'my_token=1'])(
+  it.each(['/demo', '/demo/setup', '/demo/chat', '/api/demo/create', '/demo/cafeteria', '/api/demo/convert', '/previa', '/book/casa-azul', `/api/x?restaurant_id=${T}`, 'my_token=1'])(
     'leaves %s alone', (text) => { expect(redactDemoToken(text)).toBe(text); });
 });
 
@@ -42,6 +48,12 @@ describe('redactDeep', () => {
       list: ['/previa/:token', { href: '/login?token=redacted' }],
     });
     expect(JSON.stringify(event)).toContain(T); // the input is not changed
+  });
+
+  it('a field named token hides a test token, and only that', () => {
+    expect(redactDeep({ token: T, a: { token: T.toUpperCase() }, demo_token: 'any' }))
+      .toEqual({ token: 'redacted', a: { token: 'redacted' }, demo_token: 'redacted' });
+    expect(redactDeep({ token: 'phc_project', restaurant_id: T })).toEqual({ token: 'phc_project', restaurant_id: T });
   });
 
   it('survives cycles and leaves binary data and dates as they are', () => {

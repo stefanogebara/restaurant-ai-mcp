@@ -6,25 +6,26 @@ const COPY = {
     title: 'O teste terminou',
     body: 'A conversa, a ligação e o WhatsApp do teste estão fechados. O restaurante e as reservas continuam aqui.',
     keep: 'Ficar com ela', bookings: 'Reservas do teste', people: (n: number) => (n === 1 ? '1 pessoa' : `${n} pessoas`),
-    example: 'exemplo', whatsapp: 'O teste no WhatsApp está fechado.',
+    example: 'exemplo', whatsapp: 'O teste no WhatsApp está fechado.', manager: 'A IA do gerente fechou junto com o teste.',
   },
   en: {
     title: 'The test is over',
     body: 'The chat, the call and the WhatsApp test are closed. The restaurant and its bookings are still here.',
     keep: 'Keep her', bookings: 'Bookings of the test', people: (n: number) => (n === 1 ? '1 person' : `${n} people`),
-    example: 'example', whatsapp: 'The WhatsApp test is closed.',
+    example: 'example', whatsapp: 'The WhatsApp test is closed.', manager: 'The Manager AI closed with the test.',
   },
   es: {
     title: 'La prueba terminó',
     body: 'El chat, la llamada y el WhatsApp de la prueba están cerrados. El restaurante y las reservas siguen aquí.',
     keep: 'Quedarme con ella', bookings: 'Reservas de la prueba', people: (n: number) => (n === 1 ? '1 persona' : `${n} personas`),
-    example: 'ejemplo', whatsapp: 'La prueba en WhatsApp está cerrada.',
+    example: 'ejemplo', whatsapp: 'La prueba en WhatsApp está cerrada.', manager: 'La IA del gerente se cerró con la prueba.',
   },
 } as const;
 const copyFor = (lang: string) => COPY[lang.startsWith('es') ? 'es' : lang.startsWith('en') ? 'en' : 'pt'];
 
-export function WhatsAppFechado({ lang }: { lang: string }) {
-  return <p className="text-[15px] text-amber-800">{copyFor(lang).whatsapp}</p>;
+/** In place of a view that belongs to the test. */
+export function ParteFechada({ lang, part }: { lang: string; part: 'whatsapp' | 'manager' }) {
+  return <p className="text-[15px] text-amber-800">{copyFor(lang)[part]}</p>;
 }
 
 interface Props {

@@ -44,7 +44,7 @@ const mockTable = (name) => {
   const filter = (column, matches) => { filters.push([column, matches]); q.columns = filters.map(([c]) => c); return q; };
   const operation = (op) => (value) => Object.assign(q, { op, value });
   return Object.assign(q, {
-    select: () => q, order: () => q, limit: () => q,
+    select: (fields) => Object.assign(q, { fields }), order: () => q, limit: () => q,
     eq: (k, v) => filter(k, (row) => v != null && row[k] === v),
     is: (k, v) => filter(k, (row) => (row[k] ?? null) === v),
     not: (k, _op, v) => filter(k, (row) => (row[k] ?? null) !== v),
@@ -244,6 +244,8 @@ describe('a normal message stays a normal message', () => {
 });
 
 describe('an expired test does not answer guests on WhatsApp', () => {
+  // The read that tells whether the restaurant of a session outside the registry still exists.
+  const sessionCheck = (name, q) => name === 'restaurant_config' && q.fields === 'id, is_demo, demo_expires_at, agent_language';
   const OVER = 'O teste deste restaurante terminou. Para continuar com ela, abra a página do seu teste e fique com o restaurante.';
   beforeEach(() => { Object.assign(demoRow(), { demo_expires_at: '2026-01-01T00:00:00Z', demo_keep_code: null }); });
 
@@ -285,6 +287,39 @@ describe('an expired test does not answer guests on WhatsApp', () => {
     expect(await processMessage(channel, message('oi'))).toMatchObject({ handled: false, retryable: true });
     expect(await processMessage(channel, message('oi'))).toMatchObject({ handled: true });
     expect(answers(channel)).toEqual([OVER, OVER]);
+  });
+
+  test('the row cannot be read: no AI and no answer, and the next delivery is handled', async () => {
+    mockDb.whatsapp_sessions = [session(DEMO)];
+    const channel = adapter();
+    mockDb.fail = sessionCheck;
+    expect(await processMessage(channel, message('oi'))).toMatchObject({ handled: false, retryable: true });
+    expect(mockAI).not.toHaveBeenCalled();
+    expect(answers(channel)).toEqual([]);
+    expect(mockDb.whatsapp_sessions[0].restaurant_id).toBe(DEMO);
+    mockDb.fail = null;
+    expect(await processMessage(channel, message('oi'))).toMatchObject({ handled: true, skipped: 'demo_expired' });
+    expect(answers(channel)).toEqual([OVER]);
+  });
+
+  test('a guest of a real restaurant in the registry is answered even when that read fails', async () => {
+    mockDb.whatsapp_sessions = [session('house-a', { demo: false })];
+    const channel = adapter();
+    mockDb.fail = sessionCheck;
+    expect(await processMessage(channel, message('mesa para 4 hoje'))).toMatchObject({ handled: true });
+    expect(answers(channel)).toEqual(['answer of the assistant']);
+  });
+
+  test('a real restaurant outside the registry: nothing is lost, the message waits for the next delivery', async () => {
+    mockDb.restaurant_registry = mockDb.restaurant_registry.filter(({ id }) => id !== 'house-a');
+    mockDb.whatsapp_sessions = [session('house-a')];
+    const channel = adapter();
+    mockDb.fail = sessionCheck;
+    expect(await processMessage(channel, message('oi'))).toMatchObject({ handled: false, retryable: true });
+    expect(mockDb.whatsapp_sessions[0].restaurant_id).toBe('house-a');
+    mockDb.fail = null;
+    expect(await processMessage(channel, message('oi'))).toMatchObject({ handled: true });
+    expect(answers(channel)).toHaveLength(1);
   });
 
   test('kept by the owner: no longer a test, so the old date closes nothing', async () => {
