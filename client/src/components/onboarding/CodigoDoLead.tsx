@@ -15,6 +15,7 @@ const COPY = {
     again: 'Mostrar meu código de novo', sent: 'Já enviei', retry: 'Tentar de novo', keep: 'Ficar com ela',
     loading: 'Buscando o seu código…',
     waiting: 'Esperando o código chegar. Esta página segue sozinha.',
+    waitingStill: 'Esperando o código chegar. Depois, toque em “Ficar com ela”.',
     waited: 'O código ainda não chegou. Depois de mandar, toque em “Já enviei”.',
     confirmed: 'Confirmado pelo WhatsApp. Agora a prévia vira o restaurante desta conta.',
     confirmedStill: 'Confirmado pelo WhatsApp. Toque em “Ficar com ela” para continuar.',
@@ -22,7 +23,8 @@ const COPY = {
     replaced: 'Este é um código novo. O anterior não vale mais.',
     not_yet: 'O código ainda não chegou. Confira se ele saiu do WhatsApp em que falamos com o restaurante, ou mostre o código de novo.',
     code_failed: 'Não conseguimos buscar o código agora. Tente de novo.',
-    check_failed: 'Não conseguimos conferir agora. O código continua valendo.',
+    check_failed: 'Não conseguimos conferir agora. Vamos tentar de novo.',
+    check_failed_waited: 'Não conseguimos conferir agora. Toque em “Já enviei” de novo.',
     code_limited: (when: string) => `Você pediu o código muitas vezes. Tente de novo em ${when}.`,
     check_limited: (when: string) => `Foram muitas consultas seguidas. Dá para conferir de novo em ${when}.`,
     when: (s: number) => minutesOr(s, ['segundo', 'segundos'], ['minuto', 'minutos']),
@@ -36,6 +38,7 @@ const COPY = {
     again: 'Show my code again', sent: 'I sent it', retry: 'Try again', keep: 'Keep her',
     loading: 'Getting your code…',
     waiting: 'Waiting for the code. This page goes on by itself.',
+    waitingStill: 'Waiting for the code. After that, press “Keep her”.',
     waited: 'The code has not arrived yet. After you send it, press “I sent it”.',
     confirmed: 'Confirmed on WhatsApp. The preview now becomes the restaurant of this account.',
     confirmedStill: 'Confirmed on WhatsApp. Press “Keep her” to continue.',
@@ -43,7 +46,8 @@ const COPY = {
     replaced: 'This is a new code. The one before no longer works.',
     not_yet: 'The code has not arrived yet. Check that it was sent from the WhatsApp number we reached the restaurant on, or show the code again.',
     code_failed: 'We could not get the code right now. Try again.',
-    check_failed: 'We could not check right now. The code still works.',
+    check_failed: 'We could not check right now. We will try again.',
+    check_failed_waited: 'We could not check right now. Press “I sent it” again.',
     code_limited: (when: string) => `You asked for the code many times. Try again in ${when}.`,
     check_limited: (when: string) => `Too many checks in a row. You can check again in ${when}.`,
     when: (s: number) => minutesOr(s, ['second', 'seconds'], ['minute', 'minutes']),
@@ -57,6 +61,7 @@ const COPY = {
     again: 'Mostrar mi código otra vez', sent: 'Ya lo envié', retry: 'Intentar de nuevo', keep: 'Quedarme con ella',
     loading: 'Buscando tu código…',
     waiting: 'Esperando el código. Esta página sigue sola.',
+    waitingStill: 'Esperando el código. Después, toca «Quedarme con ella».',
     waited: 'El código todavía no llegó. Después de enviarlo, toca «Ya lo envié».',
     confirmed: 'Confirmado por WhatsApp. Ahora la vista previa pasa a ser el restaurante de esta cuenta.',
     confirmedStill: 'Confirmado por WhatsApp. Toca «Quedarme con ella» para continuar.',
@@ -64,7 +69,8 @@ const COPY = {
     replaced: 'Este es un código nuevo. El anterior ya no vale.',
     not_yet: 'El código todavía no llegó. Comprueba que salió del WhatsApp en el que hablamos con el restaurante, o muestra el código otra vez.',
     code_failed: 'No pudimos buscar el código ahora. Inténtalo de nuevo.',
-    check_failed: 'No pudimos comprobarlo ahora. El código sigue valiendo.',
+    check_failed: 'No pudimos comprobarlo ahora. Vamos a intentarlo de nuevo.',
+    check_failed_waited: 'No pudimos comprobarlo ahora. Toca «Ya lo envié» otra vez.',
     code_limited: (when: string) => `Pediste el código muchas veces. Inténtalo de nuevo en ${when}.`,
     check_limited: (when: string) => `Demasiadas consultas seguidas. Puedes comprobarlo de nuevo en ${when}.`,
     when: (s: number) => minutesOr(s, ['segundo', 'segundos'], ['minuto', 'minutos']),
@@ -72,7 +78,12 @@ const COPY = {
 };
 type Copy = typeof COPY.pt;
 
-function noteText(copy: Copy, note: LeadCodeNote): string {
+function noteText(copy: Copy, note: LeadCodeNote, waited: boolean): string {
+  if (waited && note.kind === 'check_failed') return copy.check_failed_waited;
+  // The answer stays, and so does the next step: the page no longer asks by itself.
+  if (waited && (note.kind === 'same' || note.kind === 'replaced' || note.kind === 'code_limited')) {
+    return `${noteText(copy, note, false)} ${copy.waited}`;
+  }
   if (note.kind === 'code_limited' || note.kind === 'check_limited') {
     return copy[note.kind](copy.when(Math.max(1, Math.ceil((note.until - Date.now()) / 1000))));
   }
@@ -88,16 +99,18 @@ interface Props extends LeadCodeHandlers {
   lang: string;
   /** False after one automatic promotion was refused: the owner then presses the button. */
   auto: boolean;
+  /** The owner chose something else: the page neither asks nor goes on by itself. */
+  stopped?: boolean;
 }
 
 /** The code step of a preview: the lead sends these six digits, and this account may keep it. */
-export default function CodigoDoLead({ token, lang, auto, ...handlers }: Props) {
+export default function CodigoDoLead({ token, lang, auto, stopped = false, ...handlers }: Props) {
   const copy: Copy = COPY[lang.startsWith('es') ? 'es' : lang.startsWith('en') ? 'en' : 'pt'];
-  const { code, note, confirmed, waited, number, showAgain, checkNow } = useLeadCode(token, auto, handlers);
+  const { code, note, confirmed, waited, number, showAgain, checkNow } = useLeadCode(token, auto, stopped, handlers);
   const problem = note !== null && note.kind !== 'same' && note.kind !== 'replaced';
   const status = confirmed ? (auto ? copy.confirmed : copy.confirmedStill)
-    : note ? noteText(copy, note)
-      : !code ? copy.loading : waited ? copy.waited : copy.waiting;
+    : note ? noteText(copy, note, waited)
+      : !code ? copy.loading : waited ? copy.waited : auto ? copy.waiting : copy.waitingStill;
   return (
     <div className="flex flex-col gap-5 text-[15px] text-deep-charcoal">
       <p>{copy.why}</p>

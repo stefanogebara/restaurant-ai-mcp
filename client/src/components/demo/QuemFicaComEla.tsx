@@ -51,6 +51,8 @@ interface Props {
   /** The test is over: its WhatsApp door is shut, so the phone cannot be confirmed any more. */
   expired?: boolean;
   onGoToDoor: () => void;
+  /** "Create my own" was pressed, before the request. */
+  onCreateOwn?: () => void;
 }
 
 const BUTTON = 'min-h-11 rounded-full px-5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-deep-charcoal/50 aria-disabled:opacity-50';
@@ -59,7 +61,7 @@ const PRIMARY = `${BUTTON} bg-burgundy text-white hover:bg-burgundy-dark`;
 const SECONDARY = `${BUTTON} border border-deep-charcoal/40 bg-white text-deep-charcoal hover:bg-soft-gray`;
 
 /** Shown when this test cannot become the visitor's: why, and the ways out. */
-export default function QuemFicaComEla({ reason, name, city, country, scrapedData, lang, expired = false, onGoToDoor }: Props) {
+export default function QuemFicaComEla({ reason, name, city, country, scrapedData, lang, expired = false, onGoToDoor, onCreateOwn }: Props) {
   const copy = COPY[lang.startsWith('es') ? 'es' : lang.startsWith('en') ? 'en' : 'pt'];
   // Under the code step (PromocaoRecusada), which has the main button and still works on an expired test.
   const underCode = reason === 'lead_code_required';
@@ -82,6 +84,7 @@ export default function QuemFicaComEla({ reason, name, city, country, scrapedDat
   async function createOwn() {
     if (inFlight.current) return;
     inFlight.current = true;
+    onCreateOwn?.();
     setCreating(true);
     setError(null);
     let message: string = copy.failed;

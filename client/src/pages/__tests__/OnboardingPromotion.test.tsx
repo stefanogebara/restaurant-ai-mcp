@@ -488,6 +488,92 @@ describe('403 lead_code_required: the lead says which account keeps the preview'
     expect(body('/api/demo/promote', 1)).toEqual(body('/api/demo/promote', 0));
   });
 
+  it('a reload whose session cannot be read: "Try again" opens the code step again', async () => {
+    const confirm = untilConfirmed();
+    await toCode();
+    cleanup();
+    state.session = 500;
+    visit({ saved: null, token: null });
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    state.session = 200;
+    fireEvent.click(again);
+    expect(await screen.findByText('482 913')).toBeVisible();
+    confirm();
+    await pass(10_000);
+    await waitFor(() => expect(pending()).toBeNull());
+  });
+
+  it('"Create my own" is a change of mind: a late yes promotes nothing, also after a reload', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    const confirm = untilConfirmed();
+    await toCode();
+    let resolve!: (r: Response) => void;
+    state.check = () => new Promise((done) => { resolve = done; });
+    await pass(3000);
+    fireEvent.click(screen.getByRole('button', { name: 'Create my own' }));
+    resolve(yes());
+    confirm();
+    await pass(60_000);
+    expect(calls('/api/demo/promote')).toHaveLength(1);
+    // The new test could not be created: this page still has a next step, by hand.
+    fireEvent.click(screen.getByRole('button', { name: 'I sent it' }));
+    await pass(10_000);
+    expect(screen.getByRole('button', { name: 'Keep her' })).toBeVisible();
+    expect(calls('/api/demo/promote')).toHaveLength(1);
+    cleanup();
+    visit({ saved: null, token: null });
+    expect(await screen.findByRole('button', { name: 'Colocar no ar' })).toBeVisible();
+    await pass(10_000);
+    expect(calls('/api/demo/promote')).toHaveLength(1);
+  });
+
+  it('"Create my own" right after the yes, before the page goes on: promotes nothing', async () => {
+    const confirm = untilConfirmed();
+    await toCode();
+    confirm();
+    await pass(3000);
+    expect(screen.getByText(/Confirmed on WhatsApp/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Create my own' }));
+    await pass(60_000);
+    expect(calls('/api/demo/promote')).toHaveLength(1);
+  });
+
+  it('"Back to the test" ends the wait too', async () => {
+    const confirm = untilConfirmed();
+    await toCode();
+    const link = screen.getByRole('link', { name: 'Back to the test' });
+    link.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(link);
+    confirm();
+    await pass(60_000);
+    expect(calls('/api/demo/promote')).toHaveLength(1);
+    expect(Object.keys(sessionStorage)).toHaveLength(0);
+  });
+
+  it('the test is gone at the automatic promotion: the sheet with its text, and no sign-up; the press then signs up', async () => {
+    const confirm = untilConfirmed(() => Response.json({ error: 'x', code: 'demo_not_found' }, { status: 404 }));
+    await toCode();
+    confirm();
+    await pass(10_000);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no longer exists/);
+    expect(calls('/api/onboarding/complete')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Colocar no ar' }));
+    await waitFor(() => expect(calls('/api/onboarding/complete')).toHaveLength(1));
+    expect(body('/api/onboarding/complete')).not.toHaveProperty('demo_token');
+  });
+
+  it('the test is gone when the owner presses "Keep her": a normal sign-up, as with any press', async () => {
+    const confirm = untilConfirmed(() => Response.json({ error: 'x', code: 'demo_not_found' }, { status: 404 }));
+    await toCode();
+    fireEvent.click(screen.getByRole('button', { name: 'Create my own' }));
+    confirm();
+    fireEvent.click(await screen.findByRole('button', { name: 'I sent it' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep her' }));
+    await waitFor(() => expect(calls('/api/onboarding/complete')).toHaveLength(1));
+    expect(body('/api/onboarding/complete')).not.toHaveProperty('demo_token');
+  });
+
   it('a reload after the draft was changed in another tab: the sheet, for the owner to confirm again', async () => {
     untilConfirmed();
     await toCode();

@@ -31,6 +31,8 @@ export interface Refusal {
   token: string;
   /** The page already went on by itself once, and was refused again. */
   again?: boolean;
+  /** The owner chose something else on this page: a late yes promotes nothing. */
+  stopped?: boolean;
   /** The test phone changed while the page waited for the lead's code. */
   phoneChanged?: boolean;
 }
@@ -43,6 +45,8 @@ interface Props extends Refusal {
   expired?: boolean;
   leadCode: LeadCodeHandlers;
   onBack: () => void;
+  /** "Create my own" or "Back to the test". */
+  onLeave: () => void;
 }
 
 /**
@@ -50,7 +54,7 @@ interface Props extends Refusal {
  * sheet are as they were. For `lead_code_required`, the lead's code comes first.
  */
 export default function PromocaoRecusada({
-  reason, token, again, phoneChanged, name, city, country, scrapedData, expired, leadCode, onBack,
+  reason, token, again, stopped, phoneChanged, name, city, country, scrapedData, expired, leadCode, onBack, onLeave,
 }: Props) {
   const { i18n } = useTranslation();
   const lang = i18n?.language || 'pt';
@@ -65,15 +69,16 @@ export default function PromocaoRecusada({
       <h1 ref={heading} tabIndex={-1} className="font-serif text-3xl text-deep-charcoal text-balance focus:outline-none">
         {needsCode ? copy.codeTitle : copy.title}
       </h1>
-      {needsCode && <CodigoDoLead token={token} lang={lang} auto={!again} {...leadCode} />}
+      {needsCode && <CodigoDoLead token={token} lang={lang} auto={!again && !stopped} stopped={stopped} {...leadCode} />}
       {phoneChanged && <p className="text-[15px] text-amber-800">{copy.changed}</p>}
       <QuemFicaComEla
         reason={reason} name={name} city={city} country={country} scrapedData={scrapedData} lang={lang} expired={expired}
+        onCreateOwn={onLeave}
         onGoToDoor={() => window.location.assign(`${testHref}#${WHATSAPP_DOOR_ID}`)}
       />
       <div className="flex flex-wrap gap-x-6">
         <button type="button" onClick={onBack} className={link}>{copy.back}</button>
-        <a href={testHref} className={link}>{copy.test}</a>
+        <a href={testHref} onClick={onLeave} className={link}>{copy.test}</a>
       </div>
     </main>
   );

@@ -384,11 +384,13 @@ export default function Onboarding() {
     // A test already went through the Google search, so the sheet skips it.
     setHasPrefillFromScrape(true);
     setStep0Done(true);
-    return true;
+    // Also after a failed read and "Try again".
+    if (start.waitsForCode && token === start.token && sessionStorage.getItem(codeWaitKey)) {
+      setRefusal({ reason: 'lead_code_required', token });
+    }
   }
   useEffect(() => {
-    if (start.token) void loadTest(start.token, start.keepDraft, { test: null, data: restored.data, step: restored.step })
-      .then((loaded) => { if (loaded && start.waitsForCode && start.token) setRefusal({ reason: 'lead_code_required', token: start.token }); });
+    if (start.token) void loadTest(start.token, start.keepDraft, { test: null, data: restored.data, step: restored.step });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Persist progress so "Save & Exit" and accidental refreshes are recoverable
@@ -404,7 +406,7 @@ export default function Onboarding() {
 
   // The owner confirmed this sheet, and the page waits for the lead's code.
   useEffect(() => {
-    if (refusal?.reason === 'lead_code_required') sessionStorage.setItem(codeWaitKey, waitMark(refusal.token, onboardingData));
+    if (refusal?.reason === 'lead_code_required' && !refusal.stopped) sessionStorage.setItem(codeWaitKey, waitMark(refusal.token, onboardingData));
   }, [refusal, onboardingData, codeWaitKey]);
 
   // Cross-tab sync — without this, opening /onboarding in two tabs lets the
@@ -504,17 +506,18 @@ export default function Onboarding() {
     if (status && !status.needs_recovery) navigate(panelHref, { replace: true });
   };
 
-  // `byItself`: the lead's word arrived, and the sheet that the owner confirmed goes on.
+  // `afterCode`: the lead confirmed, and the sheet that the owner confirmed goes on.
+  // `byItself`: with no press in between.
   const submitting = useRef(false);
-  const completeOnboarding = async ({ byItself = false } = {}) => {
+  const completeOnboarding = async ({ afterCode = false, byItself = false } = {}) => {
     if (submitting.current || completedRef.current) return;
     submitting.current = true;
     setIsSubmitting(true);
     try {
       // Two tabs hear the lead's word at the same time: the second one waits, and then
       // finds that the test is already the restaurant.
-      if (navigator.locks && test) await navigator.locks.request(`${draftDataKey}:submit`, () => submitSheet(byItself));
-      else await submitSheet(byItself);
+      if (navigator.locks && test) await navigator.locks.request(`${draftDataKey}:submit`, () => submitSheet(afterCode, byItself));
+      else await submitSheet(afterCode, byItself);
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
@@ -526,7 +529,12 @@ export default function Onboarding() {
     setRefusal(null);
   };
 
-  const submitSheet = async (byItself: boolean) => {
+  const leaveCode = () => {
+    sessionStorage.removeItem(codeWaitKey);
+    setRefusal((previous) => previous && { ...previous, stopped: true });
+  };
+
+  const submitSheet = async (afterCode: boolean, byItself: boolean) => {
     const demoToken = test?.token ?? null;
     const chosen = readPendingDemo();
     if (chosen && chosen !== demoToken) {
@@ -584,10 +592,15 @@ export default function Onboarding() {
       if (demoToken && (response.status === 403 || response.status === 404)) {
         const answer = await response.clone().json().catch(() => null);
         if (response.status === 403 && isKeepRefusal(answer?.code)) {
-          setRefusal({ reason: answer.code, token: demoToken, again: byItself });
+          setRefusal({ reason: answer.code, token: demoToken, again: afterCode });
           return;
         }
         if (response.status === 404 && answer?.code === 'demo_not_found') {
+          if (byItself) {
+            // Nobody pressed anything: a sign-up without the test is the owner's choice.
+            setSubmitError(copy.testGone);
+            return;
+          }
           // The test is gone, but not what the owner typed: a normal sign-up, once.
           dropPendingDemo(demoToken);
           setTest(null);
@@ -738,7 +751,7 @@ export default function Onboarding() {
         scrapedData={test?.scrapedData}
         expired={test?.expired}
         leadCode={{
-          onConfirmed: () => { closeRefusal(); void completeOnboarding({ byItself: true }); },
+          onConfirmed: () => { closeRefusal(); void completeOnboarding({ afterCode: true, byItself: !refusal.again && !refusal.stopped }); },
           onRefused: (reason) => {
             sessionStorage.removeItem(codeWaitKey);
             setRefusal({ reason, token: refusal.token, phoneChanged: reason === 'lead_phone_required' });
@@ -749,6 +762,7 @@ export default function Onboarding() {
           onSignedOut: () => { setRefusal(null); setSignInEnded(true); setStatusUnavailable(true); },
         }}
         onBack={closeRefusal}
+        onLeave={leaveCode}
       />
     );
   }

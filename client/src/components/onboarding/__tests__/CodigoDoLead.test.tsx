@@ -239,6 +239,36 @@ describe('the wait', () => {
     expect(on.onConfirmed).not.toHaveBeenCalled();
   });
 
+  it('hidden and shown again right after the yes: still goes on, once', async () => {
+    await open();
+    server.check = [200, { confirmed: true }];
+    await pass(3000);
+    await setHidden(true);
+    await pass(200);
+    await setHidden(false);
+    await pass(MINUTE);
+    expect(on.onConfirmed).toHaveBeenCalledTimes(1);
+  });
+
+  it('a yes that arrives while the page is hidden goes on, once', async () => {
+    await open();
+    let resolve!: (r: Response) => void;
+    server.check = new Promise<Response>((done) => { resolve = done; });
+    await pass(3000);
+    await setHidden(true);
+    resolve(Response.json({ confirmed: true }));
+    await pass(100);
+    await setHidden(false);
+    await pass(MINUTE);
+    expect(on.onConfirmed).toHaveBeenCalledTimes(1);
+  });
+
+  it('when it will not go on by itself, it does not say that it will', async () => {
+    await open({ auto: false });
+    expect(screen.getByRole('status')).toHaveTextContent('Esperando o código chegar. Depois, toque em “Ficar com ela”.');
+    expect(screen.getByRole('status')).not.toHaveTextContent('segue sozinha');
+  });
+
   it('already confirmed when it opens: goes on, with no code', async () => {
     server.code = [200, { confirmed: true }];
     await open();
@@ -274,8 +304,20 @@ describe('"Mostrar meu código de novo"', () => {
     expect(document.body.innerHTML).not.toMatch(/482\s?913/);
     expect(screen.getByRole('link', { name: /Abrir o WhatsApp/ })).toHaveAttribute('href', expect.stringContaining('text=555666'));
     expect(screen.getByRole('status')).toHaveTextContent('O anterior não vale mais');
+    // The checks behind it do not take the answer away.
     await pass(MINUTE);
+    expect(checked()).toBeGreaterThan(10);
+    expect(screen.getByRole('status')).toHaveTextContent('O anterior não vale mais');
+    server.check = 'down';
+    await pass(3000);
+    expect(screen.getByRole('status')).toHaveTextContent('O anterior não vale mais');
     expect(asked()).toBe(2);
+    // After the five minutes, the next step is said too.
+    server.check = [200, { confirmed: false }];
+    await pass(5 * MINUTE);
+    expect(screen.getByRole('status')).toHaveTextContent('toque em “Já enviei”');
+    await press('Já enviei');
+    expect(screen.getByRole('status')).not.toHaveTextContent('O anterior não vale mais');
   });
 
   it('the same code says so', async () => {
@@ -319,10 +361,83 @@ describe('"Mostrar meu código de novo"', () => {
     expect(asked()).toBe(2);
     await pass(6000);
     expect(checked()).toBe(2);
-    await pass(10 * MINUTE);
+    expect(screen.getByRole('status')).toHaveTextContent('Você pediu o código muitas vezes');
+    await pass(9 * MINUTE);
+    expect(screen.getByRole('status')).toHaveTextContent('Você pediu o código muitas vezes');
+    await pass(MINUTE);
+    expect(screen.getByRole('status')).not.toHaveTextContent('Você pediu o código muitas vezes');
     server.code = [200, { code: '482913', confirmed: false }];
     await press('Mostrar meu código de novo');
     expect(asked()).toBe(3);
+  });
+});
+
+describe('pressed while a check is open', () => {
+  let resolve!: (r: Response) => void;
+  const openCheck = async () => {
+    server.check = new Promise<Response>((done) => { resolve = done; });
+    await pass(3000);
+  };
+  const answerCheck = async () => { resolve(Response.json({ confirmed: false })); server.check = [200, { confirmed: false }]; await pass(3000); };
+
+  it('the new code is still said', async () => {
+    await open();
+    await openCheck();
+    server.code = [200, { code: '555666', confirmed: false }];
+    await press('Mostrar meu código de novo');
+    await answerCheck();
+    expect(screen.getByRole('status')).toHaveTextContent('O anterior não vale mais');
+  });
+
+  it('the limit is still said, also when the page already knew it', async () => {
+    await open();
+    server.code = [429, { retryAfter: 600 }];
+    await press('Mostrar meu código de novo');
+    await openCheck();
+    await press('Mostrar meu código de novo');
+    await answerCheck();
+    expect(asked()).toBe(2);
+    expect(screen.getByRole('status')).toHaveTextContent('Você pediu o código muitas vezes');
+  });
+});
+
+describe('two limits, and a change of mind', () => {
+  it('a check limit behind a code limit does not keep the code limit on screen after its time', async () => {
+    await open();
+    server.code = [429, { retryAfter: 120 }];
+    await press('Mostrar meu código de novo');
+    expect(screen.getByRole('status')).toHaveTextContent('em 2 minutos');
+    server.check = [429, { retryAfter: 60 }];
+    await pass(3000);
+    server.check = [200, { confirmed: false }];
+    await pass(MINUTE - 3000);
+    expect(screen.getByRole('status')).toHaveTextContent('em 1 minuto.');
+    await pass(MINUTE);
+    expect(screen.getByRole('status')).not.toHaveTextContent('Você pediu o código muitas vezes');
+  });
+
+  it('stopped while the code is still on its way: shows it, and asks nothing by itself', async () => {
+    let resolve!: (r: Response) => void;
+    server.code = new Promise<Response>((done) => { resolve = done; });
+    const props = { token: 'demo-abc', lang: 'pt', ...on };
+    const { rerender } = render(<CodigoDoLead {...props} auto />);
+    await pass(100);
+    rerender(<CodigoDoLead {...props} auto={false} stopped />);
+    resolve(Response.json({ code: '482913', confirmed: false }));
+    await pass(MINUTE);
+    expect(screen.getByText('482 913')).toBeInTheDocument();
+    expect(checked()).toBe(0);
+  });
+
+  it.each([
+    ['en', 'Waiting for the code. After that, press “Keep her”.', 'We could not check right now. We will try again.'],
+    ['es', 'Esperando el código. Después, toca «Quedarme con ella».', 'No pudimos comprobarlo ahora. Vamos a intentarlo de nuevo.'],
+  ])('says what is true in %s', async (lang, waiting, failed) => {
+    await open({ auto: false, lang });
+    expect(screen.getByRole('status')).toHaveTextContent(waiting);
+    server.check = 'down';
+    await pass(3000);
+    expect(screen.getByRole('status')).toHaveTextContent(failed);
   });
 });
 
@@ -347,12 +462,17 @@ describe('the other answers', () => {
       await open();
       server.check = reply;
       await pass(3000);
-      expect(screen.getByRole('status')).toHaveTextContent('Não conseguimos conferir agora');
+      expect(screen.getByRole('status')).toHaveTextContent('Não conseguimos conferir agora. Vamos tentar de novo.');
       expect(screen.getByText('482 913')).toBeInTheDocument();
       server.check = [200, { confirmed: false }];
       await pass(3000);
       expect(checked()).toBe(2);
       expect(screen.getByRole('status')).toHaveTextContent('Esperando');
+      // Once only the visitor asks, the page does not promise to.
+      await pass(5 * MINUTE);
+      server.check = reply;
+      await press('Já enviei');
+      expect(screen.getByRole('status')).toHaveTextContent('Não conseguimos conferir agora. Toque em “Já enviei” de novo.');
     });
 
   it.each([

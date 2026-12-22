@@ -34,17 +34,21 @@ export interface LeadCodeHandlers {
  * it asks by itself every 3 seconds, for 5 minutes in sight, and never while hidden.
  * Each handler ends the wait and is called at most once, and never after the unmount.
  * `auto`: go on by itself after the lead's word.
+ * `stopped`: the visitor chose something else. It asks only when the visitor does.
  */
-export function useLeadCode(token: string, auto: boolean, handlers: LeadCodeHandlers) {
+export function useLeadCode(token: string, auto: boolean, stopped: boolean, handlers: LeadCodeHandlers) {
   const [state, setState] = useState<State>(START);
   const [number, setNumber] = useState<string | null>(null);
   const latest = useRef({ auto, handlers });
   useEffect(() => { latest.current = { auto, handlers }; });
-  const actions = useRef({ showAgain: () => {}, checkNow: () => {} });
+  const actions = useRef({ showAgain: () => {}, checkNow: () => {}, stop: () => {} });
 
   useEffect(() => {
     let over = false;
     let timer = 0;
+    // On its own, so that hiding the page or planning a check cannot cancel it.
+    let goOn = 0;
+    let stopped = false;
     let request: { check: boolean; controller: AbortController } | null = null;
     let code: string | null = null;
     let left = AT_MOST;
@@ -53,6 +57,12 @@ export function useLeadCode(token: string, auto: boolean, handlers: LeadCodeHand
     const numberRequest = new AbortController();
     const update = (next: Partial<State>) => setState((previous) => ({ ...previous, ...next }));
 
+    // An answer that nobody asked for replaces only another one of its kind: what the
+    // visitor's own press said stays until the next press.
+    const updateNote = (note: LeadCodeNote | null, byHand: boolean) => setState((previous) => (
+      byHand || !previous.note || previous.note.kind === 'check_failed' || previous.note.kind === 'check_limited'
+        ? { ...previous, note } : previous
+    ));
     const remaining = () => left - (inSightSince === null ? 0 : Date.now() - inSightSince);
     const planCheck = (wait: number) => {
       window.clearTimeout(timer);
@@ -73,7 +83,7 @@ export function useLeadCode(token: string, auto: boolean, handlers: LeadCodeHand
         case 'confirmed':
           over = true;
           update({ confirmed: true, note: null });
-          if (latest.current.auto) timer = window.setTimeout(() => latest.current.handlers.onConfirmed(), BEFORE_GOING_ON);
+          if (latest.current.auto) goOn = window.setTimeout(() => latest.current.handlers.onConfirmed(), BEFORE_GOING_ON);
           return;
         case 'refused': return finish(() => latest.current.handlers.onRefused(answer.reason));
         case 'has_restaurant': return finish(() => latest.current.handlers.onHasRestaurant());
@@ -82,20 +92,20 @@ export function useLeadCode(token: string, auto: boolean, handlers: LeadCodeHand
         case 'code':
           update({ code: answer.code, waited: false, note: code ? { kind: code === answer.code ? 'same' : 'replaced' } : null });
           code = answer.code;
-          left = AT_MOST;
+          left = stopped && !byHand ? 0 : AT_MOST;
           inSightSince = document.hidden ? null : Date.now();
           break;
         case 'waiting':
-          update({ note: byHand ? { kind: 'not_yet' } : null });
+          updateNote(byHand ? { kind: 'not_yet' } : null, byHand);
           break;
         case 'limited': {
           const until = Date.now() + answer.seconds * 1000;
           freeAt[check ? 'check' : 'code'] = until;
-          update({ note: { kind: check ? 'check_limited' : 'code_limited', until } });
+          updateNote({ kind: check ? 'check_limited' : 'code_limited', until }, byHand || !check);
           break;
         }
         default:
-          update({ note: { kind: check ? 'check_failed' : 'code_failed' } });
+          updateNote({ kind: check ? 'check_failed' : 'code_failed' }, byHand || !check);
       }
       planCheck(Math.max(EVERY, freeAt.check - Date.now()));
     };
@@ -139,7 +149,20 @@ export function useLeadCode(token: string, auto: boolean, handlers: LeadCodeHand
       }
     };
 
-    actions.current = { showAgain: () => { void ask(false, true); }, checkNow: () => { void ask(true, true); } };
+    const stop = () => {
+      stopped = true;
+      window.clearTimeout(goOn);
+      left = 0;
+      inSightSince = null;
+      if (request?.check) {
+        request.controller.abort();
+        request = null;
+      }
+      window.clearTimeout(timer);
+      if (code) update({ waited: true });
+    };
+
+    actions.current = { showAgain: () => { void ask(false, true); }, checkNow: () => { void ask(true, true); }, stop };
     document.addEventListener('visibilitychange', onVisibility);
     // In a timer, so React's double effect cancels the first one before it asks.
     timer = window.setTimeout(() => {
@@ -149,12 +172,29 @@ export function useLeadCode(token: string, auto: boolean, handlers: LeadCodeHand
     return () => {
       over = true;
       window.clearTimeout(timer);
+      window.clearTimeout(goOn);
       request?.controller.abort();
       request = null;
       numberRequest.abort();
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [token]);
+
+  // Keeps the minutes of a limit right, and takes it away when its time is over.
+  const until = state.note && 'until' in state.note ? state.note.until : null;
+  useEffect(() => {
+    if (until === null) return;
+    let tick = 0;
+    const follow = () => {
+      const ms = until - Date.now();
+      if (ms <= 0) setState((previous) => ({ ...previous, note: null }));
+      else tick = window.setTimeout(() => { setState((previous) => ({ ...previous })); follow(); }, ms % 60_000 || 60_000);
+    };
+    follow();
+    return () => window.clearTimeout(tick);
+  }, [until]);
+
+  useEffect(() => { if (stopped) actions.current.stop(); }, [stopped]);
 
   const showAgain = useCallback(() => actions.current.showAgain(), []);
   const checkNow = useCallback(() => actions.current.checkNow(), []);
