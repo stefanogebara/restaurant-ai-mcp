@@ -20,13 +20,17 @@ const { suggestTimezone } = require('../_lib/timezone');
 const { checkAndApplyRateLimit } = require('../_lib/rate-limit');
 const logger = createSecureLogger('Onboarding');
 
-const { findOwnerRestaurant, runSetupStep } = require('../_services/onboardingRecovery');
+const { findOwnerRestaurant } = require('../_services/onboardingRecovery');
+const {
+  parseOnboardingInput, buildTables, voiceMessages, isVoiceLanguage,
+  generateUniqueSlug, setupProgress, runSetupSteps,
+} = require('../_lib/onboarding-input');
 
 // ============ Explicit Country + Language Resolution ============
 
 // Country -> ISO code -> voice language lives in api/_lib/country-locale.js,
 // shared with the demo so both paths give a restaurant the same language.
-const { COUNTRY_LANGUAGE_MAP, resolveCountryIso } = require('../_lib/country-locale');
+const { COUNTRY_LANGUAGE_MAP } = require('../_lib/country-locale');
 
 // DB enum restaurant.restaurant_type_enum accepts only this whitelist (as of
 // 2026-04 — observed by querying existing rows). The onboarding form surfaces
@@ -36,106 +40,6 @@ const { COUNTRY_LANGUAGE_MAP, resolveCountryIso } = require('../_lib/country-loc
 const VALID_CONFIG_RESTAURANT_TYPES = new Set([
   'casual_dining', 'fine_dining', 'italian', 'japanese', 'mexican', 'steakhouse', 'other',
 ]);
-
-// ============ Slug Generation ============
-
-/**
- * Generate a URL-friendly slug from a restaurant name.
- * Handles accented characters, special chars, and trims to 50 chars.
- * @param {string} name - Restaurant name
- * @returns {string} URL-safe slug
- */
-function generateSlug(name) {
-  return name
-    .toLowerCase()
-    .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // Remove accents
-    .replace(/[^a-z0-9\s-]/g, '')  // Remove special chars
-    .replace(/\s+/g, '-')           // Spaces to hyphens
-    .replace(/-+/g, '-')            // Collapse consecutive hyphens
-    .replace(/^-|-$/g, '')          // Trim leading/trailing hyphens
-    .slice(0, 50);
-}
-
-/**
- * Generate a unique slug for a restaurant, checking against existing slugs.
- * If a collision is found, appends a random 4-digit suffix.
- * @param {string} name - Restaurant name
- * @param {object} supabaseClient - Supabase client instance
- * @returns {Promise<string>} Unique slug
- */
-async function generateUniqueSlug(name, supabaseClient) {
-  const baseSlug = generateSlug(name);
-
-  // Check if this slug already exists (restaurant_config is in 'restaurant' schema)
-  const { data: existing } = await supabaseClient
-    .schema('restaurant')
-    .from('restaurant_config')
-    .select('id')
-    .eq('slug', baseSlug)
-    .limit(1);
-
-  if (!existing || existing.length === 0) {
-    return baseSlug;
-  }
-
-  // Collision detected: append cryptographically random 4-digit suffix
-  const suffix = (crypto.randomBytes(2).readUInt16BE(0) % 9000) + 1000; // 1000-9999
-  const slugWithSuffix = `${baseSlug.slice(0, 45)}-${suffix}`;
-
-  // Verify the suffixed slug is also unique (extremely unlikely collision but safe)
-  const { data: existingWithSuffix } = await supabaseClient
-    .schema('restaurant')
-    .from('restaurant_config')
-    .select('id')
-    .eq('slug', slugWithSuffix)
-    .limit(1);
-
-  if (!existingWithSuffix || existingWithSuffix.length === 0) {
-    return slugWithSuffix;
-  }
-
-  // Last resort: add timestamp fragment
-  return `${baseSlug.slice(0, 40)}-${Date.now().toString(36).slice(-6)}`;
-}
-
-// Live setup progress (2026-11-16). A client that sends
-// `Accept: text/event-stream` gets one event per setup result as soon as that
-// result is known, so the onboarding screen shows what really happened instead
-// of timed guesses. The stream opens only AFTER the restaurant is saved: every
-// earlier refusal (bad input, 409, save failure) stays a JSON response with its
-// status code, exactly as without the header. Without the header nothing changes.
-function setupProgress(req, res) {
-  const wanted = String(req.headers?.accept || '').includes('text/event-stream');
-  const sent = new Set();
-  let open = false;
-  const write = (frame) => res.write(`data: ${JSON.stringify(frame)}\n\n`);
-  return {
-    get open() { return open; },
-    /** One event per key; a second call for the same key is ignored. */
-    step(key, status, detail = {}) {
-      if (!wanted || sent.has(key)) return;
-      if (!open) {
-        res.writeHead(200, {
-          'Content-Type': 'text/event-stream',
-          'Cache-Control': 'no-cache, no-transform',
-          Connection: 'keep-alive',
-        });
-        open = true;
-      }
-      sent.add(key);
-      write({ type: 'step', key, status, ...detail });
-    },
-    finish(body) {
-      if (!open) return res.status(200).json(body);
-      write({ type: 'done', ...body });
-      return res.end();
-    },
-    fail(message) {
-      write({ type: 'error', error: message });
-      return res.end();
-    },
-  };
-}
 
 module.exports = async (req, res) => {
   // Set CORS headers
@@ -165,15 +69,6 @@ module.exports = async (req, res) => {
   const progress = setupProgress(req, res);
 
   try {
-    // `let` (not `const`) for the 4 string fields below — we reassign them
-    // to their trimmed/validated form after the input check so downstream
-    // code can never accidentally consume the raw req.body values.
-    let {
-      customer_email,
-      restaurant_name,
-      phone_number,
-      email,
-    } = req.body;
     const {
       restaurant_type,
       city,
@@ -181,7 +76,6 @@ module.exports = async (req, res) => {
       website,
       // Link do cardápio informado pelo dono. Vale sozinho, sem site.
       menu_url,
-      business_hours,
       average_dining_duration,
       areas,
       advance_booking_days,
@@ -208,115 +102,31 @@ module.exports = async (req, res) => {
       demo_token,
     } = req.body;
 
-    // Validate required fields — hardened to reject empty strings and
-    // obviously malformed input rather than letting them land in the DB.
-    // The previous version only checked truthiness, so `"   "` and an
-    // unvalidated email would pass and crash downstream lookups.
-    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-    const PHONE_RE = /^\+?[0-9\s().-]{7,32}$/;
-    const trimStr = (v) => (typeof v === 'string' ? v.trim() : '');
+    const parsed = parseOnboardingInput(req.body);
 
-    const trimmedCustomerEmail = trimStr(customer_email);
-    const trimmedRestaurantName = trimStr(restaurant_name);
-    const trimmedPhone = trimStr(phone_number);
-    const trimmedEmail = trimStr(email);
-
-    const fieldErrors = [];
-    if (!trimmedCustomerEmail) fieldErrors.push({ field: 'customer_email', reason: 'required' });
-    else if (!EMAIL_RE.test(trimmedCustomerEmail)) fieldErrors.push({ field: 'customer_email', reason: 'invalid email format' });
-
-    if (!trimmedRestaurantName) fieldErrors.push({ field: 'restaurant_name', reason: 'required' });
-    else if (trimmedRestaurantName.length > 255) fieldErrors.push({ field: 'restaurant_name', reason: 'must be 255 characters or less' });
-
-    if (!trimmedPhone) fieldErrors.push({ field: 'phone_number', reason: 'required' });
-    else if (!PHONE_RE.test(trimmedPhone)) fieldErrors.push({ field: 'phone_number', reason: 'invalid phone format' });
-
-    if (!trimmedEmail) fieldErrors.push({ field: 'email', reason: 'required' });
-    else if (!EMAIL_RE.test(trimmedEmail)) fieldErrors.push({ field: 'email', reason: 'invalid email format' });
-    // Defesa em profundidade contra o placeholder do demo: <slug>@demo.seatable.one
-    // satisfaz o NOT NULL do demo e passa na regex — mas como e-mail transacional
-    // do restaurante real é um buraco negro (o prefill também filtra; isto pega
-    // qualquer cliente que não filtre).
-    else if (trimmedEmail.toLowerCase().endsWith('@demo.seatable.one')) {
-      fieldErrors.push({ field: 'email', reason: 'placeholder demo email is not a real contact address' });
-    }
-
-    const resolvedCountryIso = resolveCountryIso(country);
-    if (country == null || (typeof country === 'string' && !country.trim())) {
-      fieldErrors.push({ field: 'country', reason: 'required' });
-    } else if (!resolvedCountryIso) {
-      fieldErrors.push({ field: 'country', reason: 'unsupported country' });
-    }
-
-    if (fieldErrors.length > 0) {
+    if (parsed.errors) {
       // Build a user-friendly message that names the first offending field
       // so the client can map it back to a specific input. Keeps the full
       // structured details available for Sentry / dashboard error logs.
-      const first = fieldErrors[0];
+      const first = parsed.errors[0];
       return res.status(400).json({
         error: `Invalid ${first.field}: ${first.reason}`,
         field: first.field,
         reason: first.reason,
-        details: fieldErrors,
+        details: parsed.errors,
       });
     }
 
-    // Reassign so the rest of the handler always uses the trimmed values.
-    customer_email = trimmedCustomerEmail;
-    restaurant_name = trimmedRestaurantName;
-    phone_number = trimmedPhone;
-    email = trimmedEmail;
-
-    logger.info(' Starting onboarding for:', customer_email);
-    logger.info(' Restaurant:', restaurant_name);
-
-    // Validate and sanitize business_hours
-    const HH_MM_REGEX = /^\d{2}:\d{2}$/;
-    let validatedBusinessHours = Array.isArray(business_hours) ? business_hours : [];
-
-    // Validate time format for each day
-    validatedBusinessHours = validatedBusinessHours.map(day => ({
-      ...day,
-      open_time: HH_MM_REGEX.test(day.open_time) ? day.open_time : '11:00',
-      close_time: HH_MM_REGEX.test(day.close_time) ? day.close_time : '22:00',
-    }));
-
-    // Check if at least one day has valid open/close times
-    const hasAnyOpenDay = validatedBusinessHours.some(
-      day => day.is_open && day.open_time && day.close_time
-    );
-
-    if (!hasAnyOpenDay) {
-      logger.warn(' No open days in business_hours — applying default schedule (Mon-Sat 11:00-22:00)');
-      const defaultDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-      validatedBusinessHours = defaultDays.map(day => ({
-        day,
-        is_open: day !== 'Sunday',
-        open_time: '11:00',
-        close_time: '22:00',
-      }));
-    }
-
-    // Validate restaurant_type against allowed values
-    // Must include all slugified types sent by the frontend (Step1Welcome.tsx)
-    const ALLOWED_RESTAURANT_TYPES = [
-      'traditional', 'modern', 'fast-casual', 'fine-dining',
-      'casual-dining', 'cafe', 'bar', 'bistro',
-      'pizzeria', 'steakhouse', 'seafood', 'other',
-      // Cozinha do enum do banco — o prefill do demo envia estes quando o
-      // Google identifica a cozinha; rejeitá-los degradava para 'other'.
-      'italian', 'japanese', 'mexican',
-      // Variantes underscore (enum do demo) — defesa para clientes que não
-      // passem pelo normalizador do wizard (ex.: onboarding-chat).
-      'fine_dining', 'casual_dining', 'fast_casual',
-    ];
-    const validatedRestaurantType = ALLOWED_RESTAURANT_TYPES.includes(restaurant_type)
-      ? restaurant_type
-      : null;  // Set to null if invalid value provided
-
-    if (restaurant_type && !validatedRestaurantType) {
-      logger.warn(` Invalid restaurant_type "${restaurant_type}". Must be one of: ${ALLOWED_RESTAURANT_TYPES.join(', ')}. Setting to null.`);
-    }
+    // Use the trimmed, validated values from here on, never the raw req.body.
+    const {
+      customer_email,
+      restaurant_name,
+      phone_number,
+      email,
+      countryIso: resolvedCountryIso,
+      businessHours: validatedBusinessHours,
+      restaurantType: validatedRestaurantType,
+    } = parsed.input;
 
     // Country has already been validated before any persistence or provisioning.
     const resolvedLanguage = COUNTRY_LANGUAGE_MAP[resolvedCountryIso];
@@ -409,48 +219,8 @@ module.exports = async (req, res) => {
     logger.info(' Step 2: Creating tables...');
 
     // Create new tables from areas configuration
-    let tableNumber = 1;
-    const tablesToInsert = [];
-
-    for (const area of areas || []) {
-      for (const tableConfig of area.tables || []) {
-        for (let i = 0; i < tableConfig.count; i++) {
-          tablesToInsert.push({
-            restaurant_id: restaurantId,
-            table_number: tableNumber,
-            capacity: tableConfig.capacity,
-            location: area.name,
-            status: 'available',  // Must be lowercase to match database enum
-            is_active: true,
-            current_service_id: null,
-            is_fixed: tableConfig.is_fixed || false,  // Flexible table support
-            shape: tableConfig.shape || 'square',  // Table shape from onboarding
-            is_joinable: tableConfig.is_joinable !== false,  // Default to joinable
-            is_fixed_seating: tableConfig.is_fixed_seating || false
-          });
-          tableNumber++;
-        }
-      }
-    }
-
-    if (tablesToInsert.length === 0) {
-      logger.warn(' No tables provided in onboarding — creating 4 default tables');
-      for (let i = 1; i <= 4; i++) {
-        tablesToInsert.push({
-          restaurant_id: restaurantId,
-          table_number: i,
-          capacity: 4,
-          location: 'Main',
-          status: 'available',
-          is_active: true,
-          current_service_id: null,
-          is_fixed: false,
-          shape: 'square',
-          is_joinable: true,
-          is_fixed_seating: false
-        });
-      }
-    }
+    const tablesToInsert = buildTables(areas)
+      .map((table) => ({ restaurant_id: restaurantId, ...table }));
 
     // STEP 3: Prepare restaurant configuration.
     logger.info(' Step 3: Creating restaurant_config for AI agent...');
@@ -512,76 +282,18 @@ module.exports = async (req, res) => {
       logger.warn(`restaurant_type "${preferredType}" not in DB enum; using 'other'`);
     }
 
-    // Language code to locale mapping (e.g., 'es' → 'es-ES')
-    const languageToLocale = {
-      'en': 'en-US',
-      'es': 'es-ES',
-      'fr': 'fr-FR',
-      'de': 'de-DE',
-      'it': 'it-IT',
-      'pt': 'pt-PT',
-      'pl': 'pl-PL',
-      'tr': 'tr-TR',
-      'ru': 'ru-RU',
-      'nl': 'nl-NL',
-      'sv': 'sv-SE',
-      'da': 'da-DK',
-      'no': 'no-NO',
-      'fi': 'fi-FI',
-      'ja': 'ja-JP'
-    };
-
-    // Multilingual greeting messages
-    const greetingMessages = {
-      'en': `Thank you for calling ${restaurant_name}! How may I assist you today?`,
-      'es': `¡Gracias por llamar a ${restaurant_name}! ¿Cómo puedo ayudarle hoy?`,
-      'fr': `Merci d'appeler ${restaurant_name}! Comment puis-je vous aider aujourd'hui?`,
-      'de': `Vielen Dank für Ihren Anruf bei ${restaurant_name}! Wie kann ich Ihnen heute helfen?`,
-      'it': `Grazie per aver chiamato ${restaurant_name}! Come posso aiutarla oggi?`,
-      'pt': `Obrigado por ligar para ${restaurant_name}! Como posso ajudá-lo hoje?`,
-      'pl': `Dziękujemy za telefon do ${restaurant_name}! Jak mogę Ci dzisiaj pomóc?`,
-      'tr': `${restaurant_name}'i aradığınız için teşekkür ederiz! Bugün size nasıl yardımcı olabilirim?`,
-      'ru': `Спасибо, что позвонили в ${restaurant_name}! Чем я могу вам помочь сегодня?`,
-      'nl': `Bedankt voor het bellen naar ${restaurant_name}! Hoe kan ik u vandaag helpen?`,
-      'sv': `Tack för att du ringer ${restaurant_name}! Hur kan jag hjälpa dig idag?`,
-      'da': `Tak fordi du ringer til ${restaurant_name}! Hvordan kan jeg hjælpe dig i dag?`,
-      'no': `Takk for at du ringer ${restaurant_name}! Hvordan kan jeg hjelpe deg i dag?`,
-      'fi': `Kiitos kun soitit ${restaurant_name}! Kuinka voin auttaa sinua tänään?`,
-      'ja': `${restaurant_name}にお電話いただきありがとうございます！本日はどのようにお手伝いできますか？`
-    };
-
-    // Multilingual farewell messages
-    const farewellMessages = {
-      'en': 'Thank you for calling. Have a great day!',
-      'es': '¡Gracias por llamar. Que tenga un gran día!',
-      'fr': 'Merci d\'avoir appelé. Passez une excellente journée!',
-      'de': 'Vielen Dank für Ihren Anruf. Haben Sie einen schönen Tag!',
-      'it': 'Grazie per aver chiamato. Buona giornata!',
-      'pt': 'Obrigado por ligar. Tenha um ótimo dia!',
-      'pl': 'Dziękujemy za telefon. Miłego dnia!',
-      'tr': 'Aradığınız için teşekkür ederiz. İyi günler!',
-      'ru': 'Спасибо за звонок. Хорошего дня!',
-      'nl': 'Bedankt voor het bellen. Fijne dag nog!',
-      'sv': 'Tack för att du ringde. Ha en bra dag!',
-      'da': 'Tak for dit opkald. Ha en god dag!',
-      'no': 'Takk for at du ringte. Ha en fin dag!',
-      'fi': 'Kiitos soitosta. Mukavaa päivänjatkoa!',
-      'ja': 'お電話ありがとうございました。良い一日をお過ごしください！'
-    };
-
     // Get language-specific messages
     // The voice choice may pick another language than the country's, but only
     // one the agent supports: the browser value was saved unchecked before.
-    const chosenVoiceLanguage = typeof selected_voice_language === 'string'
-      && Object.prototype.hasOwnProperty.call(languageToLocale, selected_voice_language)
+    const chosenVoiceLanguage = isVoiceLanguage(selected_voice_language)
       ? selected_voice_language : null;
     if (selected_voice_language && !chosenVoiceLanguage) {
       logger.warn('Ignoring unsupported selected_voice_language; using the country language');
     }
     const voiceLanguage = chosenVoiceLanguage || resolvedLanguage || 'en';
-    const locale = languageToLocale[voiceLanguage] || 'en-US';
-    const greetingMessage = greetingMessages[voiceLanguage] || greetingMessages['en'];
-    const farewellMessage = farewellMessages[voiceLanguage] || farewellMessages['en'];
+    const {
+      greeting: greetingMessage, farewell: farewellMessage, locale,
+    } = voiceMessages(restaurant_name, voiceLanguage);
 
     // STEP 3a: Generate unique slug for public booking URL
     logger.info(' Step 3a: Generating booking slug...');
@@ -750,13 +462,14 @@ module.exports = async (req, res) => {
     // language. An explicit voice choice wins; otherwise the demo may refine
     // the country fallback after the initial config object was assembled.
     const finalVoiceLanguage = chosenVoiceLanguage || restaurantConfigData.agent_language || 'en';
+    const finalMessages = voiceMessages(restaurant_name, finalVoiceLanguage);
     restaurantConfigData.agent_language = finalVoiceLanguage;
     restaurantConfigData.ai_config.language = finalVoiceLanguage === 'pt'
       && (resolvedCountryIso === 'BR' || /^\+55/.test(phone_number))
       ? 'pt-BR'
-      : languageToLocale[finalVoiceLanguage] || 'en-US';
-    restaurantConfigData.ai_config.greeting_message = greetingMessages[finalVoiceLanguage] || greetingMessages.en;
-    restaurantConfigData.ai_config.farewell_message = farewellMessages[finalVoiceLanguage] || farewellMessages.en;
+      : finalMessages.locale;
+    restaurantConfigData.ai_config.greeting_message = finalMessages.greeting;
+    restaurantConfigData.ai_config.farewell_message = finalMessages.farewell;
 
     const { data: createdId, error: createError } = await supabaseAdmin.rpc('create_onboarding_restaurant', {
       p_config: restaurantConfigData,
@@ -774,8 +487,7 @@ module.exports = async (req, res) => {
     }
 
     const bookingUrl = `/book/${restaurantSlug}`;
-    const setup = { restaurant: 'ok' };
-    progress.step('restaurant', setup.restaurant, {
+    progress.step('restaurant', 'ok', {
       restaurant_id: createdId, booking_url: bookingUrl,
       tables: tablesToInsert.length,
       seats: tablesToInsert.reduce((sum, table) => sum + (Number(table.capacity) || 0), 0),
@@ -798,24 +510,9 @@ module.exports = async (req, res) => {
       logger.warn('SEO cache invalidation failed (non-critical)', { err: seoErr.message });
     }
 
-    const config = { id: createdId, user_id: userId };
-    const registry = await runSetupStep(config, 'whatsapp_registry');
-    setup.whatsapp_registry = registry.status;
-    progress.step('whatsapp_registry', registry.status);
-
-    // The initial plan is independent of the provider and can finish even
-    // if the voice request hits its timeout.
-    const planPromise = runSetupStep(config, 'subscription');
-    const voice = await runSetupStep(config, 'voice_agent');
-    setup.voice_agent = voice.status;
-    progress.step('voice_agent', voice.status, { language: finalVoiceLanguage, agent_id: voice.agent_id ?? null });
-    const knowledge = await runSetupStep({ ...config, elevenlabs_agent_id: voice.agent_id }, 'knowledge_base');
-    setup.knowledge_base = knowledge.status;
-    progress.step('knowledge_base', knowledge.status);
-    const subscription = await planPromise;
-    const { status, ...planDetail } = subscription;
-    setup.subscription = status;
-    progress.step('subscription', status, planDetail);
+    const { setup, voiceAgentId, trialEnd } = await runSetupSteps({
+      restaurantId: createdId, userId, language: finalVoiceLanguage, progress,
+    });
 
     return progress.finish({
       success: true,
@@ -827,9 +524,9 @@ module.exports = async (req, res) => {
         record_id: createdId,
         tables_created: tablesToInsert.length,
         ai_config_saved: true,
-        trial_active: status === 'ok',
-        trial_end: subscription.trial_end ?? null,
-        voice_agent_id: voice.agent_id ?? null,
+        trial_active: setup.subscription === 'ok',
+        trial_end: trialEnd,
+        voice_agent_id: voiceAgentId,
       },
       setup,
     });
