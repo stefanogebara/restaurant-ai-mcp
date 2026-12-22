@@ -509,15 +509,15 @@ async function updateSessionConversationHistory(sessionId, conversationHistory, 
       }
       const dbHistory = Array.isArray(current?.conversation_history) ? current.conversation_history : [];
 
-      const seen = new Set();
-      const dedupKey = (m) => `${m?.role || ''}:${String(m?.content || '').slice(0, 100)}`;
-      const combined = [...dbHistory, ...options.appendMessages].filter(m => {
-        if (!m?.role || m.content == null) return false;
-        const k = dedupKey(m);
-        if (seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      });
+      // Only the new messages are added to the row just read, so nothing else is
+      // there twice. Never drop a message for repeating an older one: "Sim" is
+      // said many times, and without it the model sees confirmations nobody asked for.
+      const valid = m => Boolean(m?.role) && m.content != null;
+      const added = options.appendMessages.filter(valid);
+      const same = (a, b) => a?.role === b.role && a?.content === b.content;
+      const tail = dbHistory.slice(-added.length);
+      const savedAlready = added.length > 0 && tail.length === added.length && added.every((m, i) => same(tail[i], m));
+      const combined = [...dbHistory.filter(valid), ...(savedAlready ? [] : added)];
       finalHistory = combined.slice(-20);
     } else {
       finalHistory = conversationHistory.slice(-20);
