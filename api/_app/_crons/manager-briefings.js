@@ -184,7 +184,11 @@ module.exports = async (req, res) => {
               logger.info(`Skipping duplicate morning briefing for ${config.restaurant_name}`);
               continue;
             }
-            await sendBriefing(config.manager_phone, message, 'text', config.id);
+            const quiet = await sendBriefing(config.manager_phone, message, 'text', config.id, 'morning');
+            if (!quiet.success && !quiet.emailed) {
+              logger.error('briefing not delivered on any channel', { restaurantId: config.id, briefingType: 'morning' });
+              continue;
+            }
             sent++;
             logger.info(`Sent ${isNewRestaurant ? 'onboarding' : 'quiet-day'} briefing: ${config.restaurant_name}`);
             continue;
@@ -241,15 +245,20 @@ module.exports = async (req, res) => {
           new Promise((_, reject) => setTimeout(() => reject(new Error('Briefing timeout')), PER_RESTAURANT_TIMEOUT))
         ]);
 
-        await sendBriefing(
+        const delivery = await sendBriefing(
           config.manager_phone,
           briefing,
           config.notification_preferences?.briefing_channel || 'text',
-          config.id
+          config.id,
+          briefingType
         );
+        if (!delivery.success && !delivery.emailed) {
+          logger.error('briefing not delivered on any channel', { restaurantId: config.id, briefingType });
+          continue;
+        }
 
         // Send weekly chart via WhatsApp (morning briefing only)
-        if (type === 'morning' && isWhatsAppConfigured() && config.manager_phone) {
+        if (type === 'morning' && delivery.success && isWhatsAppConfigured() && config.manager_phone) {
           try {
             const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
             const { data: weekReservations } = await supabaseAdmin

@@ -1,5 +1,6 @@
 const { supabaseAdmin } = require('../_lib/supabase');
 const { sendWhatsAppMessage } = require('../_lib/whatsapp-sender');
+const { deliverToManager } = require('../_services/managerMessageDelivery');
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { getLocalDate } = require('../_lib/timezone');
@@ -110,7 +111,13 @@ module.exports = async (req, res) => {
       const lang = (restaurant.agent_language || 'pt-BR').toLowerCase();
       const normalizedLang = lang.startsWith('pt') ? 'pt-BR' : lang.startsWith('es') ? 'es' : 'en';
       const message = alertConfig.message(triggered.n, triggered.secondary, normalizedLang);
-      await sendWhatsAppMessage(restaurant.manager_phone, message);
+      const delivery = await deliverToManager({
+        restaurantId: restaurant.id,
+        kind: alertType,
+        body: message,
+        send: options => sendWhatsAppMessage(restaurant.manager_phone, message, options),
+      });
+      if (!delivery.success && !delivery.emailed) continue;
       sent++;
       logger.info('alert sent', { restaurantId: restaurant.id, alertType });
     }

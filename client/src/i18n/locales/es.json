@@ -1692,6 +1692,8 @@
     "notificationsSaved": "Preferencias de notificación guardadas",
     "notificationsSaveFailed": "Error al guardar preferencias",
     "dailyBriefingDelivery": "Entrega del briefing diario",
+    "briefingEmailLabel": "Correo de respaldo",
+    "briefingEmailDesc": "Si WhatsApp no entrega un informe o una alerta, llega a este correo.",
     "channelText": "Mensaje de Texto",
     "channelTextDesc": "Texto por WhatsApp (predeterminado)",
     "channelVoiceNote": "Nota de Voz",

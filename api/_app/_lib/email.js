@@ -825,7 +825,57 @@ async function sendProspectProposalEmail({ to, subject, html, text, replyTo, fro
   }
 }
 
+const MANAGER_FALLBACK_STRINGS = {
+  pt: {
+    kinds: { morning: 'Seu briefing da manhã', end_of_day: 'Seu resumo do dia', analytics: 'Seu relatório de análises' },
+    other: 'Aviso do seu restaurante',
+    windowClosed: 'O WhatsApp não entregou esta mensagem porque faz mais de 24 horas que você não escreve para a Seatable. Para receber a próxima por lá, responda a qualquer mensagem nossa no WhatsApp.',
+    failed: 'O WhatsApp não entregou esta mensagem, então enviamos por aqui.',
+  },
+  es: {
+    kinds: { morning: 'Tu informe de la mañana', end_of_day: 'Tu resumen del día', analytics: 'Tu informe de analíticas' },
+    other: 'Aviso de tu restaurante',
+    windowClosed: 'WhatsApp no entregó este mensaje porque hace más de 24 horas que no escribes a Seatable. Para recibir el próximo por ahí, responde a cualquier mensaje nuestro en WhatsApp.',
+    failed: 'WhatsApp no entregó este mensaje, así que te lo enviamos por aquí.',
+  },
+  en: {
+    kinds: { morning: 'Your morning briefing', end_of_day: 'Your end-of-day summary', analytics: 'Your analytics report' },
+    other: 'Alert from your restaurant',
+    windowClosed: 'WhatsApp did not deliver this message because you have not written to Seatable in the last 24 hours. To get the next one there, reply to any of our WhatsApp messages.',
+    failed: 'WhatsApp did not deliver this message, so we are sending it here.',
+  },
+};
+
+/** Mensagem ao gerente que o WhatsApp não entregou. O Resend devolve { error } sem estourar. */
+async function sendManagerFallbackEmail({ to, restaurantName, language, kind, body, windowClosed }) {
+  const resend = getResendClient();
+  if (!resend) { logger.warn('RESEND_API_KEY not set, skipping manager fallback email'); return false; }
+  if (!to || !body) return false;
+
+  const lang = String(language || 'pt').split('-')[0].toLowerCase();
+  const t = MANAGER_FALLBACK_STRINGS[lang] || MANAGER_FALLBACK_STRINGS.pt;
+  const title = t.kinds[kind] || t.other;
+  const plain = String(body).replace(/\*\*?([^*\n]+)\*\*?/g, '$1');
+  const { error } = await resend.emails.send({
+    from: FROM_ADDRESS,
+    to,
+    subject: restaurantName ? `${title} — ${restaurantName}` : title,
+    text: `${plain}\n\n${windowClosed ? t.windowClosed : t.failed}`,
+    html: wrapEmailHtml(`
+      <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #1C1917; margin: 0 0 16px 0;">${title}</h2>
+      <p style="color: #44403C; font-size: 15px; line-height: 1.6; margin: 0 0 24px 0;">${he(plain).replace(/\n/g, '<br>')}</p>
+      <p style="color: #78716C; font-size: 13px; line-height: 1.5; margin: 0;">${windowClosed ? t.windowClosed : t.failed}</p>
+    `, lang),
+  });
+  if (error) {
+    logger.error('Resend rejected the manager fallback email', { error: error.message || error.name });
+    return false;
+  }
+  return true;
+}
+
 module.exports = {
+  sendManagerFallbackEmail,
   sendProspectProposalEmail,
   sendPaymentReceiptEmail,
   sendPaymentFailedEmail,

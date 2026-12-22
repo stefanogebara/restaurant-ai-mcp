@@ -1,0 +1,133 @@
+// Tabela falsa em memória com o mínimo do cliente do Supabase: insert, e update
+// condicional (.eq/.in) que devolve as linhas mudadas, como o Postgres faz.
+let mockRows;
+let mockConfig;
+let mockUser;
+let mockDbDown;
+const mockEmail = jest.fn();
+const mockGetUser = jest.fn(async () => ({ data: { user: mockUser }, error: null }));
+
+function mockTable() {
+  const filters = [];
+  let patch = null;
+  let inserted = null;
+  const run = () => {
+    if (mockDbDown) return { data: null, error: { message: 'db down' } };
+    if (inserted) { mockRows.push(inserted); return { data: { id: inserted.id }, error: null }; }
+    const hit = mockRows.filter(r => filters.every(f => f(r)));
+    hit.forEach(r => Object.assign(r, patch));
+    return { data: hit.map(r => ({ ...r })), error: null };
+  };
+  const q = {
+    insert: (row) => { inserted = { id: `00000000-0000-4000-8000-00000000000${mockRows.length + 1}`, status: 'requested', email_status: 'none', error_code: null, ...row }; return q; },
+    update: (p) => { patch = p; return q; },
+    eq: (c, v) => { filters.push(r => r[c] === v); return q; },
+    in: (c, vs) => { filters.push(r => vs.includes(r[c])); return q; },
+    select: () => q,
+    single: async () => run(),
+    then: (ok, bad) => Promise.resolve(run()).then(ok, bad),
+  };
+  return q;
+}
+jest.mock('../_lib/supabase', () => ({
+  supabaseAdmin: {
+    from: () => mockTable(),
+    schema: () => ({ from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mockConfig, error: null }) }) }) }) }),
+    auth: { admin: { getUserById: (...a) => mockGetUser(...a) } },
+  },
+}));
+jest.mock('../_lib/email', () => ({ sendManagerFallbackEmail: (...a) => mockEmail(...a) }));
+jest.mock('../_lib/secure-logger', () => ({ createSecureLogger: () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }) }));
+
+const { deliverToManager, applyManagerReceipt } = require('../_services/managerMessageDelivery');
+
+const accepted = jest.fn(async () => ({ success: true, messageId: 'wamid.1' }));
+const deliver = (send = accepted) => deliverToManager({ restaurantId: 'r1', kind: 'end_of_day', body: 'Resumo', send });
+const windowClosed = (over = {}) => ({ id: 'wamid.1', status: 'failed', errors: [{ code: 131047, title: 'Re-engagement message' }], ...over });
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockRows = [];
+  mockDbDown = false;
+  mockEmail.mockResolvedValue(true);
+  mockConfig = { user_id: 'u1', restaurant_name: 'Cantina', agent_language: 'pt-BR', notification_preferences: { briefing_email: 'dono@exemplo.com' } };
+  mockUser = null;
+});
+
+test('accepted by Meta: tracked, no e-mail', async () => {
+  const r = await deliver();
+  expect(r).toMatchObject({ success: true, emailed: false });
+  expect(accepted).toHaveBeenCalledWith({ callbackData: `manager:${mockRows[0].id}` });
+  expect(mockRows[0]).toMatchObject({ status: 'accepted', provider_message_id: 'wamid.1' });
+  expect(mockEmail).not.toHaveBeenCalled();
+});
+
+test('accepted and then not delivered: the briefing goes by e-mail, once', async () => {
+  await deliver();
+  const receipt = windowClosed({ biz_opaque_callback_data: `manager:${mockRows[0].id}` });
+  await applyManagerReceipt(receipt);
+  await applyManagerReceipt(receipt);
+  expect(mockEmail).toHaveBeenCalledTimes(1);
+  expect(mockEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'dono@exemplo.com', body: 'Resumo', kind: 'end_of_day', windowClosed: true }));
+  expect(mockRows[0]).toMatchObject({ status: 'failed', error_code: 131047, email_status: 'sent', body: null });
+});
+
+test('receipt without our label is found by the message id', async () => {
+  await deliver();
+  await applyManagerReceipt(windowClosed());
+  expect(mockEmail).toHaveBeenCalledTimes(1);
+});
+
+test('failure that arrives before the send call returns is not undone', async () => {
+  await deliver(async ({ callbackData }) => {
+    await applyManagerReceipt(windowClosed({ biz_opaque_callback_data: callbackData }));
+    return { success: true, messageId: 'wamid.1' };
+  });
+  expect(mockRows[0].status).toBe('failed');
+  expect(mockEmail).toHaveBeenCalledTimes(1);
+});
+
+test('refused at once: e-mail immediately', async () => {
+  const r = await deliver(async () => ({ success: false, error: 'bad token', code: 190 }));
+  expect(r).toMatchObject({ success: false, emailed: true });
+  expect(mockEmail).toHaveBeenCalledWith(expect.objectContaining({ windowClosed: false }));
+});
+
+test('delivered: the text with guest names is erased', async () => {
+  await deliver();
+  await applyManagerReceipt({ id: 'wamid.1', status: 'delivered' });
+  expect(mockRows[0]).toMatchObject({ status: 'delivered', body: null });
+});
+
+test('a password login is never used as an address, because nobody proved it', async () => {
+  mockConfig.notification_preferences = {};
+  mockUser = { email: 'cantina@seatable.io', identities: [{ provider: 'email', identity_data: { email: 'cantina@seatable.io' } }] };
+  await deliver(async () => ({ success: false, error: 'x' }));
+  expect(mockEmail).not.toHaveBeenCalled();
+  expect(mockRows[0]).toMatchObject({ email_status: 'no_address', body: null });
+});
+
+test('a Google login is used when no address was chosen', async () => {
+  mockConfig.notification_preferences = {};
+  mockUser = { identities: [{ provider: 'google', identity_data: { email: 'dona@gmail.com' } }] };
+  await deliver(async () => ({ success: false, error: 'x' }));
+  expect(mockEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'dona@gmail.com' }));
+});
+
+test('no tracking table: the message still goes out', async () => {
+  mockDbDown = true;
+  const r = await deliver();
+  expect(r.success).toBe(true);
+  expect(accepted).toHaveBeenCalledWith({});
+});
+
+test('receipts of other messages do not touch the database or block the webhook', async () => {
+  mockDbDown = true;
+  await expect(applyManagerReceipt(windowClosed({ biz_opaque_callback_data: 'reservation:abc' }))).resolves.toBeUndefined();
+  await expect(applyManagerReceipt(windowClosed())).resolves.toBeUndefined();
+});
+
+test('database down on our own receipt asks Meta to retry', async () => {
+  mockDbDown = true;
+  await expect(applyManagerReceipt(windowClosed({ biz_opaque_callback_data: 'manager:00000000-0000-4000-8000-000000000001' }))).rejects.toThrow('db down');
+});

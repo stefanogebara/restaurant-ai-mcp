@@ -20,6 +20,8 @@
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { supabaseAdmin } = require('../_lib/supabase');
 const { logCronRun } = require('../_lib/cron-tracker');
+const { sendWhatsAppMessage, sendTemplateMessage } = require('../_lib/whatsapp-sender');
+const { deliverToManager } = require('../_services/managerMessageDelivery');
 const { tryLogBriefingSent } = require('../_lib/briefing-sender');
 const logger = createSecureLogger('AnalyticsBriefing');
 
@@ -163,64 +165,20 @@ module.exports = async (req, res) => {
           sentPhones.add(normalizedPhone);
 
           const to = normalizedPhone;
-          try {
-            // Try approved template first (works without 24h conversation window)
-            const templatePayload = {
-              messaging_product: 'whatsapp',
-              to,
-              type: 'template',
-              template: {
-                name: 'analytics_report',
-                language: { code: 'pt_BR' },
-                components: [{
-                  type: 'body',
-                  parameters: [{ type: 'text', text: briefing.split('\n').slice(2, -2).join('\n') }],
-                }],
-              },
-            };
-
-            let waResponse = await fetch(
-              `https://graph.facebook.com/v21.0/${whatsappPhoneNumberId}/messages`,
-              {
-                method: 'POST',
-                headers: {
-                  'Authorization': `Bearer ${whatsappToken}`,
-                  'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(templatePayload),
-              }
-            );
-
-            // If template fails (not approved yet), fall back to free-form text
-            if (!waResponse.ok) {
-              logger.info('Template not available, falling back to free-form text');
-              waResponse = await fetch(
-                `https://graph.facebook.com/v21.0/${whatsappPhoneNumberId}/messages`,
-                {
-                  method: 'POST',
-                  headers: {
-                    'Authorization': `Bearer ${whatsappToken}`,
-                    'Content-Type': 'application/json',
-                  },
-                  body: JSON.stringify({
-                    messaging_product: 'whatsapp',
-                    to,
-                    type: 'text',
-                    text: { body: briefing },
-                  }),
-                }
-              );
-            }
-
-            if (waResponse.ok) {
-              sentCount++;
-            } else {
-              const errText = await waResponse.text();
-              logger.warn('WhatsApp send failed for', phone, ':', errText);
-            }
-          } catch (waErr) {
-            logger.warn('WhatsApp send error:', waErr.message);
-          }
+          // Template aprovado chega fora da janela de 24 h; o texto livre não.
+          const templateBody = briefing.split('\n').slice(2, -2).join('\n');
+          const delivery = await deliverToManager({
+            restaurantId: c.id,
+            kind: 'analytics',
+            body: briefing,
+            send: async (options) => {
+              const viaTemplate = await sendTemplateMessage(to, 'analytics_report', 'pt_BR', [templateBody], options);
+              if (viaTemplate.success) return viaTemplate;
+              logger.info('Template not available, falling back to free-form text', { error: viaTemplate.error });
+              return sendWhatsAppMessage(to, briefing, options);
+            },
+          });
+          if (delivery.success || delivery.emailed) sentCount++;
         }
         logger.info(`Analytics briefing sent to ${sentCount}/${eligibleConfigs.length} recipients`);
       } catch (dbErr) {

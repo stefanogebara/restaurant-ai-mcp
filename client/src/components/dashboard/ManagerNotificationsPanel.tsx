@@ -91,6 +91,23 @@ export default function ManagerNotificationsPanel() {
         </div>
       </div>
 
+      {/* E-mail de reserva: usado só quando o WhatsApp não entrega */}
+      <div className="max-w-xs">
+        <label className="block text-sm font-medium text-deep-charcoal mb-1" htmlFor="briefing_email">
+          {t('settings.briefingEmailLabel')}
+        </label>
+        <input
+          id="briefing_email"
+          type="email"
+          autoComplete="email"
+          value={getValue('briefing_email') ?? ''}
+          onChange={e => set('briefing_email', e.target.value)}
+          aria-describedby="briefing_email_help"
+          className="w-full px-3 py-2 border border-glass-border-input rounded-xl text-sm text-deep-charcoal bg-white/60 focus:outline-none focus:ring-2 focus:ring-[#9F1239]/30 focus:border-[#9F1239]"
+        />
+        <p id="briefing_email_help" className="mt-1 text-xs text-warm-stone">{t('settings.briefingEmailDesc')}</p>
+      </div>
+
       {/* Alert toggles */}
       <div>
         <p className="text-sm font-medium text-deep-charcoal mb-3">{t('settings.proactiveAlerts')}</p>

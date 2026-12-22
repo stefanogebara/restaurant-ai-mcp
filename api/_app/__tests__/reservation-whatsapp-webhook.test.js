@@ -1,7 +1,9 @@
 const { Readable } = require('stream');
 const mockReceipt = jest.fn(async () => {});
+const mockManager = jest.fn(async () => {});
 const mockVerify = jest.fn(async () => true);
 jest.mock('../_services/reservationWhatsAppDelivery', () => ({applyConfirmationReceipt: (...a) => mockReceipt(...a)}));
+jest.mock('../_services/managerMessageDelivery', () => ({applyManagerReceipt: (...a) => mockManager(...a)}));
 jest.mock('../_services/campaignService', () => ({updateDeliveryStatus: jest.fn(async()=>{})}));
 jest.mock('../_services/whatsappTestMessageService', () => ({updateWhatsAppTestMessageStatus: jest.fn(async()=>{})}));
 jest.mock('../_lib/channels/meta-adapter', () => ({MetaAdapter: jest.fn(()=>({verifySignature:(...a)=>mockVerify(...a)}))}));
@@ -13,7 +15,7 @@ beforeEach(()=>{jest.clearAllMocks();mockVerify.mockResolvedValue(true)});
 const change = (id) => ({field:'messages',value:{metadata:{phone_number_id:'sender'},statuses:[{id,status:'delivered',recipient_id:'5511'}]}});
 test('processes every signed status in all entries and changes',async()=>{
  const res=response(); await handler(request({entry:[{changes:[change('a'),change('b')]},{changes:[change('c')]}]}),res);
- expect(mockReceipt.mock.calls.map(c=>c[0].id)).toEqual(['a','b','c']);expect(res.status).toHaveBeenCalledWith(200);
+ expect(mockReceipt.mock.calls.map(c=>c[0].id)).toEqual(['a','b','c']);expect(mockManager.mock.calls.map(c=>c[0].id)).toEqual(['a','b','c']);expect(res.status).toHaveBeenCalledWith(200);
 });
 test('invalid signatures cannot advance delivery',async()=>{
  mockVerify.mockResolvedValue(false);await handler(request({entry:[{changes:[change('a')]}]}),response());expect(mockReceipt).not.toHaveBeenCalled();
