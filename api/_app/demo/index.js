@@ -16,6 +16,7 @@ const { createSecureLogger } = require('../_lib/secure-logger');
 const { initSentry, captureException } = require('../_lib/sentry');
 const { checkAndApplyRateLimit } = require('../_lib/rate-limit');
 const { suggestTimezone } = require('../_lib/timezone');
+const { isDemoOver } = require('../_lib/demo-expiry');
 const { canKeep, isPreviewEmail, isPlainObject } = require('../_lib/preview-owner');
 const { buildFakeTables, buildFakeReservations } = require('../_lib/demo-seeds');
 const { validateEmail } = require('../_lib/validation');
@@ -490,20 +491,28 @@ async function handleSession(req, res) {
     return res.status(400).json({ error: 'Missing required parameter: token' });
   }
 
-  // Fetch demo config where token matches and not expired
+  // A test restaurant, expired or not: the visitor may come back after day 7, see
+  // their bookings and keep it, until the cleanup removes the row. Only a real
+  // restaurant is refused, and it has no token any more.
   // Explicit column list avoids returning sensitive fields (OTP codes, internal config)
-  const now = new Date().toISOString();
   const { data: config, error } = await supabaseAdmin
     .schema('restaurant')
     .from('restaurant_config')
     .select('id, restaurant_name, restaurant_type, city, country, timezone, phone, email, slug, business_hours, reservation_settings, is_active, is_demo, demo_token, demo_expires_at, demo_contact_email, demo_contact_name, onboarding_completed, scraped_data, demo_test_phone, demo_test_phone_verified_at')
     .eq('demo_token', token)
-    .gt('demo_expires_at', now)
-    .single();
+    .eq('is_demo', true)
+    .maybeSingle();
 
-  if (error || !config) {
-    return res.status(404).json({ error: 'Demo not found or expired' });
+  // The page reads 404 as "this test is gone", so a database error must not say it.
+  // 22P02: the token is not a uuid, so it is nobody's.
+  if (error && error.code !== '22P02') {
+    logger.error('Could not read the demo session', { code: error.code || 'unknown' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
+  if (!config) {
+    return res.status(404).json({ error: 'Demo not found' });
+  }
+  const expired = isDemoOver(config);
 
   const [tablesResult, reservationsResult, keep] = await Promise.all([
     getAllTables(config.id),
@@ -513,7 +522,8 @@ async function handleSession(req, res) {
     // `time >= 23:27` e descarta as reservas de hoje uma a uma. Os seeds
     // nascem certos e o painel abre vazio mesmo assim — o gêmeo de leitura do
     // bug de escrita do #76. Todos os outros chamadores já passavam o fuso.
-    getUpcomingReservations(config.id, config.timezone),
+    // Vencido, as datas do teste já passaram: sem includePast a lista viria vazia.
+    getUpcomingReservations(config.id, config.timezone, { includePast: expired }),
     // Who may keep it. A self-made demo is decided from the row, with no query.
     canKeep(config),
   ]);
@@ -521,9 +531,7 @@ async function handleSession(req, res) {
   const tables = tablesResult?.tables || tablesResult || [];
   const reservations = reservationsResult?.reservations || reservationsResult || [];
 
-  const daysLeft = Math.ceil(
-    (new Date(config.demo_expires_at) - Date.now()) / 86400000
-  );
+  const daysLeft = expired ? 0 : Math.ceil((new Date(config.demo_expires_at) - Date.now()) / 86400000);
 
   // Never return the phone itself, only whether it has replied.
   const { demo_test_phone: _testPhone, demo_test_phone_verified_at: testPhoneVerifiedAt, ...restaurant } = config;
@@ -545,6 +553,7 @@ async function handleSession(req, res) {
     tables,
     reservations,
     daysLeft,
+    expired,
     test_phone_verified: Boolean(testPhoneVerifiedAt),
     keep,
   });

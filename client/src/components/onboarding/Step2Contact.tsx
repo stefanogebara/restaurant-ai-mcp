@@ -117,7 +117,7 @@ export function isDayHoursValid(openTime: string, closeTime: string): boolean {
   return closeTime > openTime;
 }
 
-export default function Step2Contact({ data, updateData, onNext, onBack }: OnboardingStepProps) {
+export default function Step2Contact({ data, updateData, onNext, onBack, keepsTest }: OnboardingStepProps) {
   const { t } = useTranslation();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [hoursErrors, setHoursErrors] = useState<Record<string, string>>({});
@@ -291,6 +291,7 @@ export default function Step2Contact({ data, updateData, onNext, onBack }: Onboa
         )}
       </div>
 
+      {!keepsTest && (<>
       {/* Website (Optional) */}
       <div>
         <label htmlFor="website" className="block text-sm font-semibold text-deep-charcoal mb-2">
@@ -329,6 +330,8 @@ export default function Step2Contact({ data, updateData, onNext, onBack }: Onboa
           {t('onboarding.menuUrlHint', 'Com o cardápio, a IA responde perguntas de preço dos clientes. Aceita PDF.')}
         </p>
       </div>
+
+      </>)}
 
       {/* Confirmação de CNPJ + sócio (item 5 do plano zero-toque).
           Fica aqui, no passo de contato, porque é onde o dono já está

@@ -8,13 +8,13 @@
  * Shows a loading spinner while checking.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../contexts/AuthContext';
 import { getOnboardingStatus } from '../lib/onboardingStatus';
-import { authFetch } from '../services/api';
-import { LS_PENDING_DEMO_TOKEN } from '../config/localStorageKeys';
+import { dropPendingDemo, findTestFate, readPendingDemo, rememberPendingDemo } from '../lib/pendingDemo';
+import TesteNaoGuardado from '../components/onboarding/TesteNaoGuardado';
 import { parseBillingPlan, readBillingPlan, rememberBillingPlan, withBillingPlan } from '../lib/billingHandoff';
 
 export default function Welcome() {
@@ -25,24 +25,30 @@ export default function Welcome() {
   const [checking, setChecking] = useState(true);
   // Falha na consulta do config: erro real em vez de segundo onboarding.
   const [lookupFailed, setLookupFailed] = useState(false);
+  // The account has a restaurant and a test that is not it.
+  const [notKept, setNotKept] = useState<{ token: string; name: string; panelHref: string } | null>(null);
+
+  const noticeShown = useRef(false);
 
   useEffect(() => {
-    if (authLoading) return;
+    // A renewed sign-in runs this again: the notice stays until the owner has read it.
+    if (authLoading || noticeShown.current) return;
 
     if (!user) {
       navigate(withBillingPlan('/login', parseBillingPlan(params.get('plan'))), { replace: true });
       return;
     }
 
-    // Check if this is a demo conversion (user clicked "Upgrade to keep your data").
+    // Did the user come from a test ("Ficar com ela")?
     // Read from URL params first (Google OAuth carry-through), then localStorage
     // fallback (email/password login, or returning post-onboarding).
     const selectedPlan = parseBillingPlan(params.get('plan'));
     if (selectedPlan) rememberBillingPlan(user.id, selectedPlan);
     const fromDemo = params.get('from') === 'demo';
     const urlToken = params.get('token');
-    const localToken = localStorage.getItem(LS_PENDING_DEMO_TOKEN);
-    const demoToken = urlToken || localToken || null;
+    // The address is cleaned below, so a token that came only there is stored first.
+    if (fromDemo && urlToken) rememberPendingDemo(urlToken);
+    const demoToken = (fromDemo && urlToken) || readPendingDemo();
     // H8: honour the `next` param set by Login.tsx so an OAuth round-trip
     // returns the user to the page they originally tried to visit.
     const nextRaw = params.get('next');
@@ -63,48 +69,29 @@ export default function Welcome() {
         if (cancelled) return;
 
         if (restaurant) {
-          // User has completed onboarding → attempt demo conversion if pending.
-          // Fire-and-forget so we don't block navigation by ~1s, BUT preserve the
-          // token in localStorage if the conversion fails — the previous .finally
-          // dropped the token unconditionally, which orphaned the user's demo
-          // data (scrape, reservations, AI agent setup) on any network blip.
-          // Same anti-pattern fixed in Onboarding's referral-attach (9e271d13 L4).
+          // Priority: a setup to finish, then `next=` (the page the user wanted).
+          const destination = needs_recovery
+            ? withBillingPlan('/onboarding', selectedPlan ?? readBillingPlan(user.id))
+            : nextPath || (selectedPlan
+              ? withBillingPlan('/subscription/manage', selectedPlan)
+              : '/host-dashboard/simple');
+          // One restaurant for each account. A pending test either already became
+          // this one, and then there is nothing to say, or it was not kept.
           if (demoToken) {
-            authFetch('/api/demo/convert', {
-              method: 'POST',
-              body: JSON.stringify({ token: demoToken }),
-            })
-              .then(async (response) => {
-                const body = await response.json().catch(() => null);
-                if (response.ok && body?.success === true) {
-                  localStorage.removeItem(LS_PENDING_DEMO_TOKEN);
-                } else {
-                  console.error('[Welcome] demo convert failed', { status: response.status, body });
-                  // Keep token in localStorage so the next page load retries.
-                }
-              })
-              .catch((err) => {
-                console.error('[Welcome] demo convert network error', err);
-                // Keep token for retry on next page load.
-              });
+            const fate = await findTestFate(demoToken);
+            if (cancelled) return;
+            if (fate.kind !== 'unknown') dropPendingDemo(demoToken);
+            if (fate.kind === 'not_kept') {
+              noticeShown.current = true;
+              setNotKept({ token: demoToken, name: fate.name, panelHref: destination });
+              return;
+            }
           }
-          if (needs_recovery) {
-            navigate(withBillingPlan('/onboarding', selectedPlan ?? readBillingPlan(user.id)), { replace: true });
-            return;
-          }
-          // Priority: explicit `next=` (user's original target) wins over
-          // the default dashboard. Demo conversion still wraps it.
-          const baseDestination = nextPath || (selectedPlan
-            ? withBillingPlan('/subscription/manage', selectedPlan)
-            : '/host-dashboard/simple');
-          const destination = demoToken
-            ? `${baseDestination}${baseDestination.includes('?') ? '&' : '?'}converted=demo`
-            : baseDestination;
           navigate(destination, { replace: true });
         } else {
           // No restaurant config → needs onboarding.
-          // Keep pending_demo_token in localStorage so we retry convert after
-          // onboarding completes and the user returns here.
+          // A pending test stays in localStorage: the sheet there turns it into
+          // the restaurant.
           navigate(withBillingPlan('/onboarding', selectedPlan ?? readBillingPlan(user.id)), { replace: true });
         }
       } catch (err) {
@@ -125,6 +112,8 @@ export default function Welcome() {
     checkOnboardingStatus();
     return () => { cancelled = true; };
   }, [user, authLoading, navigate, params]);
+
+  if (notKept) return <TesteNaoGuardado {...notKept} />;
 
   if (lookupFailed) {
     return (

@@ -75,7 +75,7 @@ const mockSendTemplate = jest.fn();
 const mockConfigurado = jest.fn();
 const mockAprovados = jest.fn();
 const mockTentativas = jest.fn();
-let mockDemoRow = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR' };
+let mockDemoRow = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR', demo_expires_at: '2099-01-01T00:00:00Z' };
 let mockFreshRow = null; // what the row holds when the endpoint re-reads it at the end
 let mockReads = 0;
 const mockUpdates = [];
@@ -128,7 +128,7 @@ beforeEach(() => {
   mockReads = 0;
   mockQuery.data = [{ id: 'demo-1' }];
   mockVincular.mockResolvedValue({ vinculado: true });
-  mockDemoRow = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR' };
+  mockDemoRow = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR', demo_expires_at: '2099-01-01T00:00:00Z' };
   mockCheckRateLimit.mockResolvedValue(LIBERADO);
   mockConfigurado.mockReturnValue(true);
   mockAprovados.mockResolvedValue([{ name: 'seatable_feedback_request', language: 'pt_BR', status: 'APPROVED' }]);
@@ -464,8 +464,8 @@ describe('o demo vem do token secreto', () => {
     expect(mockUpdates).toHaveLength(0);
   });
 
-  test('demo vencido: 404', async () => {
-    mockDemoRow = { ...mockDemoRow, demo_expires_at: new Date(Date.now() - 1000).toISOString() };
+  test.each([['vencido', new Date(Date.now() - 1000).toISOString()], ['sem data de validade', null]])('demo %s: 404', async (_nome, demo_expires_at) => {
+    mockDemoRow = { ...mockDemoRow, demo_expires_at };
     const res = fakeRes();
     await handler({ method: 'POST', body: { ...BODY, token: TOKEN } }, res);
     expect(res.statusCode).toBe(404);
@@ -487,7 +487,7 @@ describe('número em espera: o código volta só para quem já o tinha neste dem
   const { inboundIdentity, resolveReceiver, demoConversationId } = require('../_lib/channels/receiver-identity');
   const RECEIVER = '99999999999';
   const anterior = process.env.WHATSAPP_PHONE_NUMBER_ID;
-  const guardado = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR',
+  const guardado = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR', demo_expires_at: '2099-01-01T00:00:00Z',
     demo_test_phone: '5511999998888', demo_test_phone_verified_at: null, demo_test_code: '0042' };
   const comoHoje = { success: false, code: 'PHONE_COOLDOWN', error: 'já enviamos', retryAfter: 3600 };
   const sessao = (demoId = 'demo-1', validaPorMs = 60000) => {

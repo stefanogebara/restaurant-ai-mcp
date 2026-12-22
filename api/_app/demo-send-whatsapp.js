@@ -49,6 +49,7 @@ const {
 const { vincularTelefoneAoDemo, sessaoLigadaAoDemo } = require('./_lib/demo-whatsapp-link');
 const { samePhone } = require('./_lib/test-mode');
 const { normalizePhone } = require('./_lib/normalize-phone');
+const { isDemoOver } = require('./_lib/demo-expiry');
 
 const logger = createSecureLogger('DemoWhatsAppTest');
 
@@ -129,8 +130,7 @@ module.exports = async function handler(req, res) {
   }
   // Demo vencido não conversa: responder como um restaurante que já
   // expirou daria ao dono a impressão de um produto que ele não tem mais.
-  const vencido = demo?.demo_expires_at && new Date(demo.demo_expires_at) < new Date();
-  if (!demo || vencido) return naoEncontrado();
+  if (!demo || isDemoOver(demo)) return naoEncontrado();
   if (restaurant_id !== undefined && restaurant_id !== null && restaurant_id !== demo.id) return naoEncontrado();
 
   // ── 2. Defesas, da que protege terceiros para a que protege o bolso ──

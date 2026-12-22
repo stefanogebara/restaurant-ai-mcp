@@ -156,7 +156,6 @@
     "covers": "covers",
     "revenueForecast": "Revenue Forecast",
     "live": "Live",
-    "welcomeFromDemo": "Your demo data has been carried over — welcome to Seatable!",
     "trialDaysRemaining_one": "{{count}} day remaining",
     "trialDaysRemaining_other": "{{count}} days remaining",
     "errorTitle": "Error loading data",

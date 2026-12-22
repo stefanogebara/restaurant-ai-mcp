@@ -128,7 +128,7 @@ export default function DemoConversation() {
           const sessionRes = await fetch(`${apiBase}/demo/session?token=${encodeURIComponent(token)}`);
           const sessionData = await sessionRes.json();
 
-          if (sessionData.success && sessionData.restaurant) {
+          if (sessionData.success && sessionData.restaurant && !sessionData.expired) {
             const r = sessionData.restaurant;
             // Also scrape for reviews/rating (not stored in DB)
             let scraped: Partial<RestaurantContext> = {};

@@ -14,8 +14,23 @@
  */
 
 import posthog from 'posthog-js';
+import { redactDeep } from './redactDemoToken';
 
 let posthogReady = false;
+
+/**
+ * The first address of a visitor is stored and sent with the feature-flag request,
+ * outside `before_send`. PostHog writes it once, so ours goes in first; a visitor
+ * from before this filter has the old value replaced.
+ */
+function redactStoredAddresses(instance: typeof posthog): void {
+  const first = instance.get_property('$initial_person_info') ?? { r: document.referrer || '$direct', u: window.location.href.slice(0, 1000) };
+  instance.register(redactDeep({ $initial_person_info: first }));
+  for (const key of ['$initial_referrer_info', '$stored_person_properties']) {
+    const stored = instance.get_property(key);
+    if (stored) instance.register({ [key]: redactDeep(stored) });
+  }
+}
 
 export function initAnalytics(): void {
   const key = import.meta.env.VITE_POSTHOG_KEY;
@@ -29,6 +44,10 @@ export function initAnalytics(): void {
   try {
     posthog.init(key, {
       api_host: host,
+      // No demo token leaves the browser: every event goes through here, session
+      // recordings included.
+      before_send: (event) => (event ? redactDeep(event) : event),
+      loaded: redactStoredAddresses,
       // Capture SPA pageviews on route changes
       capture_pageview: true,
       capture_pageleave: true,
@@ -38,6 +57,11 @@ export function initAnalytics(): void {
       session_recording: {
         maskAllInputs: true, // Mask form inputs (phone, email, name) for privacy
         maskTextSelector: '[data-mask]', // Custom mask selector
+        // A compressed event is unreadable to before_send. The request itself is
+        // still compressed.
+        compress_events: false,
+        // The recorder's own page addresses, and the requests it lists.
+        maskCapturedNetworkRequestFn: (request) => redactDeep(request),
       },
       // Respect privacy — mask sensitive text in recordings
       mask_all_text: false,
@@ -68,7 +92,7 @@ function safeCapture(event: string, properties?: Record<string, unknown>): void 
 export function identifyUser(userId: string, props?: Record<string, unknown>): void {
   if (!posthogReady) return;
   try {
-    posthog.identify(userId, props);
+    posthog.identify(userId, redactDeep(props));
   } catch {
     // Silently ignore
   }
@@ -174,6 +198,6 @@ export function trackDemoStarted(props: { source: string }): void {
   safeCapture('demo_started', props);
 }
 
-export function trackDemoCompleted(props: { demo_token: string }): void {
-  safeCapture('demo_completed', props);
+export function trackDemoCompleted(): void {
+  safeCapture('demo_completed');
 }

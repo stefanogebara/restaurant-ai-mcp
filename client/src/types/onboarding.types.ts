@@ -111,4 +111,6 @@ export interface OnboardingStepProps {
   onBack?: () => void;
   onComplete?: () => void;
   isSubmitting?: boolean;
+  /** A test becomes the restaurant: its booking rules, site and menu stay, so they are not asked here. */
+  keepsTest?: boolean;
 }

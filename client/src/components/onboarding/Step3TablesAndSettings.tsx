@@ -81,7 +81,7 @@ function applyTableField(
   return { ...config, [field]: value as boolean };
 }
 
-export default function Step3TablesAndSettings({ data, updateData, onNext, onBack }: OnboardingStepProps) {
+export default function Step3TablesAndSettings({ data, updateData, onNext, onBack, keepsTest }: OnboardingStepProps) {
   const { t } = useTranslation();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const hasInitialized = useRef(false);
@@ -243,12 +243,14 @@ export default function Step3TablesAndSettings({ data, updateData, onNext, onBac
       {errors.areas && <p className="text-sm text-burgundy">{errors.areas}</p>}
       {errors.tables && <p className="text-sm text-burgundy">{errors.tables}</p>}
 
-      <ReservationSettingsPanel
-        advanceBookingDays={data.advance_booking_days}
-        bufferTime={data.buffer_time}
-        cancellationPolicy={data.cancellation_policy}
-        onUpdate={(key, value) => updateData({ [key]: value })}
-      />
+      {!keepsTest && (
+        <ReservationSettingsPanel
+          advanceBookingDays={data.advance_booking_days}
+          bufferTime={data.buffer_time}
+          cancellationPolicy={data.cancellation_policy}
+          onUpdate={(key, value) => updateData({ [key]: value })}
+        />
+      )}
 
       <p className="text-xs text-muted-stone">{t('onboarding.adjustLater')}</p>
 

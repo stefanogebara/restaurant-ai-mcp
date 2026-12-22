@@ -40,6 +40,20 @@ describe('QuemFicaComEla', () => {
     expect(create()).toHaveClass('bg-burgundy', 'text-white', 'rounded-full');
   });
 
+  it('lead_code_required: a plain text and "Criar a minha", until the code step exists', () => {
+    setup({ reason: 'lead_code_required' });
+    expect(screen.getByText(/feita para um restaurante específico/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar meu WhatsApp' })).not.toBeInTheDocument();
+    expect(create()).toHaveClass('bg-burgundy');
+  });
+
+  it('expired: the WhatsApp door is shut, so it is not offered', () => {
+    setup({ expired: true });
+    expect(screen.queryByText(/confirme o WhatsApp/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar meu WhatsApp' })).not.toBeInTheDocument();
+    expect(create()).toHaveClass('bg-burgundy');
+  });
+
   it.each([['en', 'Create my own'], ['es', 'Crear la mía']])('speaks %s', (lang, label) => {
     setup({ lang });
     expect(screen.getByRole('button', { name: label })).toBeInTheDocument();

@@ -7,7 +7,15 @@
 
 import { useEffect } from 'react';
 import * as Sentry from '@sentry/react';
+import { redactEnvelope } from './redactDemoToken';
 import { createRoutesFromChildren, matchRoutes, useLocation, useNavigationType } from 'react-router-dom';
+
+// The one way out of the browser: errors, breadcrumbs, transactions and session
+// replays. No demo token passes, whatever field an address sits in.
+function redactingTransport(options: Parameters<typeof Sentry.makeFetchTransport>[0]) {
+  const transport = Sentry.makeFetchTransport(options);
+  return { ...transport, send: (envelope: Parameters<typeof transport.send>[0]) => transport.send(redactEnvelope(envelope)) };
+}
 
 export function initSentry() {
   // Only initialize in production with DSN configured
@@ -18,6 +26,7 @@ export function initSentry() {
     Sentry.init({
       dsn,
       environment,
+      transport: redactingTransport,
 
       // Performance Monitoring with React Router v7 instrumentation
       // (react-router-dom is v7.x — using the v6 integration caused
@@ -33,6 +42,8 @@ export function initSentry() {
         Sentry.replayIntegration({
           maskAllText: false,
           blockAllMedia: false,
+          // A compressed recording cannot be read by redactingTransport.
+          useCompression: false,
         }),
       ],
 

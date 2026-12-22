@@ -109,7 +109,7 @@ export default function PreviaPage() {
   // never the internal EXAMPLE preview.
   const beaconedOpen = useRef(false);
   useEffect(() => {
-    if (!token || !session || beaconedOpen.current) return;
+    if (!token || !session || session.expired || beaconedOpen.current) return;
     beaconedOpen.current = true;
     sendPreviaBeacon(token, 'opened');
   }, [token, session]);
@@ -122,12 +122,17 @@ export default function PreviaPage() {
       </div>
     );
   }
-  if (token && (isError || !data)) {
+  if (token && (isError || !data || session?.expired)) {
     return (
       <div className="min-h-screen flex items-center justify-center px-6">
         <div className="glass-panel px-6 py-6 max-w-sm text-center">
           <div className="font-serif text-2xl text-deep-charcoal mb-2">Esse link expirou</div>
           <p className="text-sm text-muted-stone">Chama a Olímpia no WhatsApp que ela monta uma prévia nova rapidinho.</p>
+          {session?.expired && (
+            <a href={`/demo/${encodeURIComponent(token)}`} className="mt-3 inline-flex min-h-11 items-center text-sm text-stone-gray underline underline-offset-2 hover:text-deep-charcoal">
+              Ver o que ficou do teste
+            </a>
+          )}
         </div>
       </div>
     );

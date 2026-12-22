@@ -225,6 +225,64 @@ describe('DemoDashboard', () => {
     expect(screen.getByRole('button', { name: 'Criar a minha' })).toBeInTheDocument();
   });
 
+  describe('an expired test', () => {
+    const past = { reservation_id: 'R1', record_id: '1', customer_name: 'Ana do Teste', party_size: 4, date: '2026-01-02', time: '20:30', status: 'confirmed', is_test: true, is_seed: false };
+    const example = { ...past, reservation_id: 'R2', record_id: '2', customer_name: 'Bruno Exemplo', is_seed: true };
+    const expired = { expired: true, daysLeft: 0, keep: { allowed: true }, reservations: [example, past], tables: [] };
+
+    it('says so in amber, closes the three tests, shows the past bookings, and "Ficar com ela" carries the token', async () => {
+      stubTokenDemo(expired);
+      renderDemoDashboard('/demo?token=tok');
+
+      const notice = await screen.findByRole('region', { name: 'O teste terminou' });
+      expect(notice.querySelector('.text-amber-800')).not.toBeNull();
+      const keep = screen.getByRole('link', { name: 'Ficar com ela' });
+      expect(keep).toHaveAttribute('href', '/login?from=demo&token=tok');
+      expect(screen.getByRole('button', { name: /Conversar por escrito/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Ligar para ela/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: /Testar no seu WhatsApp/ })).toBeDisabled();
+      expect(screen.queryByLabelText('Seu número de WhatsApp')).not.toBeInTheDocument();
+      // The conversation of the first visit does not cover the page.
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      const rows = screen.getByRole('region', { name: 'Reservas do teste' }).querySelectorAll('li');
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toHaveTextContent('Ana do Teste');
+      expect(rows[0]).toHaveTextContent('20:30');
+      expect(screen.queryByText(/dias restantes/)).not.toBeInTheDocument();
+
+      fireEvent.click(keep);
+      expect(localStorage.getItem('pending_demo_token')).toBe('tok');
+      localStorage.removeItem('pending_demo_token');
+    });
+
+    it('the WhatsApp view and the exit popup offer no test either', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        stubTokenDemo(expired);
+        renderDemoDashboard('/demo?token=tok');
+        await screen.findByRole('link', { name: 'Ficar com ela' });
+        const inputs = screen.queryAllByRole('textbox').length;
+        fireEvent.click(screen.getAllByRole('button', { name: /WhatsApp/ }).find((el) => !(el as HTMLButtonElement).disabled)!);
+        expect(screen.queryAllByRole('textbox')).toHaveLength(inputs);
+        act(() => { vi.advanceTimersByTime(6000); });
+        act(() => { document.dispatchEvent(new MouseEvent('mouseleave', { clientY: 0 })); });
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        expect(screen.queryByLabelText('Seu número de WhatsApp')).not.toBeInTheDocument();
+        expect(screen.getByRole('dialog')).not.toHaveTextContent(/WhatsApp/);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it('a preview the visitor may not keep: only "Criar a minha", with no closed door to go to', async () => {
+      stubTokenDemo({ ...expired, keep: { allowed: false, reason: 'lead_phone_required' } });
+      renderDemoDashboard('/demo?token=tok');
+      expect(await screen.findByRole('button', { name: 'Criar a minha' })).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Ficar com ela' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Confirmar meu WhatsApp' })).not.toBeInTheDocument();
+      expect(screen.queryByText(/confirme o WhatsApp/)).not.toBeInTheDocument();
+    });
+  });
+
   it('renders AI Insights Bar inline', () => {
     renderDemoDashboard();
 

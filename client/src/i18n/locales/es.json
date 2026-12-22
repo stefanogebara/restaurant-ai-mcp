@@ -156,7 +156,6 @@
     "covers": "comensales",
     "revenueForecast": "Previsión de Ingresos",
     "live": "En vivo",
-    "welcomeFromDemo": "Tus datos de demo han sido transferidos — ¡bienvenido a Seatable!",
     "trialDaysRemaining_one": "{{count}} día restante",
     "trialDaysRemaining_other": "{{count}} días restantes",
     "errorTitle": "Error al cargar datos",

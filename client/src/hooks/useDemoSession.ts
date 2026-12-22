@@ -19,14 +19,21 @@ interface DemoRestaurant {
   scraped_data?: ScrapedRestaurantData | null;
 }
 
-/** Why this test cannot become the visitor's (GET /api/demo/session). */
-export type KeepRefusal = 'lead_phone_required' | 'lead_without_mobile';
+/**
+ * Why this test cannot become the visitor's. The session gives the first two; the
+ * promotion (403) also asks for the lead's code.
+ */
+export const KEEP_REFUSALS = ['lead_phone_required', 'lead_without_mobile', 'lead_code_required'] as const;
+export type KeepRefusal = typeof KEEP_REFUSALS[number];
+export const isKeepRefusal = (code: unknown): code is KeepRefusal => (KEEP_REFUSALS as readonly unknown[]).includes(code);
 
 export interface DemoSession {
   restaurant: DemoRestaurant;
   tables: Table[];
   reservations: UpcomingReservation[];
   daysLeft: number;
+  /** Day 7 has passed: the restaurant and its bookings still load, the tests are closed. */
+  expired?: boolean;
   keep?: { allowed: true } | { allowed: false; reason: KeepRefusal };
 }
 
@@ -37,7 +44,7 @@ export function useDemoSession(token: string | undefined) {
       const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
       const res = await fetch(`${apiBase}/demo/session?token=${encodeURIComponent(token!)}`);
       const data = await res.json();
-      if (!data.success) throw new Error('This demo link is invalid or has expired.');
+      if (!data.success) throw new Error('This demo does not exist or could not be read.');
       return data;
     },
     enabled: !!token,

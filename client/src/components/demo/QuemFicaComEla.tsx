@@ -7,6 +7,8 @@ const COPY = {
     title: 'Quem fica com ela',
     lead_phone_required: 'Esta prévia foi feita para um restaurante específico. Para ficar com ela, confirme o WhatsApp em que falamos com vocês. Ou crie a sua.',
     lead_without_mobile: 'Esta prévia foi feita para um restaurante específico e não temos um celular para confirmar que é você. Crie a sua para ficar com ela.',
+    lead_code_required: 'Esta prévia foi feita para um restaurante específico, e ele ainda não confirmou esta conta. Crie a sua para ficar com ela.',
+    expired: 'Esta prévia foi feita para um restaurante específico e o teste terminou. Crie a sua para continuar.',
     whatsapp: 'Confirmar meu WhatsApp',
     own: 'Criar a minha',
     creating: 'Criando…',
@@ -17,6 +19,8 @@ const COPY = {
     title: 'Who keeps her',
     lead_phone_required: 'This preview was made for one specific restaurant. To keep her, confirm the WhatsApp number we reached you on. Or create your own.',
     lead_without_mobile: 'This preview was made for one specific restaurant and we have no mobile number to confirm it is you. Create your own to keep her.',
+    lead_code_required: 'This preview was made for one specific restaurant, and it has not confirmed this account yet. Create your own to keep her.',
+    expired: 'This preview was made for one specific restaurant and the test is over. Create your own to continue.',
     whatsapp: 'Confirm my WhatsApp',
     own: 'Create my own',
     creating: 'Creating…',
@@ -27,6 +31,8 @@ const COPY = {
     title: 'Quién se queda con ella',
     lead_phone_required: 'Esta vista previa se hizo para un restaurante concreto. Para quedarte con ella, confirma el WhatsApp en el que te escribimos. O crea la tuya.',
     lead_without_mobile: 'Esta vista previa se hizo para un restaurante concreto y no tenemos un móvil para confirmar que eres tú. Crea la tuya para quedártela.',
+    lead_code_required: 'Esta vista previa se hizo para un restaurante concreto, y todavía no ha confirmado esta cuenta. Crea la tuya para quedártela.',
+    expired: 'Esta vista previa se hizo para un restaurante concreto y la prueba terminó. Crea la tuya para continuar.',
     whatsapp: 'Confirmar mi WhatsApp',
     own: 'Crear la mía',
     creating: 'Creando…',
@@ -42,6 +48,8 @@ interface Props {
   country?: string;
   scrapedData?: ScrapedRestaurantData | null;
   lang: string;
+  /** The test is over: its WhatsApp door is shut, so the phone cannot be confirmed any more. */
+  expired?: boolean;
   onGoToDoor: () => void;
 }
 
@@ -51,8 +59,9 @@ const PRIMARY = `${BUTTON} bg-burgundy text-white hover:bg-burgundy-dark`;
 const SECONDARY = `${BUTTON} border border-deep-charcoal/40 bg-white text-deep-charcoal hover:bg-soft-gray`;
 
 /** Shown when this test cannot become the visitor's: why, and the ways out. */
-export default function QuemFicaComEla({ reason, name, city, country, scrapedData, lang, onGoToDoor }: Props) {
+export default function QuemFicaComEla({ reason, name, city, country, scrapedData, lang, expired = false, onGoToDoor }: Props) {
   const copy = COPY[lang.startsWith('es') ? 'es' : lang.startsWith('en') ? 'en' : 'pt'];
+  const canConfirmPhone = reason === 'lead_phone_required' && !expired;
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // State arrives too late to stop a double click.
@@ -97,9 +106,9 @@ export default function QuemFicaComEla({ reason, name, city, country, scrapedDat
   return (
     <section aria-label={copy.title} className="liquid-capsule p-6 sm:p-7">
       <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">{copy.title}</p>
-      <p className="mt-2 max-w-2xl text-[15px] text-amber-800">{copy[reason]}</p>
+      <p className="mt-2 max-w-2xl text-[15px] text-amber-800">{copy[expired ? 'expired' : reason]}</p>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-        {reason === 'lead_phone_required' && (
+        {canConfirmPhone && (
           <button
             type="button"
             onClick={onGoToDoor}
@@ -112,7 +121,7 @@ export default function QuemFicaComEla({ reason, name, city, country, scrapedDat
           type="button"
           onClick={createOwn}
           disabled={creating}
-          className={reason === 'lead_without_mobile' ? PRIMARY : SECONDARY}
+          className={canConfirmPhone ? SECONDARY : PRIMARY}
         >
           {creating ? copy.creating : copy.own}
         </button>

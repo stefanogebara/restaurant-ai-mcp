@@ -54,7 +54,6 @@ import ThiingsIcon from '../components/common/ThiingsIcon';
 import { LS_FIRST_RESERVATION_TRACKED, LS_LAUNCH_CHECKLIST_DONE } from '../config/localStorageKeys';
 import LaunchChecklistModal from '../components/dashboard/LaunchChecklistModal';
 import MountWhenNear from '../components/common/MountWhenNear';
-import { useToast } from '../contexts/ToastContext';
 import { getDashboardDateContext } from '../utils/dashboardReservationDays';
 
 function maybeTrackFirstReservation() {
@@ -67,7 +66,6 @@ function maybeTrackFirstReservation() {
 export default function Dashboard() {
   const { t, i18n } = useTranslation();
   useDocumentTitle(t('pageTitles.dashboard'));
-  const { success } = useToast();
   const navigate = useNavigate();
 
   // Launch checklist: show after first subscription
@@ -76,17 +74,11 @@ export default function Dashboard() {
     return params.get('launch') === '1' && !localStorage.getItem(LS_LAUNCH_CHECKLIST_DONE);
   });
 
-  // Show a one-time welcome toast when arriving from demo conversion
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('converted') === 'demo') {
-      success(t('dashboard.welcomeFromDemo'));
+    if (new URLSearchParams(window.location.search).get('launch') === '1') {
       window.history.replaceState({}, '', window.location.pathname);
     }
-    if (params.get('launch') === '1') {
-      window.history.replaceState({}, '', window.location.pathname);
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // ---- Modal state ----
   const [showWalkInModal, setShowWalkInModal] = useState(false);

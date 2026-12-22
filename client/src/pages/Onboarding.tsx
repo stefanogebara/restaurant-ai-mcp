@@ -41,7 +41,12 @@ import { authFetch } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { trackOnboardingStepCompleted, trackOnboardingCompleted } from '../lib/analytics';
 import { parseBillingPlan, readBillingPlan, rememberBillingPlan, withBillingPlan } from '../lib/billingHandoff';
-import { LS_CUSTOMER_EMAIL, LS_REFERRAL_CODE, LS_ONBOARDING_DATA, LS_ONBOARDING_STEP, LS_PENDING_DEMO_TOKEN, lsOnboardingDataKey, lsOnboardingStepKey } from '../config/localStorageKeys';
+import { LS_CUSTOMER_EMAIL, LS_REFERRAL_CODE, LS_ONBOARDING_DATA, LS_ONBOARDING_STEP, lsOnboardingDataKey, lsOnboardingStepKey } from '../config/localStorageKeys';
+import { dropPendingDemo, findTestFate, readPendingDemo } from '../lib/pendingDemo';
+import { isKeepRefusal, type KeepRefusal } from '../hooks/useDemoSession';
+import type { ScrapedRestaurantData } from '../components/demo/RealRestaurantCard';
+import PromocaoRecusada from '../components/onboarding/PromocaoRecusada';
+import TesteNaoGuardado from '../components/onboarding/TesteNaoGuardado';
 import { parseOnboardingError } from '../utils/onboardingErrorMessage';
 
 import { STEP_NAME_KEYS, TOTAL_STEPS } from '../components/onboarding/passos';
@@ -228,7 +233,11 @@ export default function Onboarding() {
   const [hasPrefillFromScrape, setHasPrefillFromScrape] = useState(false);
   // Na folha, a busca no Google vem primeiro — exceto para quem veio do demo
   // (o token decide já no primeiro render, sem piscar a busca antes do prefill).
-  const [pendingDemoAtMount] = useState(() => Boolean(localStorage.getItem(LS_PENDING_DEMO_TOKEN)));
+  const [pendingDemoAtMount] = useState(() => Boolean(readPendingDemo()));
+  // The promotion was refused (403), or this account already has another restaurant (409).
+  const [refusal, setRefusal] = useState<{ reason: KeepRefusal; token: string } | null>(null);
+  const [notKept, setNotKept] = useState<{ token: string; name: string } | null>(null);
+  const [demoScrapedData, setDemoScrapedData] = useState<ScrapedRestaurantData | null>(null);
   // Foto e nota do Google para o topo da folha. Só exibição: não vai ao rascunho nem ao servidor.
   const [googleCard, setGoogleCard] = useState<{ photoRef?: string | null; rating?: number | null; reviews?: number | null } | null>(null);
 
@@ -308,7 +317,7 @@ export default function Onboarding() {
 
   // Pre-fill from demo session if user arrived via demo conversion
   useEffect(() => {
-    const demoToken = localStorage.getItem(LS_PENDING_DEMO_TOKEN);
+    const demoToken = readPendingDemo();
     if (!demoToken) return;
 
     // Rascunho retomado além do Passo 1 = o dono JÁ editou dados. O prefill
@@ -323,6 +332,7 @@ export default function Onboarding() {
       .then((data) => {
         if (!data.success || !data.restaurant) return;
         const r = data.restaurant;
+        setDemoScrapedData(r.scraped_data ?? null);
         setOnboardingData((prev) => {
           // Mapeamento extraído para lib/demoPrefill.ts (G4): era aqui que
           // moravam as duas corridas e quatro bugs de mapeamento, todos sem
@@ -425,6 +435,24 @@ export default function Onboarding() {
     if (step >= 1 && step <= TOTAL_STEPS) setCurrentStep(step);
   };
 
+  const panelHref = selectedPlan ? withBillingPlan('/subscription/manage', selectedPlan) : '/host-dashboard/simple';
+
+  // 409: the account has a restaurant. After a double click it is the test itself.
+  const openExistingRestaurant = async (demoToken: string) => {
+    const fate = await findTestFate(demoToken);
+    // Not known: Welcome asks again at the next sign-in, and tells the owner then.
+    if (fate.kind !== 'unknown') dropPendingDemo(demoToken);
+    completedRef.current = true;
+    for (const key of [draftDataKey, draftStepKey, sheetEntryKey]) localStorage.removeItem(key);
+    if (fate.kind === 'not_kept') {
+      setNotKept({ token: demoToken, name: fate.name });
+      return;
+    }
+    const status = await refreshSetup();
+    // A setup with a failed step stays on this page, where it can be repeated.
+    if (status && !status.needs_recovery) navigate(panelHref, { replace: true });
+  };
+
   const completeOnboarding = async () => {
     if (isSubmitting || completedRef.current) return;
     setSubmitError(null);
@@ -443,30 +471,46 @@ export default function Onboarding() {
     const limparEstagios = () => estagios.forEach((id) => window.clearTimeout(id));
     let mayHaveCreated = true;
     try {
-      const response = await authFetch('/api/onboarding/complete', {
+      const post = (url: string, demoToken?: string) => authFetch(url, {
         method: 'POST',
         // A folha pede o progresso ao vivo (um evento por etapa, ver
         // lib/onboardingLaunch.ts); o formulário segue no JSON de sempre.
         headers: modo === 'folha'
           ? { 'Content-Type': 'application/json', Accept: 'text/event-stream' }
           : { 'Content-Type': 'application/json' },
-        // demo_token junto: o backend lê o conhecimento do demo (persona,
-        // cardápio, insights, reviews, idioma) direto do banco e grava no
-        // config novo. Só o TOKEN viaja pelo cliente — o payload em si é lido
-        // servidor→servidor. Sem isto, a recepcionista real nascia sem nada
-        // do que a do demo sabia.
         body: JSON.stringify({
           ...onboardingData,
           // A única parte do perfil que a pesquisa não descobre — ver
           // api/_lib/persona-proposta.js.
           voz_preset: vozEscolhida || undefined,
-          demo_token: localStorage.getItem(LS_PENDING_DEMO_TOKEN) || undefined,
+          demo_token: demoToken,
         }),
       });
 
-      // Bad form input is definitive. Every other failure can be checked
-      // against the durable server receipt before offering another submit.
-      mayHaveCreated = ![400, 422].includes(response.status);
+      // With a pending test, the sheet turns that same test into the restaurant.
+      // Only an answer that is final lets go of the token (lib/pendingDemo.ts).
+      const demoToken = readPendingDemo();
+      let response = await post(demoToken ? '/api/demo/promote' : '/api/onboarding/complete', demoToken ?? undefined);
+      if (demoToken && response.status === 409) {
+        await openExistingRestaurant(demoToken);
+        return;
+      }
+      if (demoToken && (response.status === 403 || response.status === 404)) {
+        const answer = await response.clone().json().catch(() => null);
+        if (response.status === 403 && isKeepRefusal(answer?.code)) {
+          setRefusal({ reason: answer.code, token: demoToken });
+          return;
+        }
+        if (response.status === 404 && answer?.code === 'demo_not_found') {
+          // The test is gone, but not what the owner typed: a normal sign-up, once.
+          dropPendingDemo(demoToken);
+          response = await post('/api/onboarding/complete');
+        }
+      }
+
+      // These answers are definitive. Every other failure can be checked against
+      // the durable server receipt before offering another submit.
+      mayHaveCreated = ![400, 403, 404, 422, 429].includes(response.status);
       const { ok, data } = await readLaunchResponse(response, (key, step) => {
         setLaunchSteps((prev) => ({ ...prev, [key]: step }));
       });
@@ -545,30 +589,7 @@ export default function Onboarding() {
         restaurant_type: onboardingData.restaurant_type,
       });
 
-      // Aposenta o demo AGORA — este é o único caminho real de conversão
-      // (Welcome nunca é revisitado após o onboarding; sem isto o
-      // demo_converted_at fica null e o nurture continua mandando "seu demo
-      // expira" para um cliente pagante). Aguardado com teto de 5s (lição do
-      // #53: fire-and-forget morre com o freeze/navegação); o Welcome segue
-      // como backstop de retry se isto falhar.
-      const pendingDemoToken = localStorage.getItem(LS_PENDING_DEMO_TOKEN);
-      if (pendingDemoToken) {
-        try {
-          const convertRes = await Promise.race([
-            authFetch('/api/demo/convert', {
-              method: 'POST',
-              body: JSON.stringify({ token: pendingDemoToken }),
-            }).then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => null) })),
-            new Promise<{ ok: false; body: null }>((resolve) =>
-              setTimeout(() => resolve({ ok: false, body: null }), 5000)),
-          ]);
-          if (convertRes.ok && convertRes.body?.success === true) {
-            localStorage.removeItem(LS_PENDING_DEMO_TOKEN);
-          }
-        } catch (err) {
-          console.error('[Onboarding] demo convert failed (Welcome retries later)', err);
-        }
-      }
+      if (demoToken) dropPendingDemo(demoToken);
 
       // Fetch own referral code for share nudge (non-blocking)
       authFetch('/api/referral?action=code')
@@ -606,6 +627,9 @@ export default function Onboarding() {
     }
   };
 
+  // The promotion keeps the test's booking rules, site and menu, so the form does
+  // not show its own defaults for them.
+  const keepsTest = Boolean(readPendingDemo());
   const progressPercent = (currentStep / TOTAL_STEPS) * 100;
 
   const subscribeBanner = showSubscribeBanner && (
@@ -615,6 +639,20 @@ export default function Onboarding() {
         : t('onboarding.subscribeBanner')}
     </p>
   );
+
+  if (notKept) return <TesteNaoGuardado {...notKept} panelHref={panelHref} />;
+  if (refusal) {
+    return (
+      <PromocaoRecusada
+        {...refusal}
+        name={onboardingData.restaurant_name}
+        city={onboardingData.city}
+        country={onboardingData.country_code || onboardingData.country}
+        scrapedData={demoScrapedData}
+        onBack={() => setRefusal(null)}
+      />
+    );
+  }
 
   const existing = serverStatus?.restaurant;
   const haveServerReceipt = existing && Boolean(serverStatus?.steps.restaurant);
@@ -637,9 +675,6 @@ export default function Onboarding() {
   }
 
   if (checking || statusUnavailable || existing) {
-    const destination = selectedPlan
-      ? withBillingPlan('/subscription/manage', selectedPlan)
-      : '/host-dashboard/simple';
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 px-6 text-center text-deep-charcoal">
         {checking ? <p role="status">{copy.statusLoading}</p> : statusUnavailable ? (
@@ -651,7 +686,7 @@ export default function Onboarding() {
         ) : (
           <>
             <h1 className="font-serif text-3xl">{copy.savedTitle}</h1>
-            <a href={destination} className="min-h-11 text-burgundy underline">
+            <a href={panelHref} className="min-h-11 text-burgundy underline">
               {selectedPlan ? t('subscription.resumeCheckout', 'Resume checkout') : t('onboarding.goToDashboard', 'Go to Dashboard')}
             </a>
           </>
@@ -840,6 +875,7 @@ export default function Onboarding() {
           )}
           {currentStep === 2 && (
             <Step2Contact
+              keepsTest={keepsTest}
               data={onboardingData}
               updateData={updateData}
               onNext={nextStep}
@@ -848,6 +884,7 @@ export default function Onboarding() {
           )}
           {currentStep === 3 && (
             <Step3TablesAndSettings
+              keepsTest={keepsTest}
               data={onboardingData}
               updateData={updateData}
               onNext={nextStep}
@@ -909,6 +946,7 @@ export default function Onboarding() {
           )}
           {currentStep === 4 && (
             <Step4Review
+              keepsTest={keepsTest}
               data={onboardingData}
               updateData={updateData}
               onBack={prevStep}

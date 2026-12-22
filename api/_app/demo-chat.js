@@ -4,6 +4,7 @@ const { createSecureLogger } = require('./_lib/secure-logger');
 const { setInternalCors } = require('./_lib/cors');
 const { supabaseAdmin } = require('./_lib/supabase');
 const { getLocalDate } = require('./_lib/timezone');
+const { isDemoOver } = require('./_lib/demo-expiry');
 const logger = createSecureLogger('DemoChat');
 
 // Known preset demos — bypass DB validation for these (no DB record exists)
@@ -121,13 +122,17 @@ module.exports = async function handler(req, res) {
       const { data: restaurant, error } = await supabaseAdmin
         .schema('restaurant')
         .from('restaurant_config')
-        .select('id, restaurant_name, scraped_data, timezone')
+        .select('id, restaurant_name, scraped_data, timezone, demo_expires_at')
         .eq('id', restaurant_id)
         .eq('is_demo', true)
         .maybeSingle();
 
       if (error || !restaurant) {
         return res.status(400).json({ error: 'Invalid or non-demo restaurant' });
+      }
+      // The guest's chat is one of the three tests, and they close on day 7.
+      if (persona === 'recepcionista' && isDemoOver(restaurant)) {
+        return res.status(404).json({ error: 'Demo expired', code: 'demo_expired' });
       }
       nomeDoBanco = restaurant.restaurant_name || null;
       dadosDoBanco = restaurant.scraped_data || null;

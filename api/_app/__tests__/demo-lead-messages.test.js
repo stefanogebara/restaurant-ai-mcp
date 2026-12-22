@@ -243,6 +243,59 @@ describe('a normal message stays a normal message', () => {
   });
 });
 
+describe('an expired test does not answer guests on WhatsApp', () => {
+  const OVER = 'O teste deste restaurante terminou. Para continuar com ela, abra a página do seu teste e fique com o restaurante.';
+  beforeEach(() => { Object.assign(demoRow(), { demo_expires_at: '2026-01-01T00:00:00Z', demo_keep_code: null }); });
+
+  test.each([
+    ['pt-BR', OVER],
+    ['es-ES', 'La prueba de este restaurante terminó. Para seguir con ella, abre la página de tu prueba y quédate con el restaurante.'],
+    ['en', 'The test of this restaurant is over. To go on with her, open the page of your test and keep the restaurant.'],
+  ])('%s: one fixed answer, no AI, and the conversation leaves the demo', async (language, answer) => {
+    demoRow().agent_language = language;
+    mockDb.whatsapp_sessions = [session(DEMO)];
+    const channel = adapter();
+    expect(await processMessage(channel, message('mesa para 4 hoje'))).toMatchObject({ handled: true, skipped: 'demo_expired' });
+    expect(answers(channel)).toEqual([answer]);
+    expect(mockAI).not.toHaveBeenCalled();
+    expect(mockDb.whatsapp_sessions[0].restaurant_id).toBeNull();
+  });
+
+  test('without an expiry date it counts as over; a live one still answers', async () => {
+    demoRow().demo_expires_at = null;
+    mockDb.whatsapp_sessions = [session(DEMO)];
+    const channel = adapter();
+    await processMessage(channel, message('oi'));
+    demoRow().demo_expires_at = '2099-01-01T00:00:00Z';
+    mockDb.whatsapp_sessions = [session(DEMO)];
+    await processMessage(channel, message('oi', { messageId: 'wamid.2' }));
+    expect(answers(channel)).toEqual([OVER, 'answer of the assistant']);
+  });
+
+  test('an opt-out still opts out', async () => {
+    mockDb.whatsapp_sessions = [session(DEMO)];
+    await processMessage(adapter(), message('PARAR'));
+    expect(require('../_services/campaignService').handleOptOut).toHaveBeenCalled();
+  });
+
+  test('a refused answer goes out on the next delivery', async () => {
+    mockDb.whatsapp_sessions = [session(DEMO)];
+    const channel = adapter();
+    channel.sendMessage.mockResolvedValueOnce({ success: false, definitiveFailure: true, error: 'no' });
+    expect(await processMessage(channel, message('oi'))).toMatchObject({ handled: false, retryable: true });
+    expect(await processMessage(channel, message('oi'))).toMatchObject({ handled: true });
+    expect(answers(channel)).toEqual([OVER, OVER]);
+  });
+
+  test('kept by the owner: no longer a test, so the old date closes nothing', async () => {
+    Object.assign(demoRow(), { is_demo: false, demo_expires_at: null });
+    mockDb.whatsapp_sessions = [session(DEMO)];
+    const channel = adapter();
+    await processMessage(channel, message('oi'));
+    expect(answers(channel)).not.toContain(OVER);
+  });
+});
+
 describe('the number under which Meta delivers the messages of the visitor (wa_id)', () => {
   const TOKEN = 'aaaaaaaa-1111-4111-8111-111111111111';
   const WITH_9 = '5531987654321';

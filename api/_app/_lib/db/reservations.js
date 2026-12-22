@@ -334,7 +334,8 @@ const markReservationAsNoShow = async (restaurantId, recordId) => {
   };
 };
 
-const getUpcomingReservations = async (restaurantId, timezone) => {
+// includePast: every open booking, whatever its date. For the page of an expired demo.
+const getUpcomingReservations = async (restaurantId, timezone, { includePast = false } = {}) => {
   // Use restaurant-local time to determine "today" and "now".
   //
   // O fallback sem fuso é uma armadilha e já custou um painel vazio em
@@ -349,13 +350,16 @@ const getUpcomingReservations = async (restaurantId, timezone) => {
   const today = timezone ? getLocalDate(timezone) : agora.toISOString().split('T')[0];
   const currentTime = timezone ? getLocalTime(timezone) : agora.toISOString().slice(11, 16);
 
-  const { data, error } = await supabase
+  const ofRestaurant = supabase
     .from('reservations')
     .select('id, reservation_id, customer_name, customer_phone, customer_email, party_size, date, time, special_requests, status, checked_in_at, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, deposit_amount, deposit_payment_intent_id, deposit_currency, deposit_captured_payment_intent_id, deposit_refunded_amount, deposit_release_pending_at, deposit_reauthorization_required, deposit_authorization_expired_at, is_test, is_seed')
-    .eq('restaurant_id', restaurantId)
-    // SAFE: today and currentTime are server-generated date strings from getLocalDate/getLocalTime,
-    // not user input. No injection risk via .or() interpolation.
-    .or(`date.gt.${today},and(date.eq.${today},time.gte.${currentTime})`)
+    .eq('restaurant_id', restaurantId);
+  // SAFE: today and currentTime are server-generated date strings from getLocalDate/getLocalTime,
+  // not user input. No injection risk via .or() interpolation.
+  const query = includePast
+    ? ofRestaurant
+    : ofRestaurant.or(`date.gt.${today},and(date.eq.${today},time.gte.${currentTime})`);
+  const { data, error } = await query
     .in('status', ['confirmed', 'waitlist'])
     .order('date', { ascending: true })
     .order('time', { ascending: true });

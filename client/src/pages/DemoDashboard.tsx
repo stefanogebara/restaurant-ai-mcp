@@ -10,6 +10,7 @@ import ConversaPrimeiro from '../components/demo/ConversaPrimeiro';
 import CapturaPosAha from '../components/demo/CapturaPosAha';
 import TesteAgora from '../components/demo/TesteAgora';
 import QuemFicaComEla from '../components/demo/QuemFicaComEla';
+import TesteTerminou, { WhatsAppFechado } from '../components/demo/TesteTerminou';
 import TestarNoMeuWhatsApp from '../components/demo/TestarNoMeuWhatsApp';
 import DemoAnalyticsPanel from '../components/demo/DemoAnalyticsPanel';
 import DemoRestaurantInfoCard from '../components/demo/DemoRestaurantInfoCard';
@@ -94,7 +95,7 @@ export default function DemoDashboard() {
   const queryClient = useQueryClient();
   // O chat gravou uma reserva (ou o demo venceu): busca a sessão de novo. A lista
   // mostra a linha gravada, com a etiqueta "teste", sem recarregar a página; um
-  // demo vencido cai no aviso de link expirado.
+  // demo que venceu mostra as portas fechadas e "Ficar com ela".
   const refreshDemo = () => {
     void queryClient.invalidateQueries({ queryKey: ['demo-session', demoToken] });
   };
@@ -146,6 +147,7 @@ export default function DemoDashboard() {
     : t.cuisine;
   const neighborhoodLabel = tokenSession?.restaurant?.city || t.neighborhood;
 
+  const expired = tokenSession?.expired === true;
   const hasTrackedInteraction = useRef(false);
 
   const [showWalkInModal, setShowWalkInModal] = useState(false);
@@ -164,14 +166,14 @@ export default function DemoDashboard() {
   const [chatBooking, setChatBooking] = useState<DemoChatBooking | null>(null);
 
   useEffect(() => {
-    if (!conversaKey || isEmbed || !tokenSession?.restaurant?.id) return;
+    if (!conversaKey || isEmbed || expired || !tokenSession?.restaurant?.id) return;
     let vista: string | null = null;
     try { vista = sessionStorage.getItem(conversaKey); } catch { /* private mode */ }
     if (!vista) {
       setShowConversa(true);
       trackDemoFunnel({ step: 'demo_chat_opened', preset: presetKey });
     }
-  }, [conversaKey, isEmbed, tokenSession?.restaurant?.id, presetKey]);
+  }, [conversaKey, isEmbed, expired, tokenSession?.restaurant?.id, presetKey]);
 
   const handleConversaDone = (booking: DemoChatBooking | null) => {
     // The chat door reopens the conversation: the panel is only "revealed" once.
@@ -366,7 +368,7 @@ export default function DemoDashboard() {
         </div>
       )}
 
-      {/* Invalid/expired demo token — the previous version silently fell back
+      {/* Unknown demo token (an expired one loads) — the previous version silently fell back
           to the default preset, so a user with a broken link saw a generic
           demo and never knew their personalised one had failed to load. */}
       {demoToken && tokenError && !tokenLoading && (
@@ -388,6 +390,18 @@ export default function DemoDashboard() {
 
       {/* Page content */}
       <div className={`max-w-7xl mx-auto px-4 sm:px-8 py-8 pb-24 sm:pb-8 space-y-8 ${sidebarCollapsed ? 'lg:ml-24' : 'lg:ml-[276px]'} transition-all duration-300 ${demoToken && tokenLoading ? 'hidden' : ''}`}>
+        {expired && tokenSession && (
+          <TesteTerminou
+            lang={lang}
+            reservations={tokenSession.reservations ?? []}
+            keepHref={tokenSession.keep?.allowed === false ? null : conversionHref}
+            onKeep={() => {
+              trackDemoFunnel({ step: 'signup_started', preset: presetKey });
+              stashDemoToken();
+            }}
+          />
+        )}
+
         {/* The three doors of the test. Outside the views, so a call survives a change of view. */}
         {tokenSession?.restaurant?.id && (
           <TesteAgora
@@ -395,7 +409,7 @@ export default function DemoDashboard() {
             restaurantId={tokenSession.restaurant.id}
             restaurantName={restaurantName}
             lang={lang}
-            closed={false}
+            closed={expired}
             onOpenChat={() => setShowConversa(true)}
             onCallActiveChange={setCallActive}
           />
@@ -410,6 +424,7 @@ export default function DemoDashboard() {
             country={tokenSession.restaurant.country}
             scrapedData={tokenSession.restaurant.scraped_data}
             lang={lang}
+            expired={expired}
             onGoToDoor={goToWhatsAppDoor}
           />
         )}
@@ -432,7 +447,8 @@ export default function DemoDashboard() {
         )}
 
         {/* View: WhatsApp Simulator */}
-        {activeView === 'whatsapp' && (
+        {activeView === 'whatsapp' && expired && <WhatsAppFechado lang={lang} />}
+        {activeView === 'whatsapp' && !expired && (
           <DemoWhatsAppSim
             restaurantName={restaurantName}
             lang={lang}
@@ -596,7 +612,7 @@ export default function DemoDashboard() {
             )}
             {/* Captura DEPOIS do aha (F3): só aparece quando a IA acabou de
                 fechar uma reserva na frente do dono. */}
-            {chatBooking && demoToken && (
+            {chatBooking && demoToken && !expired && (
               <CapturaPosAha
                 demoToken={demoToken}
                 restaurantId={tokenSession?.restaurant?.id}
@@ -675,7 +691,7 @@ export default function DemoDashboard() {
 
       {/* Exit Intent Popup */}
       {/* Ato 1 — conversa em tela cheia sobre o painel (primeiro load por token) */}
-      {showConversa && tokenSession?.restaurant?.id && (
+      {showConversa && !expired && tokenSession?.restaurant?.id && (
         <ConversaPrimeiro
           restaurantName={restaurantName}
           lang={lang}
@@ -705,13 +721,13 @@ export default function DemoDashboard() {
               {t.exitTitle}
             </h3>
             <p className="text-sm text-stone-gray mb-6 leading-relaxed">
-              {demoToken ? t.exitCaptureMessage : t.exitMessage}
+              {demoToken && !expired ? t.exitCaptureMessage : t.exitMessage}
             </p>
             {/* 12A-4 como especificado (F3, decisão D2): em demos por token o
                 exit-intent oferece a captura de WhatsApp — o produto no
                 telefone do dono — com o trial como saída secundária. Presets
                 não têm restaurante no banco, então mantêm só o trial. */}
-            {demoToken && (
+            {demoToken && !expired && (
               <div className="mb-4 text-left">
                 <TestarNoMeuWhatsApp
                   demoToken={demoToken}

@@ -92,7 +92,7 @@ function formatPhoneForDisplay(raw: string): string {
   return `${cc} ${middle}-${last4}`;
 }
 
-export default function Step4Review({ data, onBack, onComplete, isSubmitting, submitStage, goToStep }: Step4ReviewProps) {
+export default function Step4Review({ data, onBack, onComplete, isSubmitting, submitStage, goToStep, keepsTest }: Step4ReviewProps) {
   const { t, i18n } = useTranslation();
 
   // data.country stores the English data-file name ("Brazil") — fine for the
@@ -132,7 +132,7 @@ export default function Step4Review({ data, onBack, onComplete, isSubmitting, su
       items: [
         { label: t('onboarding.labelPhone'), value: formatPhoneForDisplay(data.phone_number) },
         { label: t('onboarding.labelEmail'), value: data.email },
-        ...(data.website ? [{ label: t('onboarding.labelWebsite'), value: data.website }] : []),
+        ...(data.website && !keepsTest ? [{ label: t('onboarding.labelWebsite'), value: data.website }] : []),
         { label: t('onboarding.labelOpenDays'), value: t('onboarding.daysPerWeek', { count: openDays }) },
       ],
     },
@@ -142,8 +142,10 @@ export default function Step4Review({ data, onBack, onComplete, isSubmitting, su
       items: [
         { label: t('onboarding.labelAreas'), value: data.areas.map(a => a.name).join(', ') },
         { label: t('onboarding.labelTables'), value: t('onboarding.tablesAndSeats', { tables: totalTables, seats: totalCapacity }) },
-        { label: t('onboarding.labelBookingWindow'), value: t('onboarding.daysValue', { count: data.advance_booking_days }) },
-        { label: t('onboarding.labelBufferTime'), value: t('onboarding.minutesValue', { count: data.buffer_time }) },
+        ...(keepsTest ? [] : [
+          { label: t('onboarding.labelBookingWindow'), value: t('onboarding.daysValue', { count: data.advance_booking_days }) },
+          { label: t('onboarding.labelBufferTime'), value: t('onboarding.minutesValue', { count: data.buffer_time }) },
+        ]),
       ],
     },
   ];

@@ -5,9 +5,10 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import PreviaPage from '../PreviaPage';
 
 vi.mock('../../lib/analytics', () => ({ trackWhatsAppTapped: vi.fn() }));
+const expired = vi.hoisted(() => ({ now: false }));
 vi.mock('../../hooks/useDemoSession', () => ({
   useDemoSession: (token?: string) => ({
-    data: token ? { restaurant: { scraped_data: { name: 'Casa do Zé', rating: 4.5, review_count: 10 } } } : undefined,
+    data: token ? { expired: expired.now, restaurant: { scraped_data: { name: 'Casa do Zé', rating: 4.5, review_count: 10 } } } : undefined,
     isLoading: false,
     isError: false,
   }),
@@ -25,6 +26,7 @@ const renderizar = (path: string) => render(
 
 beforeEach(() => {
   vi.restoreAllMocks();
+  expired.now = false;
   window.HTMLElement.prototype.scrollTo = vi.fn();
 });
 
@@ -47,5 +49,18 @@ describe('PreviaPage: "Ver no seu próprio WhatsApp"', () => {
   it('prévia sem token (exemplo interno / prévia fixa) não mostra o box', () => {
     renderizar('/previa');
     expect(screen.queryByLabelText(/seu número/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('PreviaPage: an expired preview now loads', () => {
+  it('still says that the link expired, opens no chat, and leads to the test page', () => {
+    expired.now = true;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+    renderizar('/previa/tok-da-previa');
+    expect(screen.getByText('Esse link expirou')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver o que ficou do teste' })).toHaveAttribute('href', '/demo/tok-da-previa');
+    // Olímpia is not told that the lead saw the preview.
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
