@@ -475,10 +475,9 @@ async function processMessage(adapter, msg, options = {}) {
         // propósito, ver demo-whatsapp-link.js) ou um restaurante que
         // DESAPARECEU — caso típico: o cron apagou o demo expirado.
         //
-        // Eu havia assumido que uma FK `ON DELETE SET NULL` limparia isso
-        // sozinha. ERRADO: sondei produção e NÃO existe FK entre
-        // whatsapp_sessions.restaurant_id e restaurant_registry — um insert com
-        // id inexistente é aceito (HTTP 201). Logo a limpeza tem de ser aqui.
+        // whatsapp_sessions.restaurant_id tem FK para restaurant_registry com
+        // `ON DELETE SET NULL`, mas o cron apaga a linha de restaurant_config e
+        // não a do registry. A FK não dispara, e a limpeza tem de ser aqui.
         //
         // Sem isto, a sessão segue apontando para um id morto: processWithAI não
         // acha a config, cai num prompt genérico, e o dono conversa com uma IA

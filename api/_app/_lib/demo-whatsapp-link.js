@@ -19,21 +19,18 @@
  *    aparece no seletor de restaurantes nem no auto-assign de um cliente real.
  *    Ele é alcançável apenas por vínculo explícito de sessão — este.
  *
- * 2. O upsert no registry NÃO é obrigatório, mas é deliberado: o passo 8b do
- *    message-processor re-hidrata `session.restaurant` a partir do registry, e
- *    ter a linha lá mantém o log do pipeline legível ("fora do registry ativo,
+ * 2. O upsert no registry é obrigatório: `whatsapp_sessions.restaurant_id` tem
+ *    FK para o registry. Além disso, o passo 8b do message-processor
+ *    re-hidrata `session.restaurant` a partir do registry, e ter a linha lá mantém o log do pipeline legível ("fora do registry ativo,
  *    mas existe no config — segue (demo)") em vez de um aviso órfão.
  *
- * ── CORREÇÃO DE UMA PREMISSA MINHA QUE ERA FALSA
+ * ── A FK NÃO LIMPA A SESSÃO DE UM DEMO EXPIRADO
  *
- * Eu havia escrito aqui que `whatsapp_sessions.restaurant_id` tem FK para
- * `restaurant_registry` com `ON DELETE SET NULL`, e que portanto a limpeza de
- * sessão órfã acontecia de graça quando o cron apagasse o demo expirado.
- *
- * Isso veio de uma consulta feita no projeto Supabase ERRADO. Sondei produção
- * (insert com restaurant_id inexistente → HTTP 201, aceito): **não existe FK**.
- * Logo não existe SET NULL, e a limpeza NÃO é automática — ela foi implementada
- * à mão no passo 8b-bis do message-processor. Sem isso, a sessão seguiria
+ * Em produção, `whatsapp_sessions.restaurant_id` tem FK para
+ * `restaurant_registry` com `ON DELETE SET NULL`: apagar a linha do registry
+ * solta a sessão. Mas o cron de demos expirados apaga a linha de
+ * `restaurant_config`, não a do registry, então a FK não dispara. A limpeza é
+ * feita no passo 8b-bis do message-processor. Sem isso, a sessão seguiria
  * apontando para um id morto e o dono conversaria com um prompt genérico
  * pensando que era a IA dele.
  */
@@ -146,7 +143,7 @@ async function vincularTelefoneAoDemo({ telefone, demoId, nome, idioma }) {
 }
 
 async function gravarVinculo({ telefone, demoId, nome, idioma, scope, boundConversationId }) {
-  // ── Manter o demo no registry é deliberado, não uma exigência de FK.
+  // ── Manter o demo no registry é exigência da FK de whatsapp_sessions.
   //    INATIVO o mantém fora de todo roteamento automático. ──
   const reg = await registerTestRestaurant(demoId, {
     restaurant_name: nome || 'Demo',

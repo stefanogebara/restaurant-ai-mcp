@@ -284,13 +284,15 @@ async function syncKnowledge(config, attempt, save, signal) {
 
 // The database step never replaces a row (ON CONFLICT DO NOTHING). The inactive row
 // that a WhatsApp test leaves behind would keep the restaurant unreachable, so it
-// goes first. A row with its own WhatsApp number was not left by a test: support decides.
+// goes first. Only that row has no plan: registerTestRestaurant never sets one, and
+// the database step always does. Any other inactive row was turned off: support decides.
 async function clearInactiveRegistry(restaurantId) {
   const registry = () => supabaseAdmin.from('restaurant_registry');
-  const row = await checked(registry().select('is_active,whatsapp_phone_number_id').eq('id', restaurantId).maybeSingle());
+  const row = await checked(registry().select('is_active,plan_name,whatsapp_phone_number_id').eq('id', restaurantId).maybeSingle());
   if (!row || row.is_active) return;
-  if (row.whatsapp_phone_number_id) throw new Error('Inactive registry row has its own number');
-  await checked(registry().delete().eq('id', restaurantId).eq('is_active', false).is('whatsapp_phone_number_id', null));
+  if (row.plan_name != null || row.whatsapp_phone_number_id != null) throw new Error('Inactive registry row was not left by a test');
+  await checked(registry().delete().eq('id', restaurantId).eq('is_active', false)
+    .is('plan_name', null).is('whatsapp_phone_number_id', null));
 }
 
 async function runSetupStep(config, step) {

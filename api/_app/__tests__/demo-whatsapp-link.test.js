@@ -10,7 +10,7 @@
  * silencioso e caro, no cliente que paga.
  *
  * Desenho verificado contra o banco:
- *  - whatsapp_sessions.restaurant_id NÃO tem FK para restaurant_registry;
+ *  - whatsapp_sessions.restaurant_id tem FK para restaurant_registry (ON DELETE SET NULL);
  *  - `is_active: false` mantém o demo fora de getAllActiveRestaurants(), logo
  *    fora do seletor e do auto-assign;
  *  - quando o demo expira, o processador limpa explicitamente a sessão órfã.
@@ -118,20 +118,9 @@ test('não promete vínculo de demo quando o número Meta já pertence a restaur
   expect(mockUpsert).not.toHaveBeenCalled();
 });
 
-describe('a premissa que eu errei — documentada para não voltar', () => {
-  test('o vínculo NÃO depende de FK: o upsert no registry é deliberado, não obrigatório', () => {
-    // Sondei produção com um insert de restaurant_id inexistente em
-    // whatsapp_sessions: HTTP 201, aceito. NÃO existe FK para
-    // restaurant_registry, logo não existe ON DELETE SET NULL, logo a limpeza
-    // de sessão órfã NÃO é automática — está no passo 8b-bis do
-    // message-processor. Este teste existe para que a leitura do módulo não
-    // recaia na premissa errada.
-    const src = require('fs').readFileSync(
-      require('path').join(__dirname, '..', '_lib', 'demo-whatsapp-link.js'), 'utf8'
-    );
-    expect(src).toMatch(/não existe FK/i);
-    expect(src).not.toMatch(/ON DELETE SET NULL.*acontecia de graça/i);
-  });
+test('o registry é gravado antes da sessão: a FK de whatsapp_sessions exige a linha', async () => {
+  await vincularTelefoneAoDemo(DEMO);
+  expect(mockUpsert.mock.invocationCallOrder[0]).toBeLessThan(mockSetRestaurant.mock.invocationCallOrder[0]);
 });
 
 describe('falhas deixam rastro e não fingem sucesso', () => {

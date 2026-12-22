@@ -8,6 +8,7 @@ const mockTable = (name) => {
   let op = 'read';
   const run = () => {
     if (mockDb.fail === `${name}:${op}`) return { data: null, error: { message: 'down' } };
+    if (op === 'delete') mockDb.beforeDelete?.();
     const hit = mockDb[name].filter((row) => filters.every((f) => f(row)));
     if (op === 'delete') mockDb[name] = mockDb[name].filter((row) => !hit.includes(row));
     return { data: hit, error: null };
@@ -42,7 +43,7 @@ const LEFTOVER = { id: 'casa', restaurant_name: 'Demo', is_active: false, whatsa
 beforeEach(() => {
   mockRpc.mockClear();
   Object.assign(mockDb, {
-    fail: null, tables: [], subscriptions: [{ id: 's', restaurant_id: 'casa', price_id: 'free' }], restaurant_registry: [],
+    fail: null, beforeDelete: null, tables: [], subscriptions: [{ id: 's', restaurant_id: 'casa', price_id: 'free' }], restaurant_registry: [],
     onboarding_setup_steps: ['whatsapp_registry', 'voice_agent', 'knowledge_base', 'subscription'].map((name) => ({ restaurant_id: 'casa', step: name, state: 'ok' })),
   });
 });
@@ -64,6 +65,22 @@ test.each([['inactive', [LEFTOVER]], ['missing', []]])('row %s, with a journal t
 test('a step that is still pending keeps its own state', async () => {
   mockDb.onboarding_setup_steps[0].state = 'pending';
   expect(await step()).toEqual({ status: 'pending', retry: true });
+});
+
+// The database step always writes a plan; the WhatsApp test never does.
+test('an inactive row with a plan was turned off by support: not deleted, and the step says failed', async () => {
+  const off = { ...LEFTOVER, plan_name: 'growth' };
+  mockDb.restaurant_registry = [off];
+  expect(await runSetupStep(config, 'whatsapp_registry')).toEqual({ status: 'failed' });
+  expect(mockDb.restaurant_registry).toEqual([off]);
+  expect(mockRpc).not.toHaveBeenCalled();
+});
+
+test('the row gets a plan between the read and the delete: the delete does not match it', async () => {
+  mockDb.restaurant_registry = [{ ...LEFTOVER }];
+  mockDb.beforeDelete = () => { mockDb.restaurant_registry[0].plan_name = 'growth'; };
+  await runSetupStep(config, 'whatsapp_registry');
+  expect(mockDb.restaurant_registry).toEqual([{ ...LEFTOVER, plan_name: 'growth' }]);
 });
 
 test('an active row, and one with its own WhatsApp number, are never deleted', async () => {
