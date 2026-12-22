@@ -171,6 +171,7 @@ const ALLOW = {
   '_crons/manager-briefings.js': 'briefing to the manager; runs only when manager_whatsapp_verified is true (set by a logged-in owner), so a test visitor cannot trigger it',
   '_crons/monitor-meta-token-expiry.js': 'alert to the platform owner phone about the platform token; no restaurant involved',
   '_lib/briefing-sender.js': 'delivers manager briefings; its callers only use verified manager phones',
+  '_services/briefingDelivery.js': 'e-mails the manager a briefing WhatsApp did not deliver; only rows sent by manager-briefings.js, which requires manager_whatsapp_verified',
   '_services/pdfReportService.js': 'report to the manager phone; report-pdf.js requires manager_whatsapp_verified and a logged-in owner',
   'manager-whatsapp.js': 'answers the verified manager who wrote in (lookup by manager_whatsapp_verified), not a guest path',
   'manager-whatsapp-verify.js': 'verification code to the manager phone being verified',

@@ -184,7 +184,7 @@ module.exports = async (req, res) => {
               logger.info(`Skipping duplicate morning briefing for ${config.restaurant_name}`);
               continue;
             }
-            await sendBriefing(config.manager_phone, message, 'text', config.id);
+            await sendBriefing(config.manager_phone, message, 'text', config.id, 'morning');
             sent++;
             logger.info(`Sent ${isNewRestaurant ? 'onboarding' : 'quiet-day'} briefing: ${config.restaurant_name}`);
             continue;
@@ -245,7 +245,8 @@ module.exports = async (req, res) => {
           config.manager_phone,
           briefing,
           config.notification_preferences?.briefing_channel || 'text',
-          config.id
+          config.id,
+          briefingType
         );
 
         // Send weekly chart via WhatsApp (morning briefing only)

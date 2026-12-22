@@ -1,6 +1,7 @@
 const { sendWhatsAppMessage, sendWhatsAppAudioMessage } = require('./whatsapp-sender');
 const { supabaseAdmin } = require('./supabase');
 const { createSecureLogger } = require('./secure-logger');
+const { beginBriefingDelivery, markBriefingAccepted, failBriefingDelivery } = require('../_services/briefingDelivery');
 
 const logger = createSecureLogger('briefing-sender');
 
@@ -57,16 +58,40 @@ function stripMarkdownForTTS(md) {
  * @param {string} text - Briefing text
  * @param {'text'|'voice_note'|'phone_call'} channel
  * @param {string} restaurantId
+ * @param {string} [briefingType] - Tipo já registrado por tryLogBriefingSent.
+ *   Com ele, a entrega fica registrada e a falha do WhatsApp vira e-mail.
  */
-async function sendBriefing(phone, text, channel, restaurantId) {
+async function sendBriefing(phone, text, channel, restaurantId, briefingType) {
+  const delivery = await beginBriefingDelivery(restaurantId, briefingType, text);
+  let result;
+  try {
+    result = await sendByChannel(phone, text, channel, restaurantId, delivery);
+  } catch (err) {
+    if (delivery && await failBriefingDelivery(delivery.id, { message: err.message })) return { success: true, emailed: true };
+    throw err;
+  }
+  if (result?.success === false) {
+    const emailed = delivery
+      ? await failBriefingDelivery(delivery.id, { code: result.code ?? null, message: result.error || null })
+      : false;
+    if (!emailed) logger.error('Briefing não entregue por nenhum canal', { restaurantId, error: result.error });
+    return { ...result, emailed };
+  }
+  await markBriefingAccepted(delivery, result?.messageId);
+  return result;
+}
+
+async function sendByChannel(phone, text, channel, restaurantId, delivery) {
+  // O id viaja com a mensagem para o recibo do webhook achar este briefing.
+  const extra = delivery ? [{ callbackData: delivery.callbackData }] : [];
   if (channel === 'text' || !channel) {
-    return sendWhatsAppMessage(phone, text);
+    return sendWhatsAppMessage(phone, text, ...extra);
   }
   try {
     if (channel === 'phone_call') return await sendPhoneCall(phone, text);
-    if (channel === 'voice_note') return await sendVoiceNote(phone, text, restaurantId);
+    if (channel === 'voice_note') return await sendVoiceNote(phone, text, restaurantId, extra);
     // Unknown channel — fall through to text.
-    return sendWhatsAppMessage(phone, text);
+    return sendWhatsAppMessage(phone, text, ...extra);
   } catch (channelErr) {
     // Channel-specific delivery failed. Log loudly so ops can see the
     // pattern (e.g. ElevenLabs outage), then degrade to plain text so
@@ -76,7 +101,7 @@ async function sendBriefing(phone, text, channel, restaurantId) {
       restaurantId,
       error: channelErr?.message,
     });
-    return sendWhatsAppMessage(phone, text);
+    return sendWhatsAppMessage(phone, text, ...extra);
   }
 }
 
@@ -92,7 +117,7 @@ async function sendPhoneCall(phone, text) {
   });
 }
 
-async function sendVoiceNote(phone, text, restaurantId) {
+async function sendVoiceNote(phone, text, restaurantId, extra = []) {
   // Strip markdown — TTS was reading '**' as 'asterisk asterisk' and '-' as 'dash'.
   const cleanText = stripMarkdownForTTS(text);
   // 1. Generate MP3 via ElevenLabs multilingual model (monolingual_v1 is English-only
@@ -133,7 +158,10 @@ async function sendVoiceNote(phone, text, restaurantId) {
   if (urlError) throw new Error(`Signed URL failed: ${urlError.message}`);
 
   // 4. Send as WhatsApp audio message
-  await sendWhatsAppAudioMessage(phone, data.signedUrl);
+  const result = await sendWhatsAppAudioMessage(phone, data.signedUrl, ...extra);
+  // O envio não lança quando a Meta recusa: sem isto o plano B em texto nunca rodava.
+  if (result?.success === false) throw new Error(`WhatsApp audio failed: ${result.error}`);
+  return result;
 }
 
 /**

@@ -1,7 +1,9 @@
 const { Readable } = require('stream');
 const mockReceipt = jest.fn(async () => {});
+const mockBriefing = jest.fn(async () => {});
 const mockVerify = jest.fn(async () => true);
 jest.mock('../_services/reservationWhatsAppDelivery', () => ({applyConfirmationReceipt: (...a) => mockReceipt(...a)}));
+jest.mock('../_services/briefingDelivery', () => ({applyBriefingReceipt: (...a) => mockBriefing(...a)}));
 jest.mock('../_services/campaignService', () => ({updateDeliveryStatus: jest.fn(async()=>{})}));
 jest.mock('../_services/whatsappTestMessageService', () => ({updateWhatsAppTestMessageStatus: jest.fn(async()=>{})}));
 jest.mock('../_lib/channels/meta-adapter', () => ({MetaAdapter: jest.fn(()=>({verifySignature:(...a)=>mockVerify(...a)}))}));
@@ -20,4 +22,8 @@ test('invalid signatures cannot advance delivery',async()=>{
 });
 test('database failure asks Meta to retry rather than losing the receipt',async()=>{
  mockReceipt.mockRejectedValueOnce(new Error('DB unavailable'));const res=response();await handler(request({entry:[{changes:[change('a')]}]}),res);expect(res.status).toHaveBeenCalledWith(503);
+});
+test('hands every signed status to the briefing tracker too',async()=>{
+ await handler(request({entry:[{changes:[change('a')]},{changes:[change('b')]}]}),response());
+ expect(mockBriefing.mock.calls.map(c=>c[0].id)).toEqual(['a','b']);
 });

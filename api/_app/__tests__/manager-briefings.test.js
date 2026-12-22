@@ -77,7 +77,7 @@ it('sends end-of-day briefing to opted-in restaurants via sendBriefing', async (
 
   await briefings(req, res);
 
-  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'text', 'rest-1');
+  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'text', 'rest-1', 'end_of_day');
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ sent: 1 }));
 });
 
@@ -90,7 +90,7 @@ it('uses voice_note channel when briefing_channel is voice_note', async () => {
   const res = mockRes();
   await briefings(req, res);
 
-  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'voice_note', 'rest-1');
+  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'voice_note', 'rest-1', 'end_of_day');
 });
 
 it('defaults to text channel when briefing_channel is not set', async () => {
@@ -102,7 +102,7 @@ it('defaults to text channel when briefing_channel is not set', async () => {
   const res = mockRes();
   await briefings(req, res);
 
-  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'text', 'rest-1');
+  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'text', 'rest-1', 'end_of_day');
 });
 
 it('skips restaurants without end_of_day_briefing preference', async () => {
@@ -143,7 +143,7 @@ it('sends morning briefing to opted-in restaurants', async () => {
   expect(runManagerAgent).toHaveBeenCalledWith(
     'rest-1', expect.any(String), 'whatsapp', expect.objectContaining({ skipQuota: true })
   );
-  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'phone_call', 'rest-1');
+  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'phone_call', 'rest-1', 'morning');
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ sent: 1 }));
 });
 

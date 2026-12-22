@@ -96,7 +96,8 @@ async function sendViaMeta(to, message, options = {}) {
         recipient_type: 'individual',
         to,
         type: 'text',
-        text: { body: message }
+        text: { body: message },
+        ...(options.callbackData ? { biz_opaque_callback_data: options.callbackData } : {})
       })
     });
 
@@ -347,7 +348,7 @@ async function sendNewBookingAlertWhatsApp(ownerPhone, details) {
  * @param {string} audioUrl - Publicly accessible audio URL (e.g. Supabase signed URL)
  * @returns {{ success: boolean, messageId?: string, error?: string }}
  */
-async function sendWhatsAppAudioMessage(to, audioUrl) {
+async function sendWhatsAppAudioMessage(to, audioUrl, options = {}) {
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
 
@@ -368,7 +369,8 @@ async function sendWhatsAppAudioMessage(to, audioUrl) {
         recipient_type: 'individual',
         to,
         type: 'audio',
-        audio: { link: audioUrl }
+        audio: { link: audioUrl },
+        ...(options.callbackData ? { biz_opaque_callback_data: options.callbackData } : {})
       })
     });
 

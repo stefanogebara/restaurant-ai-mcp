@@ -248,6 +248,49 @@ async function sendTrialEndingEmail({ customerEmail, trialEndsAt }) {
 }
 
 /**
+ * Manager briefing that WhatsApp did not deliver.
+ */
+async function sendBriefingEmail({ to, text, restaurantName, briefingType, language }) {
+  const resend = getResendClient();
+  if (!resend) { logger.warn('RESEND_API_KEY not set, skipping briefing email'); return { sent: false, reason: 'no_api_key' }; }
+
+  const copyByLanguage = {
+    pt: { morning: 'Resumo da manhã', end_of_day: 'Resumo do dia', why: 'O WhatsApp não entregou este resumo no seu celular. Mande qualquer mensagem para o número da Seatable no WhatsApp para voltar a receber por lá: ele só entrega até 24 horas depois da sua última mensagem.' },
+    es: { morning: 'Resumen de la mañana', end_of_day: 'Resumen del día', why: 'WhatsApp no entregó este resumen en tu móvil. Envía cualquier mensaje al número de Seatable en WhatsApp para volver a recibirlo allí: solo entrega hasta 24 horas después de tu último mensaje.' },
+    en: { morning: 'Morning briefing', end_of_day: 'End-of-day briefing', why: 'WhatsApp did not deliver this briefing to your phone. Send any message to the Seatable number on WhatsApp to receive it there again: it only delivers within 24 hours of your last message.' },
+  };
+  const lang = String(language || 'pt').split('-')[0].toLowerCase();
+  const copy = copyByLanguage[lang] || copyByLanguage.pt;
+  const title = copy[briefingType] || copy.end_of_day;
+
+  try {
+    const { error } = await resend.emails.send({
+      from: FROM_ADDRESS,
+      to,
+      subject: restaurantName ? `${title} — ${restaurantName}` : title,
+      html: wrapEmailHtml(`
+        <div style="background: #FAFAF9; border: 1px solid #E7E5E4; border-radius: 16px; padding: 32px; margin-bottom: 24px;">
+          <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #1C1917; margin: 0 0 16px 0;">
+            ${title}
+          </h2>
+          <p style="color: #57534E; margin: 0; font-size: 15px; line-height: 1.6; white-space: pre-line;">${he(text)}</p>
+        </div>
+        <p style="color: #78716C; font-size: 13px; text-align: center; margin: 0;">${copy.why}</p>
+      `, lang),
+    });
+    if (error) {
+      logger.error('Failed to send briefing email:', error.message || JSON.stringify(error));
+      return { sent: false, reason: error.message || 'resend_error' };
+    }
+    logger.info('Briefing email sent to:', to);
+    return { sent: true };
+  } catch (err) {
+    logger.error('Failed to send briefing email:', err.message);
+    return { sent: false, reason: err.message };
+  }
+}
+
+/**
  * Send a retention campaign email
  */
 async function sendRetentionCampaignEmail({ customerEmail, customerName, message, campaignType, language }) {
@@ -831,6 +874,7 @@ module.exports = {
   sendPaymentFailedEmail,
   sendTrialEndingEmail,
   sendRetentionCampaignEmail,
+  sendBriefingEmail,
   sendReservationConfirmationEmail,
   sendNewBookingAlertEmail,
   sendReservationCancellationEmail,

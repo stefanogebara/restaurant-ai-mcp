@@ -22,6 +22,7 @@ const { setWebhookCors } = require('./_lib/cors');
 const { updateDeliveryStatus } = require('./_services/campaignService');
 const { updateWhatsAppTestMessageStatus } = require('./_services/whatsappTestMessageService');
 const { applyConfirmationReceipt } = require('./_services/reservationWhatsAppDelivery');
+const { applyBriefingReceipt } = require('./_services/briefingDelivery');
 const { MetaAdapter } = require('./_lib/channels/meta-adapter');
 const { processMessage } = require('./_lib/channels/message-processor');
 
@@ -67,6 +68,7 @@ async function handlePost(req, res) {
       for (const change of entry.changes || []) {
         for (const status of change.value?.statuses || []) {
           await applyConfirmationReceipt(status, change.value.metadata);
+          await applyBriefingReceipt(status);
         }
       }
     }

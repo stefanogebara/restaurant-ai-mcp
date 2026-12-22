@@ -9,6 +9,7 @@ const ALLOWED_PREF_KEYS = new Set([
   'morning_briefing',
   'end_of_day_briefing',
   'briefing_channel',
+  'briefing_email',
   'alert_low_covers',
   'alert_high_noshows',
   'alert_late_cancellations',
@@ -70,6 +71,12 @@ async function handlePatch(req, res) {
     }
     if ('weekly_report_day' in updates && !isValidWeeklyReportDay(updates.weekly_report_day)) {
       return res.status(400).json({ error: 'weekly_report_day must be integer 0-6' });
+    }
+
+    // null apaga: o briefing volta a usar o e-mail do restaurante.
+    if ('briefing_email' in updates && updates.briefing_email !== null
+      && !(typeof updates.briefing_email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(updates.briefing_email))) {
+      return res.status(400).json({ error: 'briefing_email must be a valid email' });
     }
 
     // Read existing preferences
