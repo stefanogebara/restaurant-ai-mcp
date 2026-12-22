@@ -9,4 +9,12 @@ const normalizePhone = value => {
     ? digits.slice(0, 4) + digits.slice(5) : digits;
 };
 
-module.exports = { normalizePhone };
+// The digits under which one phone may reach us: a Brazilian mobile with and
+// without the ninth digit, any other number only as it is.
+const phoneForms = value => {
+  const digits = String(value || '').replace(/\D/g, '');
+  const withNinth = /^55[1-9][0-9][0-9]{8}$/.test(digits) ? `${digits.slice(0, 4)}9${digits.slice(4)}` : digits;
+  return [...new Set([digits, normalizePhone(digits), withNinth])];
+};
+
+module.exports = { normalizePhone, phoneForms };

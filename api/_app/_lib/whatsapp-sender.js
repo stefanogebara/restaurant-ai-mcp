@@ -198,7 +198,7 @@ async function sendWhatsAppMessage(to, message, options = {}) {
  * @param {string} [options.phoneNumberId] - Override the Meta sender number id
  *   (e.g. the prospecting number). Defaults to WHATSAPP_PHONE_NUMBER_ID.
  * @param {string} [options.callbackData] - Opaque correlation echoed in Meta status callbacks.
- * @returns {{ success: boolean, messageId?: string, error?: string }}
+ * @returns {{ success: boolean, messageId?: string, waId?: string, error?: string }}
  */
 async function sendTemplateMessage(to, templateName, languageCode = 'en', bodyParameters = [], options = {}) {
   const phoneNumberId = resolvePhoneNumberId(options);
@@ -254,7 +254,9 @@ async function sendTemplateMessage(to, templateName, languageCode = 'en', bodyPa
     }
 
     logger.info(`Template '${templateName}' sent to ${to}, messageId: ${data.messages?.[0]?.id}`);
-    return { success: true, messageId: data.messages?.[0]?.id };
+    // The id under which this person's messages arrive. A Brazilian mobile may lose its ninth digit in it.
+    const waId = data.contacts?.[0]?.wa_id;
+    return { success: true, messageId: data.messages?.[0]?.id, ...(waId ? { waId } : {}) };
   } catch (error) {
     // AMBÍGUO, não "falhou". Aqui a requisição partiu e a resposta não voltou
     // (timeout, rede, função morrendo). A Meta pode ter entregue a mensagem —

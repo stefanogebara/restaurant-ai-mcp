@@ -48,6 +48,7 @@ const {
 } = require('./_lib/whatsapp-meta-templates');
 const { vincularTelefoneAoDemo, sessaoLigadaAoDemo } = require('./_lib/demo-whatsapp-link');
 const { samePhone } = require('./_lib/test-mode');
+const { normalizePhone } = require('./_lib/normalize-phone');
 
 const logger = createSecureLogger('DemoWhatsAppTest');
 
@@ -133,7 +134,8 @@ module.exports = async function handler(req, res) {
   if (restaurant_id !== undefined && restaurant_id !== null && restaurant_id !== demo.id) return naoEncontrado();
 
   // ── 2. Defesas, da que protege terceiros para a que protege o bolso ──
-  const porNumero = await checkRateLimit(`wa-test-phone:${telefone}`, 'demo_wa_test_phone');
+  // Com e sem o nono dígito é o mesmo celular: um limite só.
+  const porNumero = await checkRateLimit(`wa-test-phone:${normalizePhone(telefone)}`, 'demo_wa_test_phone');
   if (!porNumero.allowed) {
     // Não revela se o número já foi usado por OUTRA pessoa: isso transformaria
     // o endpoint num oráculo de "este telefone já testou o produto?".
@@ -314,8 +316,10 @@ module.exports = async function handler(req, res) {
   //      não terá diálogo de volta. Falhar aqui não pode desfazer o envio. ──
   let dialogo = false;
   if (restaurante_do_demo) {
+    // As respostas chegam pelo wa_id, que pode vir sem o nono dígito: a sessão fica
+    // nele. Um wa_id de outro número é ignorado. O demo guarda o número digitado.
     const r = await vincularTelefoneAoDemo({
-      telefone,
+      telefone: samePhone(resultado.waId, telefone) ? resultado.waId : telefone,
       demoId: restaurante_do_demo.id,
       nome,
       idioma,

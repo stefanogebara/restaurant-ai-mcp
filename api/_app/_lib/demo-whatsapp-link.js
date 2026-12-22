@@ -43,6 +43,7 @@ const { supabaseAdmin } = require('./supabase');
 const { isTestRestaurant, confirmStillTest } = require('./test-mode');
 const { registerTestRestaurant, removeInactiveRestaurant, getAllActiveRestaurants } = require('./restaurant-registry');
 const { getOrCreateSession, getSessionByPhone, setSessionRestaurant, unbindDemoSession } = require('./whatsapp-sessions');
+const { phoneForms } = require('./normalize-phone');
 const { inboundIdentity, resolveReceiver, demoConversationId } = require('./channels/receiver-identity');
 
 const logger = createSecureLogger('DemoWhatsAppLink');
@@ -74,7 +75,7 @@ async function desfazerVinculo(demoId, sessaoId, conversationId) {
 
 /**
  * @param {Object} p
- * @param {string} p.telefone      E.164 sem '+'
+ * @param {string} p.telefone      E.164 sem '+', como as mensagens dele chegam (wa_id, se a Meta o deu)
  * @param {string} p.demoId        restaurant_config.id do demo
  * @param {string} p.nome          nome do restaurante (para o registry)
  * @param {string} [p.idioma]
@@ -178,7 +179,8 @@ async function gravarVinculo({ telefone, demoId, nome, idioma, scope, boundConve
  * A resposta deste telefone chegaria HOJE a este demo? Só lê: não cria, não
  * renova e não move sessão. A validade é a de `getSessionByPhone`; a marca da
  * conversa é a mesma que o message-processor exige para atender um demo.
- * Qualquer dúvida (ou erro de leitura) é não.
+ * Sem envio não se sabe o wa_id: olha o número com e sem o nono dígito, e toda
+ * sessão viva dele tem de ser deste demo. Qualquer dúvida (ou erro de leitura) é não.
  */
 async function sessaoLigadaAoDemo(telefone, demoId) {
   try {
@@ -186,9 +188,10 @@ async function sessaoLigadaAoDemo(telefone, demoId) {
     if (!scope || !demoId) return false;
     const route = resolveReceiver(scope, await getAllActiveRestaurants({ fresh: true }));
     if (!route || route.restaurant?.whatsapp_phone_number_id) return false;
-    const sessao = await getSessionByPhone(telefone, scope, { strict: true });
-    return sessao?.restaurant_id === demoId &&
-      sessao.conversation_id === demoConversationId(demoId, route);
+    const sessoes = (await Promise.all(phoneForms(telefone).map((forma) =>
+      getSessionByPhone(forma, scope, { strict: true })))).filter(Boolean);
+    return sessoes.length > 0 && sessoes.every((sessao) => sessao.restaurant_id === demoId &&
+      sessao.conversation_id === demoConversationId(demoId, route));
   } catch (err) {
     logger.warn('Não foi possível ler a sessão do demo', { erro: err?.message || String(err) });
     return false;

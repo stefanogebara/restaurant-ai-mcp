@@ -60,6 +60,12 @@ jest.mock('../_lib/supabase', () => ({
 jest.mock('../_lib/central-supabase', () => ({ isCentralConfigured: () => true, centralSupabase: { from: (name) => mockTable(name) } }));
 jest.mock('../_lib/rate-limit', () => ({
   acquireProcessingLock: jest.fn(async () => true), releaseProcessingLock: jest.fn(async () => {}),
+  checkRateLimit: (...a) => mockLimit(...a), getClientId: () => 'ip',
+}));
+const mockLimit = jest.fn(async () => ({ allowed: true }));
+jest.mock('../_lib/whatsapp-meta-templates', () => ({
+  fetchApprovedMetaTestTemplates: async () => [{}], isTemplateTranslationMissing: () => false,
+  buildMetaTemplateAttempts: () => [{ templateName: 't', language: 'pt_BR', bodyParameters: [] }],
 }));
 const mockAI = jest.fn(async () => 'answer of the assistant');
 jest.mock('../_services/whatsapp/conversation', () => ({ processWithAI: (...a) => mockAI(...a), cleanHistoryForStorage: (m) => m }));
@@ -71,6 +77,7 @@ jest.mock('../_services/surveyReplyHandler', () => ({ handleSurveyReply: jest.fn
 jest.mock('../_services/memoryExtractor', () => ({ extractMemoriesFromWhatsApp: jest.fn(async () => null) }));
 jest.mock('../_lib/whatsapp-interactions', () => ({ simulateTypingDelay: jest.fn(async () => null) }));
 
+const demoSend = require('../demo-send-whatsapp');
 const { processMessage } = require('../_lib/channels/message-processor');
 const { inboundIdentity, resolveReceiver, demoConversationId } = require('../_lib/channels/receiver-identity');
 const testMode = require('../_lib/test-mode');
@@ -234,5 +241,85 @@ describe('a normal message stays a normal message', () => {
     expect(require('../_services/campaignService').handleOptOut).toHaveBeenCalled();
     expect(codeReads()).toEqual([]);
     expect(mockAI).not.toHaveBeenCalled();
+  });
+});
+
+describe('the number under which Meta delivers the messages of the visitor (wa_id)', () => {
+  const TOKEN = 'aaaaaaaa-1111-4111-8111-111111111111';
+  const WITH_9 = '5531987654321';
+  const WITHOUT_9 = '553187654321';
+  const realFetch = global.fetch;
+  afterEach(() => { global.fetch = realFetch; });
+  const ask = async (phone, waId) => {
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ messages: [{ id: 'wamid.t' }], ...(waId ? { contacts: [{ input: phone, wa_id: waId }] } : {}) }) }));
+    const res = { setHeader() {}, status(code) { this.code = code; return this; }, json(body) { this.body = body; return this; }, end() { return this; } };
+    await demoSend({ method: 'POST', headers: {}, body: { phone, token: TOKEN } }, res);
+    return res;
+  };
+  const sessionPhones = () => mockDb.whatsapp_sessions.map((row) => row.sender_phone);
+  beforeEach(() => {
+    process.env.WHATSAPP_ACCESS_TOKEN = 'test-token';
+    Object.assign(demoRow(), {
+      demo_token: TOKEN, scraped_data: {}, demo_test_phone: null, demo_test_phone_verified_at: null,
+      demo_keep_owner: null, demo_keep_code: null,
+    });
+  });
+
+  test.each([
+    ['typed with the 9, delivered without it', WITH_9, WITHOUT_9],
+    ['typed without the 9, delivered with it', WITHOUT_9, WITH_9],
+    ['the same number', WITH_9, WITH_9],
+  ])('%s: the code verifies the phone, which stays as typed', async (_name, typed, waId) => {
+    const { code, body } = await ask(typed, waId);
+    expect([code, body.data.can_reply]).toEqual([200, true]);
+    expect(sessionPhones()).toEqual([`+${waId}`]);
+    expect(demoRow().demo_test_phone).toBe(typed);
+    const channel = adapter();
+    expect(await processMessage(channel, message(body.data.code, { from: waId }))).toMatchObject({ handled: true, skipped: 'test_phone_verified' });
+    expect(demoRow()).toMatchObject({ demo_test_phone: typed, demo_test_code: null, demo_test_phone_verified_at: expect.any(String) });
+    expect(channel.sendInteractiveList).not.toHaveBeenCalled();
+  });
+
+  test.each([['another number', '5521999990000'], ['no wa_id', null]])('%s: the typed number is linked, as before', async (_name, waId) => {
+    const { body } = await ask(WITH_9, waId);
+    expect(sessionPhones()).toEqual([`+${WITH_9}`]);
+    expect(await processMessage(adapter(), message(body.data.code, { from: WITH_9 }))).toMatchObject({ skipped: 'test_phone_verified' });
+  });
+
+  test('a session of a real restaurant under the wa_id is not taken', async () => {
+    mockDb.whatsapp_sessions = [session('house-a', { demo: false, phone: WITHOUT_9 })];
+    const before = structuredClone(mockDb.whatsapp_sessions);
+    expect((await ask(WITH_9, WITHOUT_9)).body.data.can_reply).toBe(false);
+    expect(mockDb.whatsapp_sessions).toEqual(before);
+  });
+
+  test('kept by the owner during the link: the session under the wa_id is released', async () => {
+    let done = false;
+    mockDb.fail = (name, q) => {
+      if (name === 'whatsapp_sessions' && q.op === 'update' && !done) { done = true; demoRow().is_demo = false; }
+      return false;
+    };
+    expect((await ask(WITH_9, WITHOUT_9)).body.data.can_reply).toBe(false);
+    expect(mockDb.whatsapp_sessions.filter((row) => row.restaurant_id === DEMO)).toEqual([]);
+  });
+
+  test.each([[WITH_9, WITHOUT_9], [WITHOUT_9, WITH_9]])('hourly limit: both forms share it, and either gets the code back (%s, %s)', async (typed, other) => {
+    const { body } = await ask(typed, other);
+    const key = mockLimit.mock.calls[0][0];
+    for (const phone of [typed, other]) {
+      mockLimit.mockClear();
+      mockLimit.mockResolvedValueOnce({ allowed: false, message: 'wait', resetSeconds: 9 });
+      const again = await ask(phone, other);
+      expect(mockLimit.mock.calls[0][0]).toBe(key);
+      expect([again.code, again.body.data]).toEqual([429, { code: body.data.code }]);
+      expect(global.fetch).not.toHaveBeenCalled();
+    }
+  });
+
+  test('hourly limit: one form still points here, the other to another restaurant: no code back', async () => {
+    await ask(WITH_9, WITHOUT_9);
+    mockDb.whatsapp_sessions.push({ ...session('house-a', { demo: false, phone: WITH_9 }), id: 'session-2' });
+    mockLimit.mockResolvedValueOnce({ allowed: false, message: 'wait', resetSeconds: 9 });
+    expect((await ask(WITH_9, WITHOUT_9)).body.data).toBeUndefined();
   });
 });

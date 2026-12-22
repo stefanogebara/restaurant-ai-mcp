@@ -152,6 +152,14 @@ describe('sendTemplateMessage', () => {
     expect(result.error).toMatch(/not configured/i);
   });
 
+  test('returns the id under which the messages of that person arrive, only when Meta sends it', async () => {
+    const reply = (extra) => { global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: 'm' }], ...extra }) }); };
+    reply({ contacts: [{ input: '5531987654321', wa_id: '553187654321' }] });
+    expect(await sendTemplateMessage('5531987654321', 't')).toEqual({ success: true, messageId: 'm', waId: '553187654321' });
+    reply({});
+    expect(await sendTemplateMessage('5531987654321', 't')).toEqual({ success: true, messageId: 'm' });
+  });
+
   test('sends template with correct payload', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
