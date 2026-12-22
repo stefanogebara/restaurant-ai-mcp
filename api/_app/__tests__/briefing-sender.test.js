@@ -10,6 +10,10 @@ jest.mock('../_lib/whatsapp-sender', () => ({
   sendWhatsAppAudioMessage: (...a) => mockSendWhatsAppAudio(...a),
 }));
 
+// A entrega de verdade tem o próprio teste; aqui só interessa o que é enviado.
+var mockDeliver = jest.fn(({ send }) => send({ callbackData: 'manager:x' }));
+jest.mock('../_services/managerMessageDelivery', () => ({ deliverToManager: (...a) => mockDeliver(...a) }));
+
 jest.mock('twilio', () =>
   jest.fn().mockImplementation(() => ({
     calls: { create: (...a) => mockCallsCreate(...a) },
@@ -37,7 +41,7 @@ beforeEach(() => {
 
 it('text channel calls sendWhatsAppMessage', async () => {
   await sendBriefing('+15551234567', 'Good morning!', 'text', 'rest-1');
-  expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Good morning!');
+  expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Good morning!', { callbackData: 'manager:x' });
   expect(mockSendWhatsAppAudio).not.toHaveBeenCalled();
   expect(mockCallsCreate).not.toHaveBeenCalled();
 });
@@ -78,12 +82,12 @@ it('voice_note channel calls ElevenLabs, uploads to storage, sends audio', async
     expect.objectContaining({ contentType: 'audio/mpeg', upsert: true })
   );
   expect(storageChain.createSignedUrl).toHaveBeenCalledWith('rest-1-briefing.mp3', 3600);
-  expect(mockSendWhatsAppAudio).toHaveBeenCalledWith('+15551234567', 'https://signed.url/audio.mp3');
+  expect(mockSendWhatsAppAudio).toHaveBeenCalledWith('+15551234567', 'https://signed.url/audio.mp3', { callbackData: 'manager:x' });
 });
 
 it('defaults to text channel when channel is unknown', async () => {
   await sendBriefing('+15551234567', 'Hello!', 'unknown_channel', 'rest-1');
-  expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Hello!');
+  expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Hello!', { callbackData: 'manager:x' });
 });
 
 // ---------------------------------------------------------------------------
@@ -113,7 +117,7 @@ describe('channel fallback to text when delivery fails', () => {
     });
     await sendBriefing('+15551234567', 'Daily briefing.', 'voice_note', 'rest-1');
     expect(mockSendWhatsAppAudio).not.toHaveBeenCalled();
-    expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Daily briefing.');
+    expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Daily briefing.', { callbackData: 'manager:x' });
   });
 
   it('falls back to text when Supabase Storage upload rejects', async () => {
@@ -127,13 +131,13 @@ describe('channel fallback to text when delivery fails', () => {
     });
     await sendBriefing('+15551234567', 'Daily briefing.', 'voice_note', 'rest-1');
     expect(mockSendWhatsAppAudio).not.toHaveBeenCalled();
-    expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Daily briefing.');
+    expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Daily briefing.', { callbackData: 'manager:x' });
   });
 
   it('falls back to text when Twilio phone_call throws', async () => {
     mockCallsCreate.mockRejectedValueOnce(new Error('Twilio: account suspended'));
     await sendBriefing('+15551234567', 'Daily briefing.', 'phone_call', 'rest-1');
-    expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Daily briefing.');
+    expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Daily briefing.', { callbackData: 'manager:x' });
   });
 
   it('does NOT fallback if the text channel itself fails (no infinite loop)', async () => {
@@ -145,4 +149,16 @@ describe('channel fallback to text when delivery fails', () => {
       .rejects.toThrow(/rate-limited/);
     expect(mockSendWhatsApp).toHaveBeenCalledTimes(1);
   });
+});
+
+it('sends the text version when Meta refuses the voice note at once', async () => {
+  mockElevenLabsFetch.mockResolvedValue({ ok: true, arrayBuffer: jest.fn().mockResolvedValue(new ArrayBuffer(4)) });
+  mockStorageFrom.mockReturnValue({
+    upload: jest.fn().mockResolvedValue({ error: null }),
+    createSignedUrl: jest.fn().mockResolvedValue({ data: { signedUrl: 'https://signed.url/a.mp3' }, error: null }),
+  });
+  mockSendWhatsAppAudio.mockResolvedValueOnce({ success: false, error: 'refused' });
+  await sendBriefing('+15551234567', 'Resumo.', 'voice_note', 'rest-1', 'end_of_day');
+  expect(mockSendWhatsApp).toHaveBeenCalledWith('+15551234567', 'Resumo.', { callbackData: 'manager:x' });
+  expect(mockDeliver).toHaveBeenCalledWith(expect.objectContaining({ kind: 'end_of_day', body: 'Resumo.' }));
 });

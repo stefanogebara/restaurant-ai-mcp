@@ -9,6 +9,7 @@ const ALLOWED_PREF_KEYS = new Set([
   'morning_briefing',
   'end_of_day_briefing',
   'briefing_channel',
+  'briefing_email',
   'alert_low_covers',
   'alert_high_noshows',
   'alert_late_cancellations',
@@ -70,6 +71,14 @@ async function handlePatch(req, res) {
     }
     if ('weekly_report_day' in updates && !isValidWeeklyReportDay(updates.weekly_report_day)) {
       return res.status(400).json({ error: 'weekly_report_day must be integer 0-6' });
+    }
+
+    if ('briefing_email' in updates) {
+      const email = String(updates.briefing_email ?? '').trim();
+      if (email && !(email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+        return res.status(400).json({ error: 'briefing_email must be a valid e-mail address' });
+      }
+      updates.briefing_email = email;
     }
 
     // Read existing preferences

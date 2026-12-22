@@ -46,6 +46,14 @@ describe('ManagerNotificationsPanel', () => {
     expect(screen.getByRole('radio', { name: 'Phone Call' })).toBeInTheDocument();
   });
 
+  it('saves the backup email for undelivered messages', async () => {
+    setupMocks({});
+    render(<ManagerNotificationsPanel />);
+    await userEvent.type(screen.getByLabelText('Backup email'), 'dono@exemplo.com');
+    await userEvent.click(screen.getByRole('button', { name: /save/i }));
+    expect(mockMutate).toHaveBeenCalledWith({ briefing_email: 'dono@exemplo.com' }, expect.anything());
+  });
+
   it('defaults to text channel when no preference saved', () => {
     setupMocks({});
     render(<ManagerNotificationsPanel />);

@@ -1680,6 +1680,8 @@
     "notificationsSaved": "Notification preferences saved",
     "notificationsSaveFailed": "Failed to save preferences",
     "dailyBriefingDelivery": "Daily briefing delivery",
+    "briefingEmailLabel": "Backup email",
+    "briefingEmailDesc": "If WhatsApp does not deliver a briefing or alert, it goes to this email.",
     "channelText": "Text Message",
     "channelTextDesc": "WhatsApp text (default)",
     "channelVoiceNote": "Voice Note",

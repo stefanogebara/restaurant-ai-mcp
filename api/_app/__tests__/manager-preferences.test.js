@@ -102,3 +102,10 @@ it('returns 405 for DELETE', async () => {
   await managerPrefs(req, res);
   expect(res.status).toHaveBeenCalledWith(405);
 });
+
+it('returns 400 when the backup e-mail is not an address', async () => {
+  const req = { method: 'PATCH', headers: { authorization: 'Bearer tok' }, body: { briefing_email: 'dono@' } };
+  const res = mockRes();
+  await managerPrefs(req, res);
+  expect(res.status).toHaveBeenCalledWith(400);
+});

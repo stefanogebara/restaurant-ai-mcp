@@ -1,4 +1,5 @@
 const { sendWhatsAppMessage, sendWhatsAppAudioMessage } = require('./whatsapp-sender');
+const { deliverToManager } = require('../_services/managerMessageDelivery');
 const { supabaseAdmin } = require('./supabase');
 const { createSecureLogger } = require('./secure-logger');
 
@@ -44,40 +45,43 @@ function stripMarkdownForTTS(md) {
 /**
  * Send a manager briefing via the channel specified in notification_preferences.
  *
- * Channel fallback: voice_note and phone_call can fail in ways the text
- * channel can't (ElevenLabs down, Supabase Storage upload reject, Twilio
- * call decline, signed URL minted past TTL...). The previous version
- * propagated those failures up to the cron, which had no try-catch, so
- * the manager got NOTHING — not even a degraded text version of the
- * briefing they were waiting for. Now we catch any non-text channel
- * failure and re-send via plain WhatsApp text. The owner gets the
- * briefing content; the channel preference just degrades for that send.
+ * Três degraus, para o gerente nunca ficar sem o conteúdo:
+ *   1. o canal escolhido (áudio, ligação ou texto);
+ *   2. texto no WhatsApp, se o canal falhou OU foi recusado na hora;
+ *   3. e-mail, se o WhatsApp recusou ou avisou depois que não entregou
+ *      (_services/managerMessageDelivery.js).
  *
  * @param {string} phone - E.164 phone number
  * @param {string} text - Briefing text
  * @param {'text'|'voice_note'|'phone_call'} channel
  * @param {string} restaurantId
+ * @param {string} [kind] - morning | end_of_day
+ * @returns {Promise<{success: boolean, emailed?: boolean}>}
  */
-async function sendBriefing(phone, text, channel, restaurantId) {
-  if (channel === 'text' || !channel) {
-    return sendWhatsAppMessage(phone, text);
+async function sendBriefing(phone, text, channel, restaurantId, kind = 'briefing') {
+  if (channel === 'phone_call') {
+    try {
+      await sendPhoneCall(phone, text);
+      return { success: true, emailed: false };
+    } catch (err) {
+      logger.warn('briefing channel delivery failed, falling back to text', { channel, restaurantId, error: err?.message });
+    }
   }
-  try {
-    if (channel === 'phone_call') return await sendPhoneCall(phone, text);
-    if (channel === 'voice_note') return await sendVoiceNote(phone, text, restaurantId);
-    // Unknown channel — fall through to text.
-    return sendWhatsAppMessage(phone, text);
-  } catch (channelErr) {
-    // Channel-specific delivery failed. Log loudly so ops can see the
-    // pattern (e.g. ElevenLabs outage), then degrade to plain text so
-    // the manager doesn't miss the briefing entirely.
-    logger.warn('briefing channel delivery failed, falling back to text', {
-      channel,
-      restaurantId,
-      error: channelErr?.message,
-    });
-    return sendWhatsAppMessage(phone, text);
-  }
+
+  return deliverToManager({
+    restaurantId,
+    kind,
+    body: text,
+    send: async (options) => {
+      if (channel === 'voice_note') {
+        const reason = await sendVoiceNote(phone, text, restaurantId, options)
+          .then(result => (result?.success ? result : { error: result?.error }), err => ({ error: err?.message }));
+        if (reason.success) return reason;
+        logger.warn('briefing channel delivery failed, falling back to text', { channel, restaurantId, error: reason.error });
+      }
+      return sendWhatsAppMessage(phone, text, options);
+    },
+  });
 }
 
 async function sendPhoneCall(phone, text) {
@@ -92,7 +96,7 @@ async function sendPhoneCall(phone, text) {
   });
 }
 
-async function sendVoiceNote(phone, text, restaurantId) {
+async function sendVoiceNote(phone, text, restaurantId, options) {
   // Strip markdown — TTS was reading '**' as 'asterisk asterisk' and '-' as 'dash'.
   const cleanText = stripMarkdownForTTS(text);
   // 1. Generate MP3 via ElevenLabs multilingual model (monolingual_v1 is English-only
@@ -133,7 +137,7 @@ async function sendVoiceNote(phone, text, restaurantId) {
   if (urlError) throw new Error(`Signed URL failed: ${urlError.message}`);
 
   // 4. Send as WhatsApp audio message
-  await sendWhatsAppAudioMessage(phone, data.signedUrl);
+  return sendWhatsAppAudioMessage(phone, data.signedUrl, options);
 }
 
 /**

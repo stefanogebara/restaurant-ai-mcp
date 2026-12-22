@@ -5,6 +5,8 @@ export interface NotificationPreferences {
   morning_briefing?: boolean;
   end_of_day_briefing?: boolean;
   briefing_channel?: 'text' | 'voice_note' | 'phone_call';
+  /** Recebe o que o WhatsApp não entregar. */
+  briefing_email?: string;
   alert_low_covers?: boolean;
   alert_high_noshows?: boolean;
   alert_late_cancellations?: boolean;

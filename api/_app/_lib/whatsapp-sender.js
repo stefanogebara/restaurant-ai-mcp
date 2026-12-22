@@ -96,7 +96,8 @@ async function sendViaMeta(to, message, options = {}) {
         recipient_type: 'individual',
         to,
         type: 'text',
-        text: { body: message }
+        text: { body: message },
+        ...(options.callbackData ? { biz_opaque_callback_data: options.callbackData } : {})
       })
     });
 
@@ -345,9 +346,11 @@ async function sendNewBookingAlertWhatsApp(ownerPhone, details) {
  *
  * @param {string} to - Recipient phone number (e.g. +5511999999999)
  * @param {string} audioUrl - Publicly accessible audio URL (e.g. Supabase signed URL)
+ * @param {object} [options]
+ * @param {string} [options.callbackData] - Opaque correlation echoed in Meta status callbacks.
  * @returns {{ success: boolean, messageId?: string, error?: string }}
  */
-async function sendWhatsAppAudioMessage(to, audioUrl) {
+async function sendWhatsAppAudioMessage(to, audioUrl, options = {}) {
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
   const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
 
@@ -368,7 +371,8 @@ async function sendWhatsAppAudioMessage(to, audioUrl) {
         recipient_type: 'individual',
         to,
         type: 'audio',
-        audio: { link: audioUrl }
+        audio: { link: audioUrl },
+        ...(options.callbackData ? { biz_opaque_callback_data: options.callbackData } : {})
       })
     });
 
@@ -376,7 +380,7 @@ async function sendWhatsAppAudioMessage(to, audioUrl) {
 
     if (!response.ok) {
       logger.error('WhatsApp audio send error:', { status: response.status, data: JSON.stringify(data) });
-      return { success: false, error: data.error?.message || 'Failed to send audio' };
+      return { success: false, error: data.error?.message || 'Failed to send audio', code: data.error?.code };
     }
 
     logger.info(`WhatsApp audio sent to ${to}, msgId=${data.messages?.[0]?.id}`);

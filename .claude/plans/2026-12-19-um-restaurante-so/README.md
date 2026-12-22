@@ -137,7 +137,7 @@ Faults found and fixed on the way:
 - A test restaurant is seeded with a generic English greeting. The demo call now uses the restaurant's name in its language (#410).
 - ElevenLabs removed the `elevenlabs` speech-recognition provider on 21/12/2026 and refuses an agent update that sends it. Fixed in #411 for the test agent and for new restaurant agents.
 
-Known limit: a literal `Authorization` header is shown in plain text in the ElevenLabs call history. A workspace secret (`secret_id`) would hide it.
+The tool secret lives in an ElevenLabs workspace secret (`seatable_test_tool_authorization`, value `Bearer <secret>`), and each tool header holds only `{ "secret_id": ... }` (#412). Checked 21/12/2026 on a live call: the tool authenticates, and the call history shows the header as "REDACTED". ElevenLabs sends the stored value unchanged, so the stored value keeps the `Bearer ` prefix. Test conversations from before #412 (21/12, 13:15 to 14:40 UTC) still show the header value in their history.
 
 ### 5.6 No message leaves a test to a stranger
 
@@ -223,6 +223,8 @@ Plan 1 (phases 0, 1 and 2) is built on branches `claude/um-restaurante-parte-a` 
 - **5.6, who is "not the visitor".** The rule also covers messages to the restaurant's "owner" contact, because in a test restaurant that contact is not the visitor's. A phone is verified by its first text reply that is not an opt-out word (STOP, PARAR, UNSUBSCRIBE) and not another keyword. The WhatsApp test now requires the demo's link token.
 - **5.7, usage.** "No usage is tracked in test mode" is best effort: billing for real restaurants starts at once and never waits for the test-mode lookup. The promotion step must also delete, for that restaurant: usage rows, web and WhatsApp chat sessions with their history, and guest memories from test conversations.
 - **When the check itself fails** (a database error), the message is not sent, nothing is marked as a test, and jobs that keep a queue try again later.
+
+**Plan 2** (`plano-2-fases-3-6.md`, phases 3 to 6) was written on 21 December 2026 and waits for Stefano's approval. It proposes an answer to open decisions 1 and 5 (the voice part) below, and lists the tables whose test data a promotion deletes (section 5.7).
 
 **Open decisions for Stefano**
 

@@ -22,7 +22,7 @@ var mockSupabaseAdmin = {
   from: jest.fn().mockImplementation(() => mockFromChain()),
   schema: jest.fn().mockReturnValue({ from: mockSchemaFrom }),
 };
-var mockSendBriefing = jest.fn().mockResolvedValue(undefined);
+var mockSendBriefing = jest.fn().mockResolvedValue({ success: true, emailed: false });
 var mockGetVIPsForToday = jest.fn().mockResolvedValue([]);
 
 const briefings = require('../_crons/manager-briefings');
@@ -77,7 +77,7 @@ it('sends end-of-day briefing to opted-in restaurants via sendBriefing', async (
 
   await briefings(req, res);
 
-  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'text', 'rest-1');
+  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'text', 'rest-1', 'end_of_day');
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ sent: 1 }));
 });
 
@@ -90,7 +90,7 @@ it('uses voice_note channel when briefing_channel is voice_note', async () => {
   const res = mockRes();
   await briefings(req, res);
 
-  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'voice_note', 'rest-1');
+  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'voice_note', 'rest-1', 'end_of_day');
 });
 
 it('defaults to text channel when briefing_channel is not set', async () => {
@@ -102,7 +102,7 @@ it('defaults to text channel when briefing_channel is not set', async () => {
   const res = mockRes();
   await briefings(req, res);
 
-  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'text', 'rest-1');
+  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'text', 'rest-1', 'end_of_day');
 });
 
 it('skips restaurants without end_of_day_briefing preference', async () => {
@@ -143,7 +143,7 @@ it('sends morning briefing to opted-in restaurants', async () => {
   expect(runManagerAgent).toHaveBeenCalledWith(
     'rest-1', expect.any(String), 'whatsapp', expect.objectContaining({ skipQuota: true })
   );
-  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'phone_call', 'rest-1');
+  expect(mockSendBriefing).toHaveBeenCalledWith('+15551234567', expect.any(String), 'phone_call', 'rest-1', 'morning');
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ sent: 1 }));
 });
 
@@ -179,4 +179,14 @@ it('uses base morning prompt when no VIPs today', async () => {
   const { runManagerAgent } = require('../_lib/manager-agent');
   const [[, promptArg]] = runManagerAgent.mock.calls;
   expect(promptArg).not.toContain('[VIP GUESTS TODAY]');
+});
+
+it('does not count a briefing that reached the manager on no channel', async () => {
+  mockSendBriefing.mockResolvedValueOnce({ success: false, emailed: false });
+  mockSchemaFrom.mockReturnValue(mockChain([
+    { id: 'rest-1', manager_phone: '+15551234567', manager_whatsapp_verified: true, notification_preferences: { end_of_day_briefing: true } },
+  ]));
+  const res = mockRes();
+  await briefings({ method: 'GET', headers: { authorization: `Bearer ${process.env.CRON_SECRET}` }, query: { type: 'end_of_day' } }, res);
+  expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ sent: 0, total: 1 }));
 });
