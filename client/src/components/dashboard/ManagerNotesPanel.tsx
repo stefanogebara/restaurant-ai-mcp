@@ -47,7 +47,7 @@ export default function ManagerNotesPanel() {
     <div className="glass-card p-5">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-[11px] font-semibold tracking-[0.2em] uppercase text-[#1C1917]">
+          <h3 className="text-[11px] tracking-[0.2em] uppercase text-[#1C1917]">
             {t('dashboard.managerNotes.title')}
           </h3>
           <p className="text-xs text-muted-stone mt-0.5">{t('dashboard.managerNotes.subtitle')}</p>

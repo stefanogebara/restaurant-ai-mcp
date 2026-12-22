@@ -85,18 +85,20 @@ function renderPage({ title, meta, body, canonical, lang = 'en', jsonLd, ctaLabe
   <meta property="og:description" content="${escapeHtml(meta)}" />
   <meta property="og:type" content="website" />
   ${jsonLdTags}
+  <link rel="stylesheet" href="/fonts/coconat.css">
+  <link rel="stylesheet" href="/fonts/geist.css">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; margin: 0; background: #fafaf9; color: #1c1917; }
+    body { font-family: 'Helvetica Neue', 'Geist', Helvetica, Arial, system-ui, sans-serif; margin: 0; background: #fafaf9; color: #1c1917; }
     nav { padding: 1.5rem 4rem; border-bottom: 1px solid #e7e5e4; display: flex; justify-content: space-between; align-items: center; }
-    .logo { font-size: 1.5rem; font-weight: 600; text-decoration: none; color: #1c1917; }
+    .logo { font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-size: 1.5rem; font-weight: 400; letter-spacing: -0.02em; text-decoration: none; color: #1c1917; }
     .logo span { color: #7c2d2d; }
     .cta-btn { padding: 0.625rem 1.5rem; background: #7c2d2d; color: #fff; border-radius: 9999px; text-decoration: none; font-size: 0.875rem; font-weight: 600; }
     .cta-btn:hover { background: #6b2525; }
     main { max-width: 900px; margin: 0 auto; padding: 4rem 2rem 6rem; }
-    h1 { font-size: 2.5rem; font-weight: 700; line-height: 1.2; margin-bottom: 1rem; }
+    h1 { font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-size: 2.5rem; font-weight: 400; letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 1rem; }
     .lead { font-size: 1.125rem; color: #57534e; margin-bottom: 3rem; line-height: 1.7; }
-    h2 { font-size: 1.5rem; font-weight: 600; margin: 2.5rem 0 1rem; }
+    h2 { font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-size: 1.5rem; font-weight: 400; letter-spacing: -0.02em; margin: 2.5rem 0 1rem; }
     h3 { font-size: 1.15rem; font-weight: 600; margin: 1.75rem 0 0.5rem; }
     p { line-height: 1.8; color: #44403c; margin-bottom: 1rem; }
     main a { color: #7c2d2d; }

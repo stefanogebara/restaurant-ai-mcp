@@ -99,7 +99,7 @@ export default function CalculatorSliders({ inputs, onChange }: Props) {
 
   return (
     <div className="glass-panel p-6 sm:p-8 space-y-6">
-      <h2 className="text-lg font-semibold text-deep-charcoal">
+      <h2 className="text-lg text-deep-charcoal">
         {t('calculator.inputs.title', 'Dados do seu restaurante')}
       </h2>
 

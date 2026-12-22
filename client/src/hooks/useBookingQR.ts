@@ -44,7 +44,7 @@ export function useBookingQR(slug: string) {
     const doc = printWindow.document;
     const style = doc.createElement('style');
     style.textContent = [
-      'body { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; margin:0; font-family:Inter,system-ui,sans-serif; }',
+      'body { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100vh; margin:0; font-family:"Helvetica Neue",Geist,Helvetica,Arial,system-ui,sans-serif; }',
       'img { max-width:300px; margin-bottom:16px; }',
       'p { font-size:14px; color:#666; margin:4px 0; }',
       'h2 { font-size:18px; color:#1C1917; margin-bottom:8px; }',

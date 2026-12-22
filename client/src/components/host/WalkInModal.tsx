@@ -76,7 +76,7 @@ export default function WalkInModal({ isOpen, onClose, onSuccess, availableTable
     >
       <div role="dialog" aria-modal="true" aria-label="Walk-in seating" className="glass-modal p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-2xl font-bold text-deep-charcoal">
+          <h2 className="text-2xl text-deep-charcoal">
             {step === 1 ? t('dashboard.walkIn.addCustomer') : t('dashboard.walkIn.selectTable')}
           </h2>
           <button

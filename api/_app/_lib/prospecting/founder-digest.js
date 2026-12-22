@@ -168,8 +168,8 @@ function buildFounderDigestEmail({ leads = [], nowMs = Date.now(), profile = get
     : '';
 
   const html = `
-    <div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:600px;margin:0 auto;padding:32px 20px;">
-      <h1 style="font-size:22px;color:#1C1917;margin:0 0 4px;">Sua fila de fechamento — ${esc(dateLabel)}</h1>
+    <div style="font-family:'Helvetica Neue','Geist',Helvetica,Arial,system-ui,sans-serif;max-width:600px;margin:0 auto;padding:32px 20px;">
+      <h1 style="font-family:'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-0.02em;font-size:22px;color:#1C1917;margin:0 0 4px;">Sua fila de fechamento — ${esc(dateLabel)}</h1>
       <p style="color:#57534E;font-size:15px;line-height:1.5;margin:0 0 20px;">
         ${count === 1 ? '1 restaurante levantou a mão' : `${count} restaurantes levantaram a mão`} e estão esperando você.
         Toque em <strong>Abrir no WhatsApp</strong> — a mensagem de fechamento já vai pronta, é só enviar.

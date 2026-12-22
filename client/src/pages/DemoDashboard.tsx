@@ -269,7 +269,7 @@ export default function DemoDashboard() {
             <div className="w-12 h-12 rounded-2xl bg-burgundy/10 flex items-center justify-center mx-auto mb-4">
               <ThiingsIcon name="globe" pxSize={24} className="text-burgundy" />
             </div>
-            <h3 className="text-lg font-bold text-deep-charcoal mb-1">
+            <h3 className="text-lg text-deep-charcoal mb-1">
               {t.langPopupTitle}
             </h3>
             <p className="text-sm text-stone-gray mb-5">
@@ -661,7 +661,7 @@ export default function DemoDashboard() {
             <div className="w-14 h-14 rounded-2xl bg-burgundy/10 flex items-center justify-center mx-auto mb-4">
               <ThiingsIcon name="star" pxSize={28} className="text-burgundy" />
             </div>
-            <h3 className="text-lg font-bold text-deep-charcoal mb-2">
+            <h3 className="text-lg text-deep-charcoal mb-2">
               {t.exitTitle}
             </h3>
             <p className="text-sm text-stone-gray mb-6 leading-relaxed">
@@ -718,7 +718,7 @@ export default function DemoDashboard() {
             className="glass-modal p-6 max-w-md w-full"
           >
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-bold text-deep-charcoal">{t.walkInTitle}</h2>
+              <h2 className="text-lg text-deep-charcoal">{t.walkInTitle}</h2>
               <button
                 type="button"
                 onClick={() => setShowWalkInModal(false)}

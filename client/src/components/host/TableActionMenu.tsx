@@ -67,7 +67,7 @@ export default function TableActionMenu({ table, onClose }: TableActionMenuProps
         <div className="px-6 py-5 border-b border-glass-border-dark">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xl font-bold text-deep-charcoal">Table {table.table_number}</h3>
+              <h3 className="text-xl text-deep-charcoal">Table {table.table_number}</h3>
               <p className="text-sm text-stone-gray mt-1">
                 {table.capacity} seats • {table.location}
               </p>

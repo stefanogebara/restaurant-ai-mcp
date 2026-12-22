@@ -92,7 +92,7 @@ export default function ConnectWhatsAppNumberPanel() {
 
       {!isLoading && !erroLeitura && assistedNew && (
         <div role="status">
-          <h2 className="text-base font-medium text-deep-charcoal">{copy.assistedTitle}</h2>
+          <h2 className="text-base text-deep-charcoal">{copy.assistedTitle}</h2>
           <p className="mt-2 text-sm text-muted-stone max-w-xl">{copy.assistedIntro}</p>
           <p className="mt-2 text-sm text-muted-stone max-w-xl">{copy.assistedBody}</p>
           <a href="mailto:hello@seatable.one" className="inline-block mt-4 text-sm text-burgundy underline underline-offset-4">{copy.support}</a>

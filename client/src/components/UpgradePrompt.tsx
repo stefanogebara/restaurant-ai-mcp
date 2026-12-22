@@ -61,7 +61,7 @@ export default function UpgradePrompt({
       </motion.div>
 
       {/* Heading */}
-      <h3 className={`${headingSizes[size]} font-bold mb-2 text-deep-charcoal`}>
+      <h3 className={`${headingSizes[size]} mb-2 text-deep-charcoal`}>
         Upgrade Required
       </h3>
 

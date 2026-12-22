@@ -62,7 +62,7 @@
       '  display:inline-flex;align-items:center;gap:8px;',
       '  background:' + color + ';color:#fff;border:none;',
       '  border-radius:9999px;padding:12px 24px;',
-      '  font-family:Inter,system-ui,-apple-system,sans-serif;',
+      '  font-family:"Helvetica Neue","Geist",Helvetica,Arial,system-ui,sans-serif;',
       '  font-size:14px;font-weight:600;line-height:1;',
       '  cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.25);',
       '  transition:transform 0.2s,box-shadow 0.2s;',

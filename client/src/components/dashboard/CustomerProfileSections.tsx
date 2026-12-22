@@ -28,7 +28,7 @@ const SEATING_PRESETS = [
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h3 className="text-[11px] font-semibold text-muted-stone uppercase tracking-[0.12em] mb-2">
+      <h3 className="text-[11px] text-muted-stone uppercase tracking-[0.12em] mb-2">
         {title}
       </h3>
       {children}

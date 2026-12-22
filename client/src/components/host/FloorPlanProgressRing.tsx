@@ -32,7 +32,7 @@ export default function FloorPlanProgressRing({ cx, cy, radius, party }: Progres
         transform={`rotate(-90 ${cx} ${cy})`} />
       <text x={cx} y={cy - radius - 5} textAnchor="middle"
         fontSize={9} fontWeight={600} fill={ringColor}
-        fontFamily="Inter,-apple-system,sans-serif">
+        fontFamily="'Helvetica Neue',Geist,Helvetica,Arial,system-ui,sans-serif">
         {party.isOverdue
           ? `+${formatTime(Math.abs(party.timeRemaining))} ${t('floorPlan.over', 'over')}`
           : formatTime(party.timeElapsed)}

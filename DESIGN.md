@@ -35,12 +35,23 @@ Inspired by TwinMe's dark glass system, adapted for light mode to preserve Seata
 
 ### Typography
 
-- **Body**: DM Sans (Inter fallback)
-- **Headings (`font-serif`)**: Instrument Serif — weight 400 ONLY. The font
-  ships no bold; `font-synthesis: none` in index.css blocks faux-bold, so
-  `font-bold` on serif headings intentionally renders the light 400 face.
-  Reference pairing: just-br.com (DM Sans body + Instrument Serif display).
-- **Code / mono**: JetBrains Mono
+Since 21 Dec 2026 Seatable uses the same fonts as Presence. Every font goes through
+three variables in `client/src/index.css`; Tailwind's `font-sans`, `font-serif` and
+`font-mono` only point at them. Never write a font name anywhere else:
+`client/src/test/__tests__/fontesPresence.test.ts` fails if one comes back.
+
+- **Body (`--font-body`, `font-sans`)**: Helvetica Neue, the system font, never served.
+  Where a device has none (Android, Windows) the body is Geist, served from
+  `client/public/fonts/`. Geist comes before Helvetica and Arial because Android maps
+  those two names to Roboto.
+- **Headings (`--font-display`, `font-serif`)**: Coconat (SIL OFL, served from
+  `client/public/fonts/`), served in the same three cuts as Presence: Regular 400,
+  Demi 500 and Bold 700. Titles stay at 400. No `h1`–`h6` and no `font-serif`
+  element carries a weight class (`font-medium`, `font-semibold`, `font-bold`…), and
+  the base heading rule fixes weight 400 so a title never inherits a bold parent.
+  The guard test fails on a weight class in a title. Coconat has no italic, and
+  `font-synthesis: none` keeps `italic` on a title upright, so do not use it there.
+- **Code / mono (`--font-mono`, `font-mono`)**: Geist Mono.
 - **Section headings**: `text-4xl sm:text-[48px]` (36 px mobile, 48 px desktop)
 - **Subtitles**: `text-lg` (18 px)
 - **Body**: `text-sm` (14 px) or `text-base` (16 px)
@@ -194,7 +205,7 @@ Instagram-first; the layout system carries over to LinkedIn / Twitter cards by c
 ### Layout system
 
 - **Aspect**: Square 1:1
-- **Typography**: Instrument Serif (headlines), DM Sans (body)
+- **Typography**: Coconat (headlines), Helvetica Neue with Geist (body)
 - **Brand marks**:
   - `S.` logo with burgundy dot — **top-left**
   - `seatable.one` watermark — **bottom-right**
@@ -248,7 +259,7 @@ When shipping a new UI surface, design asset, or social post, check:
 - [ ] **Prediction is `ocre`, never burgundy.** Anything the model produced — weekly forecast, customer DNA, ML ROI, confidence bars — carries `ocre-600`. It used to be `violet` because "AI = purple" is an industry convention this brand never adopted. Burgundy is out of bounds: spending the action colour on a forecast is deviation #1 wearing another name
 - [ ] Icons are inline stroke SVG (`ThiingsIcon`), never emoji or a text glyph — emoji doesn't inherit `currentColor` and renders differently per OS. Emoji is allowed only as *illustration* (a low-opacity watermark), never as an icon
 - [ ] Section labels use the one token: `text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone`
-- [ ] No `font-bold` on `font-serif` — Instrument Serif ships only weight 400 and `font-synthesis` is blocked, so it renders nothing and only misstates the intent
+- [ ] No weight class (`font-medium`, `font-semibold`, `font-bold`) on a title or `font-serif` — titles stay at Coconat 400; the guard test fails otherwise
 - [ ] WCAG contrast met (use the WebAIM Contrast Checker for borderline cases)
 - [ ] Page background is `#FAFAF9`, never pure `#FFFFFF`
 - [ ] No mixed font sizes within the same hierarchy level
@@ -277,10 +288,10 @@ plataforma. Três princípios, nesta ordem:
 2. **Espaçamento faz o trabalho da borda.** Seções: `mb-12 sm:mb-20`; faixas
    de métricas: `py-7 sm:py-9` entre fios de tinta; listas: linhas com
    `py-4` + divisores hairline. Nunca compensar falta de caixa com borda.
-3. **Tipografia padronizada (o "body" do Manager AI):** corpo em DM Sans
+3. **Tipografia padronizada (o "body" do Manager AI):** corpo em Helvetica Neue (Geist onde não há)
    `text-[15px]` sobre o canvas; rótulos uppercase 11–12 px `tracking-[0.14em]`
-   em muted-stone; números de destaque e títulos de página em Instrument
-   Serif 400 (30–38 px para métricas, `text-3xl sm:text-4xl` para h1) —
+   em muted-stone; números de destaque e títulos de página em Coconat
+   400 (30–38 px para métricas, `text-3xl sm:text-4xl` para h1) —
    nunca `font-bold` no serif (a fonte não tem bold; o synthesis está
    bloqueado). Nada de `stone-*` cru: tokens `deep-charcoal` / `muted-stone`.
 
@@ -326,8 +337,8 @@ independentes, o que os torna o material de revisão de qualquer tela nova:
    esmeralda positivo, âmbar pendente, vermelho erro.
 2. **Cor fria num sistema quente.** `violet` no passo de depósito, os cinzas
    azulados do Tailwind como hex cru, `blue` em ícones.
-3. **`font-bold` no serif.** Instrument Serif não tem bold e o
-   `font-synthesis` está bloqueado — nunca renderizou nada.
+3. **Peso em título.** Títulos ficam na Coconat 400. A Demi e a Bold existem,
+   mas nenhum título leva classe de peso — o guarda de teste falha.
 4. **Emoji no lugar de ícone.** Não herda cor, muda de forma a cada sistema
    operacional.
 
@@ -352,7 +363,7 @@ sobre quem ocupa qual mesa até que horas.
 ## Camada fotográfica das páginas públicas (2026-12-20)
 
 A página inicial (`client/src/landing/glass/`) estreou uma camada nova por cima do
-Liquid Glass v2: foto e filme escuros, quentes, com títulos em Instrument Serif
+Liquid Glass v2: foto e filme escuros, quentes, com títulos em Coconat
 direto sobre a imagem e vidro de verdade (WebGL) só nos objetos. Ela vale para as
 páginas que o visitante vê antes de entrar, não para o painel.
 

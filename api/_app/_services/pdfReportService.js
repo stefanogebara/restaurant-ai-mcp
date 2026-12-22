@@ -125,11 +125,11 @@ async function generateWeeklyReportHTML(restaurantId, language = 'pt-BR', reques
 
   return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">
 <title>${copy.title} — ${name}</title><style>
-@page{size:A4;margin:18mm}*{box-sizing:border-box}body{font:14px/1.5 Arial,sans-serif;color:#292421;background:#FAFAF9}
-h1{font:normal 30px Georgia,serif;margin:0}h2{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:#706A65;margin:32px 0 12px}
-header{border-bottom:1px solid #DCD6D0;padding-bottom:18px}header p{margin:5px 0;color:#706A65}.brand{font-weight:700;letter-spacing:.08em}
+@page{size:A4;margin:18mm}*{box-sizing:border-box}body{font:14px/1.5 'Helvetica Neue','Geist',Helvetica,Arial,system-ui,sans-serif;color:#292421;background:#FAFAF9}
+h1{font:normal 400 30px 'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif;letter-spacing:-.02em;margin:0}h2{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:#706A65;margin:32px 0 12px}
+header{border-bottom:1px solid #DCD6D0;padding-bottom:18px}header p{margin:5px 0;color:#706A65}.brand{font:normal 400 18px 'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif;letter-spacing:-.02em}
 .metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;padding:20px 0}.metric{border-top:1px solid #DCD6D0;padding-top:10px}
-.metric span{display:block;font-size:12px;color:#706A65}.metric strong{font:normal 27px Georgia,serif}
+.metric span{display:block;font-size:12px;color:#706A65}.metric strong{font:normal 400 27px 'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif;letter-spacing:-.02em}
 table{width:100%;border-collapse:collapse}th,td{padding:8px 0;text-align:left;border-bottom:1px solid #E8E2DC}th{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#706A65}
 footer{border-top:1px solid #DCD6D0;padding-top:12px;margin-top:28px;color:#706A65;font-size:11px}
 </style></head><body><header><div class="brand">seatable.</div><h1>${copy.title}</h1>

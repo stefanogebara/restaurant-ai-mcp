@@ -51,7 +51,7 @@ export default function VoiceWidgetSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="font-serif text-3xl sm:text-[44px] font-medium tracking-tight text-white leading-tight mb-3"
+          className="font-serif text-3xl sm:text-[44px] tracking-tight text-white leading-tight mb-3"
         >
           {t('landing.voice.heading', 'Call our AI host')}
         </motion.h2>

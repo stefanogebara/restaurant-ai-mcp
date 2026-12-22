@@ -86,7 +86,7 @@ export default function ConfirmModal({
         className="glass-modal p-6 max-w-sm w-full"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 id="confirm-modal-title" className="text-lg font-bold text-deep-charcoal mb-2">
+        <h3 id="confirm-modal-title" className="text-lg text-deep-charcoal mb-2">
           {title}
         </h3>
         {message && (

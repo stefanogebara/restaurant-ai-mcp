@@ -39,7 +39,7 @@ export default function DepositSettingsPanel() {
 
   return (
     <div className="py-5 border-t border-[#E7E5E4] mt-8">
-      <h3 className="text-[15px] font-semibold text-deep-charcoal mb-1">{t('settings.depositTitle')}</h3>
+      <h3 className="text-[15px] text-deep-charcoal mb-1">{t('settings.depositTitle')}</h3>
       <p className="text-xs text-warm-stone mb-5">
         {t('settings.depositDesc')}
       </p>

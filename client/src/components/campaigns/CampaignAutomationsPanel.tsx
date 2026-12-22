@@ -94,7 +94,7 @@ function AutomationRow({ triggerType, automation, onUpdate, isUpdating }: Automa
     <section className="py-6 border-t border-glass-border-dark">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
-          <h3 className="text-[15px] font-semibold text-deep-charcoal">
+          <h3 className="text-[15px] text-deep-charcoal">
             {t(triggerKey)}
           </h3>
           <p className="text-sm text-stone-gray mt-1">

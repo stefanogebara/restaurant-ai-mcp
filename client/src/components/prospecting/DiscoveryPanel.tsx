@@ -38,7 +38,7 @@ function StepHeader({ n, title, subtitle }: { n: string; title: string; subtitle
     <div className="flex items-start gap-3">
       <span className="w-7 h-7 rounded-full bg-burgundy/10 text-burgundy text-sm font-semibold flex items-center justify-center shrink-0">{n}</span>
       <div>
-        <h2 className="font-medium leading-tight">{title}</h2>
+        <h2 className="leading-tight">{title}</h2>
         <p className="text-xs text-stone-500 mt-0.5">{subtitle}</p>
       </div>
     </div>

@@ -80,7 +80,7 @@ export default function AddTableModal({ onClose, onAdd, nextNumber, locations, a
       >
         <div className="px-6 py-5 border-b border-glass-border-dark flex items-center justify-between">
           <div>
-            <h2 id="add-table-modal-title" className="text-base font-semibold text-deep-charcoal">{t('floorPlan.addTableModal.title')}</h2>
+            <h2 id="add-table-modal-title" className="text-base text-deep-charcoal">{t('floorPlan.addTableModal.title')}</h2>
             <p className="text-xs text-warm-stone mt-0.5">{t('floorPlan.addTableModal.subtitle')}</p>
           </div>
           <button

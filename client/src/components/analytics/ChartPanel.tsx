@@ -22,7 +22,7 @@ export default function ChartPanel({ title, badge, ariaLabel, children }: ChartP
   return (
     <section className="glass-panel overflow-hidden">
       <div className="flex items-center justify-between gap-3 px-6 py-4 border-b hairline">
-        <h3 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">
+        <h3 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">
           {title}
         </h3>
         {badge}

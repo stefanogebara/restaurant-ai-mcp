@@ -64,7 +64,7 @@ export default function NoShowPredictions() {
     <section>
       {/* Cabeçalho: rótulo + prosa direto no canvas, sem caixa */}
       <header className="border-b hairline pb-4">
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">
+        <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">
           {t('analytics.noShowPredictions')}
         </h2>
         <p className="text-[15px] text-muted-stone mt-1.5">

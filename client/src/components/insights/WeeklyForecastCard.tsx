@@ -38,7 +38,7 @@ export default function WeeklyForecastCard() {
           <ThiingsIcon name="calendar" pxSize={16} className="text-ocre-600" />
         </div>
         <div>
-          <h2 className="text-sm font-semibold text-deep-charcoal">{t('insights.customerHealth')}</h2>
+          <h2 className="text-sm text-deep-charcoal">{t('insights.customerHealth')}</h2>
           <p className="text-xs text-warm-stone">{t('insights.loyaltyRetention')}</p>
         </div>
       </div>

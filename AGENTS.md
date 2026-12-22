@@ -18,7 +18,7 @@ A camada vigente é **Liquid Glass v2**, concluída em toda a plataforma em 2026
 **Antes de escrever qualquer tela nova**, leia o checklist do `DESIGN.md`. Quatro desvios reapareceram em *toda* superfície da reforma e são o material de revisão obrigatório:
 1. Cor de ação (burgundy — e seu disfarce, `rose-600`) usada como estado. Estado tem cor própria: esmeralda / âmbar / vermelho.
 2. Cor fria num sistema quente (`violet`, `blue`, `slate`, e os cinzas azulados do Tailwind como hex cru).
-3. `font-bold` em `font-serif` — Instrument Serif não tem bold e `font-synthesis` está bloqueado.
+3. Classe de peso (`font-medium`/`semibold`/`bold`) em título ou `font-serif` — títulos ficam na Coconat 400.
 4. Emoji no lugar de ícone — use `ThiingsIcon`. Emoji só como ilustração.
 
 Três guardas de teste falham se essas decisões forem desfeitas: `paletteConsistency.test.ts` (paleta de mesas), `warmPalette.test.ts` (reserva + onboarding, 83 asserções) e o valor único de `mutedStone` em `utils/colors.ts`.

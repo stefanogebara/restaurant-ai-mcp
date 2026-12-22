@@ -78,7 +78,7 @@ export function RetentionCampaignModal({ isOpen, onClose, customer, onSendCampai
       <div role="dialog" aria-modal="true" aria-labelledby="retention-campaign-title" className="glass-modal max-w-lg w-full mx-4 overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-glass-border-dark">
-          <h2 id="retention-campaign-title" className="text-lg font-semibold text-deep-charcoal">
+          <h2 id="retention-campaign-title" className="text-lg text-deep-charcoal">
             {t('retentionCampaign.title')}
           </h2>
           <button type="button" onClick={onClose} aria-label={t('common.close')} className="p-2 hover:bg-soft-gray rounded-xl transition-colors">
@@ -91,7 +91,7 @@ export function RetentionCampaignModal({ isOpen, onClose, customer, onSendCampai
             <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mx-auto mb-4">
               <ThiingsIcon name="mail" pxSize={32} />
             </div>
-            <h3 className="text-lg font-medium text-deep-charcoal mb-2">{t('retentionCampaign.sent')}</h3>
+            <h3 className="text-lg text-deep-charcoal mb-2">{t('retentionCampaign.sent')}</h3>
             <p className="text-stone-gray">
               {t('retentionCampaign.sentMessage', { name: customerName })}
             </p>

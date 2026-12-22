@@ -124,7 +124,7 @@ export default function TeamPage() {
 
       {can('manageTeam') && (
         <form onSubmit={handleInvite} className="py-5 space-y-4">
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">{t('team.inviteTitle')}</h2>
+          <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">{t('team.inviteTitle')}</h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
             <label htmlFor="team-invite-email" className="sr-only">{t('team.emailPlaceholder')}</label>
             <input

@@ -118,7 +118,7 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
   if (data?.plan_gated) {
     return (
       <div className="p-4" role="status">
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">{t('waitlist.title')}</h2>
+        <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">{t('waitlist.title')}</h2>
         <p className="mt-3 text-sm text-stone-gray">{t('waitlist.planGated')}</p>
         <a href="/subscription/manage" className="inline-flex mt-3 text-sm font-semibold text-burgundy hover:underline">
           {t('waitlist.viewPlans')}
@@ -133,7 +133,7 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
       <div className="p-4 border-b border-glass-border-dark">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">{t('waitlist.title')}</h2>
+            <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">{t('waitlist.title')}</h2>
             <span className="text-[11px] font-semibold bg-soft-gray text-stone-gray px-2.5 py-0.5 rounded-full">
               {activeCount}
             </span>
@@ -324,7 +324,7 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
       {confirmRemove && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="glass-modal p-6 max-w-sm w-full">
-            <h3 className="text-lg font-bold text-deep-charcoal mb-2">{t('waitlist.removeFromWaitlist')}</h3>
+            <h3 className="text-lg text-deep-charcoal mb-2">{t('waitlist.removeFromWaitlist')}</h3>
             <p className="text-sm text-stone-gray mb-6">
               <Trans
                 i18nKey="waitlist.removeConfirm"

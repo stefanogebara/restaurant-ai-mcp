@@ -130,7 +130,7 @@ export default function Step0Search({ onPrefill, onSkip, showHeader = true }: St
   return (
     <div className="space-y-6" data-testid="step0-search">
       {showHeader && <div>
-        <h2 className="text-2xl sm:text-3xl font-semibold text-deep-charcoal mb-2">
+        <h2 className="text-2xl sm:text-3xl text-deep-charcoal mb-2">
           {t('onboarding.step0.title', 'Find your restaurant')}
         </h2>
         <p className="text-sm text-muted-stone">

@@ -841,7 +841,15 @@ async function respondToProspect({ lead, from, text, nowMs = Date.now(), skipPac
       case 'handoff':
         patch.handoff_motivo = acao.motivo || null;
         if (acao.texto) {
-          const r = await enviar(lead.id, from, acao.texto, pace);
+          let r = await enviar(lead.id, from, acao.texto, pace);
+          // Escalou certo, mas o texto foi barrado (caso Bario, medido em
+          // 21/12/2026: "vou encaminhar tudo pro e-mail de compras" em 20 de 20).
+          // O lead não pode ficar no vácuo: sai o aviso padrão, que não afirma
+          // nada. O passo 9b ainda registra o bloqueio no motivo.
+          if (r.blocked) {
+            const { COMPANION_TEXT } = require('./prospect-agent');
+            r = await enviar(lead.id, from, COMPANION_TEXT.handoff, pace);
+          }
           sent = r.sentAny; dryRun = r.dryRun;
         }
         break;
@@ -1121,8 +1129,16 @@ async function respondToProspect({ lead, from, text, nowMs = Date.now(), skipPac
     if (bloqueio) {
       const ids = bloqueio.map((v) => v.id).join(', ');
       patch.prospect_state = 'handoff';
-      patch.handoff_motivo = `resposta barrada pelo portão de claims [${ids}]: responder à mão`;
-      sent = false;
+      // Numa escalada o motivo do modelo é o que o fundador precisa ler (no caso
+      // Bario, o e-mail que o lead passou): fica, e o bloqueio vem junto. Se o
+      // aviso padrão saiu, `sent` continua verdadeiro.
+      if (acao && acao.tipo === 'handoff') {
+        const aviso = sent ? 'saiu o aviso padrão' : 'nada saiu, responder à mão';
+        patch.handoff_motivo = `${acao.motivo || 'escalado'} · resposta barrada pelo portão de claims [${ids}], ${aviso}`;
+      } else {
+        patch.handoff_motivo = `resposta barrada pelo portão de claims [${ids}]: responder à mão`;
+        sent = false;
+      }
     }
 
     // 10. Persist state.

@@ -5,7 +5,7 @@ export default function CalculatorCTA() {
 
   return (
     <section className="mt-12 text-center">
-      <h2 className="text-2xl font-semibold text-deep-charcoal mb-3">
+      <h2 className="text-2xl text-deep-charcoal mb-3">
         {t('calculator.ctaTitle', 'Reduza seus no-shows em até 90%')}
       </h2>
       <p className="text-muted-stone text-sm mb-6 max-w-md mx-auto">

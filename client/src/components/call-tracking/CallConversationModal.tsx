@@ -191,7 +191,7 @@ export default function CallConversationModal({ conversation, onClose, timeZone,
             {/* Errors */}
             {conversation.errors_encountered && conversation.errors_encountered.length > 0 && (
               <div>
-                <h3 className="font-semibold text-red-600 mb-3">{t('callTracking.errorsEncountered')}</h3>
+                <h3 className="text-red-600 mb-3">{t('callTracking.errorsEncountered')}</h3>
                 <div className="space-y-2">
                   {conversation.errors_encountered.map((error, idx) => (
                     <div key={idx} className="bg-red-600/10 border border-red-600/20 rounded-xl p-3">

@@ -8,12 +8,12 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        // 2026-06-10 rebrand: DM Sans + Instrument Serif (just-br.com pairing).
-        // Instrument Serif only ships weight 400 — index.css disables bold
-        // synthesis on serif so headings render the authentic light face.
-        sans: ['DM Sans', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
-        serif: ['Instrument Serif', 'Georgia', 'serif'],
-        mono: ['JetBrains Mono', 'monospace'],
+        // 21/12/2026: as fontes da Presence (Coconat, Helvetica Neue com Geist,
+        // Geist Mono). As pilhas vivem em variáveis do index.css; aqui só as
+        // apontamos, para que uma troca futura mude num lugar só.
+        sans: ['var(--font-body)'],
+        serif: ['var(--font-display)'],
+        mono: ['var(--font-mono)'],
       },
       colors: {
         // Removidos em 25/ago: doze tokens do tema "Nordic" e dos aliases

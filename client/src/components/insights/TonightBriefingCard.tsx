@@ -28,7 +28,7 @@ export default function TonightBriefingCard() {
           <ThiingsIcon name="star" pxSize={16} className="text-amber-600" />
         </div>
         <div>
-          <h2 className="text-sm font-semibold text-deep-charcoal">{t('insights.tonightBriefing')}</h2>
+          <h2 className="text-sm text-deep-charcoal">{t('insights.tonightBriefing')}</h2>
           <p className="text-xs text-warm-stone">{t('insights.reservationsForToday')}</p>
         </div>
       </div>

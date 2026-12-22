@@ -31,11 +31,13 @@ function paginaSimples(titulo, mensagem) {
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><title>${titulo}</title>
+<link rel="stylesheet" href="/fonts/coconat.css">
+<link rel="stylesheet" href="/fonts/geist.css">
 <style>
-  body{font-family:system-ui,sans-serif;background:#FAFAF9;color:#1C1917;
+  body{font-family:'Helvetica Neue','Geist',Helvetica,Arial,system-ui,sans-serif;background:#FAFAF9;color:#1C1917;
        display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px}
   div{max-width:34rem;text-align:center}
-  h1{font-weight:400;font-size:1.6rem;margin:0 0 .6rem}
+  h1{font-family:'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-0.02em;font-size:1.6rem;margin:0 0 .6rem}
   p{color:#706A65;line-height:1.6;margin:0}
 </style></head>
 <body><div><h1>${titulo}</h1><p>${mensagem}</p></div></body></html>`;

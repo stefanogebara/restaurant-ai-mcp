@@ -281,14 +281,14 @@ export default function FloorPlanView({
                       <text x={cx} y={isOccupied && party ? cy - 6 : cy - 2}
                         textAnchor="middle" dominantBaseline="middle"
                         fill={st.text} fontSize={20} fontWeight={400}
-                        fontFamily="'Instrument Serif',Georgia,serif">
+                        fontFamily="'Coconat','Iowan Old Style',Georgia,serif">
                         {table.table_number}
                       </text>
 
                       <text x={cx} y={isOccupied && party ? cy + 12 : cy + 14}
                         textAnchor="middle" dominantBaseline="middle"
                         fill={st.text} fontSize={11} opacity={isOccupied ? 0.85 : 0.55}
-                        fontFamily="'DM Sans',Inter,-apple-system,sans-serif">
+                        fontFamily="'Helvetica Neue',Geist,Helvetica,Arial,system-ui,sans-serif">
                         {isOccupied && party
                           ? party.guestName.split(' ')[0].substring(0, 9)
                           : `${table.capacity} ${t('floorPlan.seats', 'seats')}`}

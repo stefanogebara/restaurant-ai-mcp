@@ -99,7 +99,7 @@ export default function AddReservationModal({ isOpen, onClose }: AddReservationM
       >
         {/* Header */}
         <div className="flex items-center justify-between mb-5">
-          <h2 className="text-xl font-bold text-deep-charcoal">
+          <h2 className="text-xl text-deep-charcoal">
             {t('reservations.addTitle', 'Add Reservation')}
           </h2>
           <button

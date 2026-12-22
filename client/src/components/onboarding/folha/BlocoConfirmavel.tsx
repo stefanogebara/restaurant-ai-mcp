@@ -56,7 +56,7 @@ export function BlocoConfirmavel({
     >
       <div className="flex items-baseline justify-between gap-4">
         <div className="min-w-0">
-          {/* `font-sans` explícito: o index.css força Instrument Serif em TODO
+          {/* `font-sans` explícito: o index.css força a Coconat em TODO
               h1..h6, e sem isto o rótulo de seção sai em serifa versalete em
               vez do token do DESIGN.md. Só apareceu no screenshot — no texto
               da página a diferença é invisível. */}

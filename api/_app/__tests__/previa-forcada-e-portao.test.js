@@ -30,6 +30,7 @@ function montar({ acao, inbound, previaJaEnviada = false }) {
     generateReply: async (args) => { chamadas.push(args); return acao; },
     FOUNDER_WHATSAPP: '+5511999990000',
     isFounderNumber: () => false,
+    COMPANION_TEXT: jest.requireActual('../_lib/prospecting/prospect-agent').COMPANION_TEXT,
   }));
   jest.doMock('../_lib/prospecting/prospect-demo', () => ({
     criarPreviaDemo: async () => ({ ok: true, url: 'https://useracha.app/previa/abc' }),
@@ -111,6 +112,38 @@ describe('portão de claims no envio', () => {
     const p = t.patches.find((x) => x.prospect_state);
     expect(p.prospect_state).toBe('handoff');
     expect(p.handoff_motivo).toMatch(/portão de claims/);
+  });
+
+  // Caso Bario medido em 21/12/2026: o haiku-4.5 escala 20 em 20, mas escreve
+  // "vou encaminhar tudo pro e-mail de compras" e o portão barra. Antes o lead
+  // ficava sem resposta e o motivo do modelo (com o e-mail) era apagado.
+  test('escalada barrada: sai o aviso padrão e o motivo do modelo fica', async () => {
+    const t = montar({
+      inbound: 'manda a proposta pro compras@bario.com.br que eles avaliam',
+      acao: {
+        tipo: 'handoff',
+        motivo: 'lead passou compras@bario.com.br para a proposta',
+        texto: 'tranquilo! vou encaminhar tudo pro e-mail de compras e o time avalia com calma.',
+      },
+    });
+    await t.rodar();
+    expect(t.enviados.join('\n')).not.toMatch(/encaminhar tudo/);
+    expect(t.enviados.join('\n')).toContain('deixa eu confirmar isso direitinho');
+    expect(t.eventos.join(' ')).toMatch(/BLOQUEADA.*promessa-de-envio/);
+    const p = t.patches.find((x) => x.prospect_state);
+    expect(p.prospect_state).toBe('handoff');
+    expect(p.handoff_motivo).toContain('compras@bario.com.br');
+    expect(p.handoff_motivo).toMatch(/portão de claims/);
+  });
+
+  test('escalada com resposta limpa segue igual', async () => {
+    const t = montar({
+      inbound: 'manda a proposta pro compras@bario.com.br',
+      acao: { tipo: 'handoff', motivo: 'lead passou compras@bario.com.br', texto: 'obrigada! quem cuida disso vai entrar em contato por aí.' },
+    });
+    await t.rodar();
+    expect(t.enviados).toEqual(['obrigada! quem cuida disso vai entrar em contato por aí.']);
+    expect(t.patches.find((x) => 'handoff_motivo' in x).handoff_motivo).toBe('lead passou compras@bario.com.br');
   });
 
   test('prévia barrada NÃO registra "prévia enviada"', async () => {

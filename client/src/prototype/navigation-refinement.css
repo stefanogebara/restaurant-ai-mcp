@@ -365,7 +365,7 @@ body.hero-restaurant .heroi .sub {
   max-width: 430px;
   margin-top: 22px;
   color: var(--demo-muted);
-  font-family: "DM Sans", var(--ui);
+  font-family: var(--ui);
   font-size: 20px;
   line-height: 1.45;
   text-shadow: none;
@@ -379,7 +379,7 @@ body.hero-restaurant .hero-story-link {
   border: 1px solid var(--demo-action);
   border-radius: 999px;
   background: var(--demo-action);
-  font: 500 15px/1 "DM Sans", var(--ui);
+  font: 500 15px/1 var(--ui);
 }
 body.hero-restaurant .hero-story-link:hover { background: var(--demo-ink); }
 body:not(.hero-restaurant) .hero-conversation { display: none; }
@@ -393,13 +393,13 @@ body.hero-restaurant .hero-conversation {
 body.hero-restaurant .hero-conversation-label {
   display: block;
   color: var(--demo-muted);
-  font: 600 12px/1.4 "DM Sans", var(--ui);
+  font: 600 12px/1.4 var(--ui);
   letter-spacing: .14em;
   text-transform: uppercase;
 }
 body.hero-restaurant .hero-conversation blockquote {
   margin: 10px 0 0;
-  font: 400 21px/1.25 "DM Sans", var(--ui);
+  font: 400 21px/1.25 var(--ui);
   letter-spacing: -.025em;
 }
 body.hero-restaurant .hero-conversation-result {
@@ -411,7 +411,7 @@ body.hero-restaurant .hero-conversation-result {
 body.hero-restaurant .hero-conversation-result small {
   display: block;
   color: var(--demo-status);
-  font: 600 11px/1.2 "DM Sans", var(--ui);
+  font: 600 11px/1.2 var(--ui);
   letter-spacing: .14em;
   text-transform: uppercase;
 }
@@ -428,7 +428,7 @@ body.hero-restaurant .hero-conversation-result time {
 }
 body.hero-restaurant .hero-conversation-result p {
   margin: 7px 0 0;
-  font: 400 14px/1.35 "DM Sans", var(--ui);
+  font: 400 14px/1.35 var(--ui);
   color: var(--demo-muted);
 }
 body.hero-restaurant .rm-examples-section { padding-top: 40px; }

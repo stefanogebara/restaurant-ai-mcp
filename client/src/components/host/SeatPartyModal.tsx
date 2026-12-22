@@ -52,7 +52,7 @@ export default function SeatPartyModal({ isOpen, data, onClose, onRetryTableSele
     >
       <div role="dialog" aria-modal="true" aria-label="Confirm Seating" className="glass-modal p-6 max-w-md w-full mx-4">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-xl font-bold text-deep-charcoal">Confirm Seating</h2>
+          <h2 className="text-xl text-deep-charcoal">Confirm Seating</h2>
           {!seatPartyMutation.isPending && (
             <button
               type="button"

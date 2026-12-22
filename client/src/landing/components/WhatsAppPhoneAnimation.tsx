@@ -169,7 +169,7 @@ export default function WhatsAppPhoneAnimation({
           <div className="bg-[#075E54] px-4 pb-3 pt-1 flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-burgundy flex items-center justify-center">
               <svg viewBox="0 0 32 32" className="w-6 h-6" aria-label="Seatable">
-                <text x="6" y="24" fontFamily="Georgia, 'Palatino Linotype', serif" fontSize="22" fontWeight="700" fill="white">S</text>
+                <text x="6" y="24" fontFamily="'Coconat','Iowan Old Style',Georgia,serif" fontSize="22" fontWeight="400" fill="white">S</text>
                 <circle cx="24" cy="22" r="3" fill="white" opacity="0.6" />
               </svg>
             </div>

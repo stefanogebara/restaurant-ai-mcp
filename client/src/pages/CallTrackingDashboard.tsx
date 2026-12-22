@@ -108,7 +108,7 @@ export default function CallTrackingDashboard() {
             <div className="w-14 h-14 mx-auto mb-3 bg-red-50 rounded-2xl flex items-center justify-center">
               <ThiingsIcon name="alert-circle" pxSize={24} />
             </div>
-            <h2 className="text-lg font-bold text-deep-charcoal mb-2">{t('dashboard.errorTitle')}</h2>
+            <h2 className="text-lg text-deep-charcoal mb-2">{t('dashboard.errorTitle')}</h2>
             <p className="text-sm text-stone-gray mb-6">{t('errors.serverError')}</p>
             <button
               type="button"

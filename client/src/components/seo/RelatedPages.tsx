@@ -21,7 +21,7 @@ function RelatedCard({ page }: { readonly page: SeoPageData }) {
       <p className="text-xs font-medium text-burgundy mb-1">
         {page.city}, {page.state}
       </p>
-      <h3 className="text-base font-semibold text-deep-charcoal group-hover:text-burgundy transition-colors mb-2">
+      <h3 className="text-base text-deep-charcoal group-hover:text-burgundy transition-colors mb-2">
         {page.cuisine}
       </h3>
       <p className="text-sm text-warm-stone line-clamp-2 mb-3">

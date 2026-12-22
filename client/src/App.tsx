@@ -91,7 +91,7 @@ function RouteErrorFallback() {
         <div className="w-14 h-14 bg-amber-600/10 rounded-xl flex items-center justify-center mx-auto mb-4">
           <ThiingsIcon name="alert-triangle" pxSize={28} className="text-amber-600" />
         </div>
-        <h3 className="text-lg font-bold text-deep-charcoal mb-2">{t('errors.pageError', 'Esta página encontrou um erro')}</h3>
+        <h3 className="text-lg text-deep-charcoal mb-2">{t('errors.pageError', 'Esta página encontrou um erro')}</h3>
         <p className="text-sm text-stone-gray mb-4">
           {t('errors.pageErrorDesc', 'Algo deu errado ao carregar esta página. Outras partes do app devem funcionar.')}
         </p>

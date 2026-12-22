@@ -151,7 +151,7 @@ export default function DemoManagerChat({
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-soft-gray bg-deep-charcoal rounded-t-2xl">
         <div>
-          <h3 className="text-sm font-semibold text-white">{ui.title}</h3>
+          <h3 className="text-sm text-white">{ui.title}</h3>
           <p className="text-[11px] text-muted-stone">{ui.subtitle}</p>
         </div>
         <button

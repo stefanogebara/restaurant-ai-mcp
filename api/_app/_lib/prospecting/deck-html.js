@@ -143,9 +143,8 @@ function buildDeckHtml(lead, opts = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>${esc(titulo)}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fonts/coconat.css">
+<link rel="stylesheet" href="/fonts/geist.css">
 <style>
   :root{
     --ground:#FAFAF9; --ink:#1C1917; --muted:#706A65;
@@ -155,7 +154,7 @@ function buildDeckHtml(lead, opts = {}) {
   }
   *{box-sizing:border-box;margin:0;padding:0}
   body{
-    font-family:'DM Sans',system-ui,sans-serif; color:var(--ink);
+    font-family:'Helvetica Neue','Geist',Helvetica,Arial,system-ui,sans-serif; color:var(--ink);
     background:var(--ground); line-height:1.55; position:relative; min-height:100vh;
   }
   body::before{
@@ -167,10 +166,10 @@ function buildDeckHtml(lead, opts = {}) {
       radial-gradient(48% 44% at 4% 96%,  rgba(120,53,15,.10)  0%, rgba(120,53,15,0)  60%);
   }
   .pagina{position:relative; z-index:1; max-width:820px; margin:0 auto; padding:56px 24px 80px}
-  h1,h2{font-family:'Instrument Serif',Georgia,serif; font-weight:400; letter-spacing:-.01em}
+  h1,h2{font-family:'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif; font-weight:400; letter-spacing:-.02em}
   h1{font-size:clamp(38px,7vw,62px); line-height:1.05; margin-bottom:18px}
   h2{font-size:clamp(26px,4.4vw,36px); line-height:1.15; margin-bottom:22px}
-  em{font-style:italic; color:var(--burgundy)}
+  em{font-style:normal; color:var(--burgundy)}
   .eyebrow{
     font-size:12px; font-weight:500; letter-spacing:.16em; text-transform:uppercase;
     color:var(--muted); margin-bottom:18px;
@@ -198,8 +197,8 @@ function buildDeckHtml(lead, opts = {}) {
     margin-top:64px; padding-top:28px; border-top:1px solid rgba(28,25,23,.10);
     font-size:15px; color:var(--muted);
   }
-  .rodape strong{font-family:'Instrument Serif',serif; font-size:21px; font-weight:400; color:var(--ink)}
-  .mono{font-family:'JetBrains Mono',monospace}
+  .rodape strong{font-family:'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif; letter-spacing:-.02em; font-size:21px; font-weight:400; color:var(--ink)}
+  .mono{font-family:'Geist Mono',ui-monospace,'SF Mono',Menlo,monospace}
   a{color:var(--burgundy)}
 </style>
 </head>

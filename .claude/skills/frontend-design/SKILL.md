@@ -3,6 +3,10 @@
 ## Purpose
 This skill defines the **premium restaurant management platform** aesthetic for the Restaurant AI MCP project. It ensures all UI components reflect sophistication, elegance, and fine-dining excellence—NOT generic SaaS or corporate dashboard designs.
 
+> **Fonts (21 Dec 2026):** DESIGN.md wins over this file. Use only the three font
+> variables in `client/src/index.css`: Coconat (titles, weight 400), Helvetica Neue
+> with Geist (body), Geist Mono (code). Ignore any other font named below.
+
 ## Core Design Philosophy
 
 **Visual Identity**: Premium restaurant experience that evokes:

@@ -39,7 +39,7 @@ export default function UpgradePrompt({ requiredPlan, feature, description }: Up
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-burgundy/10 border-2 border-burgundy/20 mb-4">
             <ThiingsIcon name="lock" pxSize={40} />
           </div>
-          <h1 className="text-3xl font-bold text-deep-charcoal mb-2">{feature}</h1>
+          <h1 className="text-3xl text-deep-charcoal mb-2">{feature}</h1>
           {description && (
             <p className="text-stone-gray text-lg">{description}</p>
           )}
@@ -59,7 +59,7 @@ export default function UpgradePrompt({ requiredPlan, feature, description }: Up
 
           {/* Benefits */}
           <div className="space-y-3 mb-8">
-            <h3 className="font-semibold text-deep-charcoal text-lg mb-4">{t('upgrade.unlockWith', { planName })}:</h3>
+            <h3 className="text-deep-charcoal text-lg mb-4">{t('upgrade.unlockWith', { planName })}:</h3>
             {(requiredPlan === 'growth' || requiredPlan === 'scale') && (
               <ul className="space-y-2">
                 <li className="flex items-start gap-2 text-stone-gray">

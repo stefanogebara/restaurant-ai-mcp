@@ -30,7 +30,7 @@ export default function PricingSection() {
         {/* Header */}
         <div className="text-center mb-16">
           <div className="text-xs font-semibold tracking-[2px] uppercase text-burgundy mb-4">{t('landing.pricing.label')}</div>
-          <h2 className="font-serif text-4xl sm:text-[48px] font-medium tracking-tight text-deep-charcoal mb-3">
+          <h2 className="font-serif text-4xl sm:text-[48px] tracking-tight text-deep-charcoal mb-3">
             {t('landing.pricing.heading')}
           </h2>
           <p className="text-lg text-warm-stone font-light">{t('landing.pricing.subheading')}</p>
@@ -70,7 +70,7 @@ export default function PricingSection() {
                 </div>
 
                 {/* Price */}
-                <div className={`font-serif text-4xl sm:text-[48px] font-medium tracking-tight leading-none mb-1 ${isFeatured ? 'text-white' : 'text-deep-charcoal'}`}>
+                <div className={`font-serif text-4xl sm:text-[48px] tracking-tight leading-none mb-1 ${isFeatured ? 'text-white' : 'text-deep-charcoal'}`}>
                   {tierPrice(tier, currency)}
                   <span className={`text-lg font-normal ${isFeatured ? 'text-stone-400' : 'text-muted-stone'}`}>
                     /{t(`landing.pricing.perMonth`)}

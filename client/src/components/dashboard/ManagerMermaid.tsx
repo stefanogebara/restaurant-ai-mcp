@@ -17,7 +17,7 @@ function loadMermaid() {
         startOnLoad: false,
         securityLevel: 'strict',
         theme: 'neutral',
-        fontFamily: "'DM Sans', sans-serif",
+        fontFamily: "'Helvetica Neue', Geist, Helvetica, Arial, system-ui, sans-serif",
         themeVariables: {
           primaryColor: '#FDF2F4',
           primaryBorderColor: '#9F1239',

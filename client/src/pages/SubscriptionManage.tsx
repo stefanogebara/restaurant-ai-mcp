@@ -161,7 +161,7 @@ export default function SubscriptionManage() {
         <div className="max-w-[1100px] mx-auto">
           {/* Header */}
           <div className="mb-10">
-            <h1 className="font-serif text-[32px] font-medium text-deep-charcoal tracking-tight mb-2">{t('subscription.title')}</h1>
+            <h1 className="font-serif text-[32px] text-deep-charcoal tracking-tight mb-2">{t('subscription.title')}</h1>
             <p className="text-[15px] text-warm-stone font-light">{t('subscription.manageSubtitle')}</p>
           </div>
 
@@ -227,7 +227,7 @@ export default function SubscriptionManage() {
           {/* Plan Comparison */}
           <div className="mb-9">
             <div className="text-xs font-semibold tracking-[2px] uppercase text-burgundy mb-3">{t('subscription.plans')}</div>
-            <h2 className="font-serif text-[28px] font-medium tracking-tight text-deep-charcoal mb-2">{t('subscription.chooseRightPlan')}</h2>
+            <h2 className="font-serif text-[28px] tracking-tight text-deep-charcoal mb-2">{t('subscription.chooseRightPlan')}</h2>
             <p className="text-[15px] text-warm-stone font-light">{t('subscription.noHiddenFees')}</p>
           </div>
 
@@ -249,7 +249,7 @@ export default function SubscriptionManage() {
                     </span>
                   )}
                   <div className={`text-xs font-semibold tracking-[1.5px] uppercase mb-2 ${isFeatured ? 'text-burgundy' : 'text-warm-stone'}`}>{p.name}</div>
-                  <div className={`font-serif text-[48px] font-medium tracking-tight leading-none mb-1 ${isFeatured ? 'text-white' : 'text-deep-charcoal'}`}>
+                  <div className={`font-serif text-[48px] tracking-tight leading-none mb-1 ${isFeatured ? 'text-white' : 'text-deep-charcoal'}`}>
                     {p.price}<span className="text-lg font-normal text-muted-stone">{t('subscription.perMonth')}</span>
                   </div>
                   <p className={`text-sm font-light mb-7 ${isFeatured ? 'text-muted-stone' : 'text-warm-stone'}`}>{p.desc}</p>
@@ -386,7 +386,7 @@ function NoPlanPricing({ selectedPlan, loadingPlan, onCheckout }: {
             <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-burgundy/[6%] rounded-full mb-5">
               <span className="text-xs font-semibold tracking-[1.5px] uppercase text-burgundy">{t('subscription.plans')}</span>
             </div>
-            <h1 className="font-serif text-[40px] font-medium tracking-tight text-deep-charcoal mb-3">
+            <h1 className="font-serif text-[40px] tracking-tight text-deep-charcoal mb-3">
               {t('subscription.chooseRightPlan')}
             </h1>
             <p className="text-[17px] text-warm-stone font-light">
@@ -413,7 +413,7 @@ function NoPlanPricing({ selectedPlan, loadingPlan, onCheckout }: {
                   <div className={`text-xs font-semibold tracking-[1.5px] uppercase mb-2 ${tier.highlighted ? 'text-burgundy' : 'text-warm-stone'}`}>
                     {tier.name}
                   </div>
-                  <div className={`font-serif text-[42px] font-medium tracking-tight leading-none mb-1 ${tier.highlighted ? 'text-white' : 'text-deep-charcoal'}`}>
+                  <div className={`font-serif text-[42px] tracking-tight leading-none mb-1 ${tier.highlighted ? 'text-white' : 'text-deep-charcoal'}`}>
                     {tier.brl}<span className={`text-base font-normal ${tier.highlighted ? 'text-muted-stone' : 'text-warm-stone'}`}>{t('subscription.perMonth')}</span>
                   </div>
                   <p className={`text-sm font-light mb-7 mt-2 ${tier.highlighted ? 'text-muted-stone' : 'text-warm-stone'}`}>{tier.desc}</p>
@@ -483,7 +483,7 @@ function PendingActivation({ onRefetch }: { onRefetch: () => void }) {
       <div className="flex-1 flex items-center justify-center p-6">
         <div className="max-w-[480px] w-full glass-panel p-12 text-center">
           <Loader2 className="w-8 h-8 text-burgundy animate-spin mx-auto mb-5" />
-          <h1 className="font-serif text-2xl font-medium text-deep-charcoal mb-2">
+          <h1 className="font-serif text-2xl text-deep-charcoal mb-2">
             {t('subscription.activatingTitle', 'Activating your subscription')}
           </h1>
           <p className="text-sm text-warm-stone font-light mb-6">

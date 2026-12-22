@@ -323,7 +323,7 @@ function StatCard({ label, value, color }: { label: string; value: number; color
       <div style={{ color: TEXT_SECONDARY, fontSize: 10, textTransform: 'uppercase', letterSpacing: 1 }}>
         {label}
       </div>
-      <div style={{ color, fontSize: 28, fontWeight: 700, marginTop: 4, fontFamily: 'JetBrains Mono, monospace' }}>
+      <div style={{ color, fontSize: 28, fontWeight: 700, marginTop: 4, fontFamily: 'var(--font-mono)' }}>
         {value}
       </div>
     </div>
@@ -526,7 +526,7 @@ function Scene4() {
             fontWeight: 700,
             color: TEXT_PRIMARY,
             letterSpacing: -1,
-            fontFamily: 'Inter, system-ui, sans-serif',
+            fontFamily: 'var(--font-body)',
           }}
         >
           <span style={{ color: BURGUNDY }}>sea</span>table
