@@ -9,6 +9,7 @@ const {
   getSessionByPhone,
 } = require('../../_lib/whatsapp-sessions');
 const { RESERVATION_TOOLS, executeTool, getCurrentDateTime } = require('./reservation-tools');
+const { upcomingDaysPrompt } = require('../../_lib/booking-weekday');
 const { HANDOFF_TOOL, isHandoffEnabled } = require('./handoff');
 
 // AI provider: OpenRouter (or direct Anthropic fallback)
@@ -55,6 +56,7 @@ const BOOKING_CLAIM = new RegExp([
   String.raw`\byou(?:'re| are) (?:all )?(?:booked|confirmed)\b`,
 ].join('|'), 'i');
 const CONFIRMATION_CODE = /\bRES-\d{8}-/;
+const FULL_CODES = /RES-\d{8}-[A-Za-z0-9_-]{1,12}/g; // secure-id.js: 12 random characters
 const NOT_A_CLAIM = /\b(não|nao|ainda|ser|seja|será|sera|for|antes|no|not|yet|to be|will be|once|before|todavía|aún|aun)\b/i;
 
 const CLAIM_CORRECTION = '[SYSTEM_CHECK — not written by the guest] Your last message told the guest the reservation is confirmed, '
@@ -71,16 +73,22 @@ const CLAIM_FALLBACK = {
 // True when the reply announces a booking that this turn cannot account for.
 // Left alone on purpose: a turn that booked, modified or looked a reservation
 // up; the reminder's confirm button (no tool needed); and a conversation that
-// already holds a confirmation code, where "confirmada" refers to it.
-function isUnbackedBookingClaim(reply, { userMessage, turnTouchedReservation, historyText }) {
+// already holds a confirmation code, where "confirmada" refers to it. That last
+// one ends when the reply shows a code nobody has seen: on 22/12/2026 the model
+// announced a second booking with an invented code. After a corrective round the
+// old code excuses nothing either.
+function isUnbackedBookingClaim(reply, { userMessage, turnTouchedReservation, historyText, claimCorrected }) {
   if (typeof reply !== 'string') return false;
+  const seen = `${historyText || ''}\n${userMessage || ''}`;
+  const invented = (reply.match(FULL_CODES) || []).some(code => !/X{4}/.test(code) && !seen.includes(code));
+  if (invented && !turnTouchedReservation) return true;
   const claim = reply.match(BOOKING_CLAIM);
   if (!claim) return false;
   // "ainda não foi confirmada", "para a reserva ser confirmada" announce nothing.
   if (NOT_A_CLAIM.test(claim[0])) return false;
   if (turnTouchedReservation) return false;
   if (String(userMessage || '').includes('[BUTTON_ACTION:')) return false;
-  if (CONFIRMATION_CODE.test(historyText || '')) return false;
+  if (!claimCorrected && CONFIRMATION_CODE.test(historyText || '')) return false;
   return true;
 }
 
@@ -92,6 +100,12 @@ function mutationFallback(language, mutation) {
     en: 'I could not complete this request. Please contact the restaurant team to check its result before trying again.',
     es: 'No pude completar esta solicitud. Contacta al restaurante para comprobar el resultado antes de intentarlo de nuevo.',
     pt: 'Não consegui concluir este pedido. Fale com a equipe do restaurante para conferir o resultado antes de tentar novamente.',
+  }[lang];
+  // Refused before any write (booking-weekday.js), so nothing is uncertain here.
+  if (mutation.result?.reason === 'WEEKDAY_MISMATCH') return {
+    en: 'The weekday and the date do not match, so I have not booked or changed anything. Which date would you like?',
+    es: 'El día de la semana y la fecha no coinciden, así que no reservé ni cambié nada. ¿Qué fecha prefieres?',
+    pt: 'O dia da semana e a data não batem, então não reservei nem alterei nada. Qual data você prefere?',
   }[lang];
   if (mutation?.result?.success === true && BOOKING_MUTATIONS.has(mutation.name)) {
     const confirmations = {
@@ -380,6 +394,7 @@ ANTI-HALLUCINATION (CRITICAL):
   if (timezone) {
     prompt += `\nCurrent date/time (${timezone}): ${currentDateTime.formatted}\n`;
     prompt += `Today is ${currentDateTime.dayOfWeek}, ${currentDateTime.date}\n`;
+    prompt += upcomingDaysPrompt(currentDateTime.date, lang);
   } else {
     prompt += '\nRestaurant timezone unavailable. Do not infer dates from "today" or "tomorrow"; ask for an explicit date.\n';
   }
@@ -530,6 +545,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
     if (timezone) {
       systemPrompt += `\nCurrent date/time (${timezone}): ${currentDateTime.formatted}\n`;
       systemPrompt += `Today is ${currentDateTime.dayOfWeek}, ${currentDateTime.date}\n`;
+      systemPrompt += upcomingDaysPrompt(currentDateTime.date, language);
     } else {
       systemPrompt += '\nRestaurant timezone unavailable. Do not infer dates from "today" or "tomorrow"; ask for an explicit date.\n';
     }
@@ -659,7 +675,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
       }
 
       const unbacked = isUnbackedBookingClaim(choice?.message?.content, {
-        userMessage, historyText, turnTouchedReservation: bookingMutationAttempted || reservationLookedUp,
+        userMessage, historyText, turnTouchedReservation: bookingMutationAttempted || reservationLookedUp, claimCorrected,
       });
       if (!unbacked) break;
       if (claimCorrected) {
