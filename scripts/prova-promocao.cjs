@@ -100,7 +100,7 @@ const restaurantRow = extra => ({
   menu_url: 'https://example.test/cardapio', website: 'https://example.test',
   demo_test_phone: '5511999002121', demo_test_phone_verified_at: '2026-12-21T12:00:00Z', demo_test_code: '0042',
   demo_contact_email: 'prova@example.test', demo_contact_name: 'Prova',
-  demo_keep_owner: '00000000-0000-4000-8000-000000000001', demo_keep_code: '0043', ...extra,
+  demo_keep_owner: '00000000-0000-4000-8000-000000000001', demo_keep_code: '482913', ...extra,
 });
 // Made by us for a lead.
 const PREVIEW = { scraped_data: { prova: true, prospect_lead_id: 'prova' }, demo_keep_owner: null, demo_keep_code: null };
@@ -361,7 +361,7 @@ BEGIN
     jsonb_build_object('n', 'no owner and not confirmed'),
     jsonb_build_object('n', 'no owner, confirmed', 'at', now()),
     jsonb_build_object('n', 'another owner, confirmed', 'owner', v_owner_b, 'at', now()),
-    jsonb_build_object('n', 'this owner, not confirmed', 'owner', v_owner_d, 'code', '0044'),
+    jsonb_build_object('n', 'this owner, not confirmed', 'owner', v_owner_d, 'code', '482914'),
     jsonb_build_object('n', 'this owner, no code and not confirmed', 'owner', v_owner_d))) LOOP
     UPDATE restaurant.restaurant_config SET demo_keep_owner = (v_seed->>'owner')::uuid, demo_keep_code = v_seed->>'code',
       demo_keep_confirmed_at = (v_seed->>'at')::timestamptz WHERE id = v_d;
@@ -558,7 +558,7 @@ async function main() {
       [token, owner, 'dono@example.test', '{}', JSON.stringify(TABLES)]).then(({ rows }) => rows[0].r.status);
     // Another account asks for its own code: the write of /api/demo/keep-code.
     const takeOver = owner => async (db, token) => {
-      await db.query("UPDATE restaurant.restaurant_config SET demo_keep_owner = $1, demo_keep_code = '0045', demo_keep_confirmed_at = NULL WHERE demo_token = $2", [owner, token]);
+      await db.query("UPDATE restaurant.restaurant_config SET demo_keep_owner = $1, demo_keep_code = '482915', demo_keep_confirmed_at = NULL WHERE demo_token = $2", [owner, token]);
       return 'taken over';
     };
     // The first call has finished its work but not committed; the second must

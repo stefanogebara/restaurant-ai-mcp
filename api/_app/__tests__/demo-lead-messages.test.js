@@ -86,7 +86,7 @@ const SHARED = '99999999999';
 const DEDICATED = '11111111111';
 const LEAD = '5511987654321';
 const DEMO = 'demo-1';
-const CODE = '4821';
+const CODE = '482913';
 const CONFIRMED = 'Pronto, código confirmado. A conta que mostrou este código já pode ficar com o restaurante.';
 const house = (id, phoneNumberId = null) => ({ id, restaurant_name: id, is_active: true, language: 'pt', whatsapp_phone_number_id: phoneNumberId });
 const preview = (extra = {}) => ({
@@ -214,7 +214,7 @@ describe('a normal message stays a normal message', () => {
     expect(answers(channel)).toEqual(['answer of the assistant']);
     expect(demoRow()).toMatchObject({ demo_keep_code: CODE, demo_keep_confirmed_at: null });
   };
-  test.each(['2030', '1234'])('a guest of a real restaurant who sends %s', (text) => normal(message(text, { from: '5511955554444' })));
+  test.each(['2030', '1234', '251226', '700000'])('a guest of a real restaurant who sends %s', (text) => normal(message(text, { from: '5511955554444' })));
   test('a stranger with the right code', () => normal(message(CODE, { from: '5511955554444' })));
   test('a database error while the code is read; no code or phone in the log', async () => {
     mockDb.fail = (_name, q) => q.columns.includes('demo_keep_code');
@@ -222,16 +222,15 @@ describe('a normal message stays a normal message', () => {
     expect(mockLogs.some(([text]) => /keep code/.test(text))).toBe(true);
     expect(JSON.stringify(mockLogs)).not.toContain(CODE);
   });
-  test('any other text costs no read of the codes; four digits cost one', async () => {
-    await normal(message('mesa para 4 às 20:30'));
+  test('any other text costs no read of the codes; six digits in the range cost one', async () => {
+    for (const [i, text] of ['mesa para 4 às 20:30', '2030', '251226'].entries()) await normal(message(text, { messageId: `wamid.a${i}` }));
     expect(codeReads()).toEqual([]);
-    mockDb.whatsapp_message_dedup = [];
-    await normal(message('2030', { messageId: 'wamid.2' }));
+    await normal(message('700000', { messageId: 'wamid.2' }));
     expect(codeReads()).toHaveLength(1);
   });
-  test('a guest without a session who sends four digits gets the picker', async () => {
+  test('a guest without a session who sends six digits gets the picker', async () => {
     const channel = adapter();
-    await processMessage(channel, message('2030', { from: '5511955554444' }));
+    await processMessage(channel, message('700000', { from: '5511955554444' }));
     expect(channel.sendInteractiveList).toHaveBeenCalledTimes(1);
     expect(channel.sendMessage).not.toHaveBeenCalled();
   });
@@ -284,6 +283,15 @@ describe('the number under which Meta delivers the messages of the visitor (wa_i
     const { body } = await ask(WITH_9, waId);
     expect(sessionPhones()).toEqual([`+${WITH_9}`]);
     expect(await processMessage(adapter(), message(body.data.code, { from: WITH_9 }))).toMatchObject({ skipped: 'test_phone_verified' });
+  });
+
+  test('the lines of the template send carry no phone', async () => {
+    await ask(WITH_9, WITHOUT_9);
+    global.fetch = jest.fn(async () => { throw new Error('down'); });
+    await require('../_lib/whatsapp-sender').sendTemplateMessage(WITH_9, 't');
+    const lines = mockLogs.map(([text]) => String(text)).filter((text) => /template/i.test(text));
+    expect(lines.length).toBeGreaterThan(2);
+    for (const phone of [WITH_9, WITHOUT_9]) expect(JSON.stringify(lines)).not.toContain(phone);
   });
 
   test('a session of a real restaurant under the wa_id is not taken', async () => {

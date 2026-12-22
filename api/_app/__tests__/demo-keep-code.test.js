@@ -144,7 +144,7 @@ describe('only the account the lead confirmed can keep a preview', () => {
 
   test('the owner asks, the lead sends the code: this owner keeps it, nobody else', async () => {
     const { statusCode, body } = await ask(A);
-    expect([statusCode, body]).toEqual([200, { code: expect.stringMatching(/^\d{4}$/), confirmed: false }]);
+    expect([statusCode, body]).toEqual([200, { code: expect.stringMatching(/^[4-9]\d{5}$/), confirmed: false }]);
     expect(await leadSends(body.code)).toBe('confirmed');
     expect(row()).toMatchObject({ demo_keep_owner: A, demo_keep_code: null, demo_keep_confirmed_at: expect.any(String) });
     expect((await ask(A)).body).toEqual({ confirmed: true });
@@ -188,9 +188,9 @@ describe('the answer of the lead', () => {
   };
 
   test('spaces around and between the digits, and a sender without the ninth digit, still count', async () => {
-    expect(await leadSends(` ${code.slice(0, 2)} ${code.slice(2)} `, '551187654321')).toBe('confirmed');
+    expect(await leadSends(` ${code.slice(0, 3)} ${code.slice(3)} `, '551187654321')).toBe('confirmed');
   });
-  test.each(['quem é?', 'STOP', 'PARAR', '', undefined, null, '12345', '20:30'])('not four digits (%p): no database read', async (text) => {
+  test.each(['quem é?', 'STOP', 'PARAR', '', undefined, null, '12345', '20:30', '1234567', '399999', '000000'])('not a code (%p): no database read', async (text) => {
     mockDb.error = () => { throw new Error('read'); };
     await nothing(leadSends(text));
     expect(mockLogs).toEqual([]);
@@ -201,7 +201,18 @@ describe('the answer of the lead', () => {
     row().agent_language = 'es-ES';
     expect(await confirmKeepOnReply(LEAD, code)).toEqual({ language: 'es-ES' });
   });
-  test('four other digits', () => nothing(leadSends(code === '1111' ? '2222' : '1111')));
+  test('six other digits', () => nothing(leadSends(code === '400001' ? '400002' : '400001')));
+  // A time, a year, a date: what a lead may answer to the assistant.
+  test.each(['2000', '1930', '2512', '251226', '2026'])('%s never confirms, even if the row holds it, and costs no read', async (text) => {
+    row().demo_keep_code = text;
+    mockDb.error = () => { throw new Error('read'); };
+    await nothing(leadSends(text));
+    expect(mockLogs).toEqual([]);
+  });
+  test.each(['482913', '482 913', '400000', '999999'])('%s confirms when it is the code', async (text) => {
+    row().demo_keep_code = text.replace(' ', '');
+    expect(await leadSends(text)).toBe('confirmed');
+  });
   test('the same code twice: the second time does nothing', async () => {
     expect(await leadSends(code)).toBe('confirmed');
     mockDb.writes.length = 0;
@@ -261,11 +272,24 @@ describe('asking for the code', () => {
     expect(mockDb.writes).toEqual([{ demo_keep_owner: A, demo_keep_code: code, demo_keep_confirmed_at: null }]);
   });
 
-  test('four digits as text, never equal to the other code of the row nor to the code it replaces', async () => {
-    Object.assign(row(), { demo_test_code: '0042', demo_keep_owner: B, demo_keep_code: '0043' });
-    const draw = jest.spyOn(crypto, 'randomInt').mockReturnValueOnce(42).mockReturnValueOnce(43).mockReturnValueOnce(7);
-    expect((await ask(A)).body.code).toBe('0007');
-    expect(draw).toHaveBeenCalledTimes(3);
+  test.each([['lowest', (min) => min, '400000'], ['highest', (_min, max) => max - 1, '999999']])(
+    'the %s draw is a code that the lead can send', async (_name, edge, code) => {
+      jest.spyOn(crypto, 'randomInt').mockImplementation(edge);
+      expect((await ask(A)).body.code).toBe(code);
+      expect(await leadSends(code)).toBe('confirmed');
+    });
+
+  test('never the code it replaces', async () => {
+    Object.assign(row(), { demo_keep_owner: B, demo_keep_code: '482913' });
+    const draw = jest.spyOn(crypto, 'randomInt').mockReturnValueOnce(482913).mockReturnValueOnce(700000);
+    expect((await ask(A)).body.code).toBe('700000');
+    expect(draw).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([false, 'true', 1, null, {}])('check: %p is not a check and draws no code: 400', async (value) => {
+    const res = await ask(A, { check: value });
+    expect([res.statusCode, res.body.code]).toEqual([400, 'invalid_request']);
+    expect(mockDb.writes).toEqual([]);
   });
 
   test('a double click: both answers show the code that is stored', async () => {

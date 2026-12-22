@@ -28,7 +28,7 @@ test('HELP and STOP use the verified adapter sender, not the default Meta accoun
 });
 
 // The lead's code is read before the keywords (message-processor.js, step 6).
-test.each(['0000', '1234', '2030', '4821'])('four digits (%s) are never a keyword, so never an opt-out', async (text) => {
+test.each(['400000', '482913', '482 913', '999999'])('a code (%s) is never a keyword, so never an opt-out', async (text) => {
   const sendText = jest.fn();
   expect(await handleKeyword(text, from, session, { provider: 'meta', receiver: '22222222222', sendText })).toBe(false);
   expect(sendText).not.toHaveBeenCalled();

@@ -11,7 +11,7 @@
 -- A preview is a test restaurant that we made for a sales lead. Only the account
 -- that the lead confirmed can keep it (api/_app/_lib/keep-proof.js):
 --   demo_keep_owner         the account that asked last
---   demo_keep_code          the four digits it was shown, until the lead sends them
+--   demo_keep_code          the six digits it was shown, until the lead sends them
 --   demo_keep_confirmed_at  when the lead sent them from the verified WhatsApp
 --
 -- Apply this before the deploy of the code that reads these four columns

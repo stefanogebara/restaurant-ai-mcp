@@ -10,8 +10,11 @@
  * demo_keep_confirmed_at  set by the lead's message, and only by it
  *
  * promote_test_restaurant reads the first and the last. demo-send-whatsapp.js
- * clears the three when the test phone changes. So demo_test_code exists only
- * while the phone is not verified, and demo_keep_code only while it is.
+ * clears the three when the test phone changes.
+ *
+ * The code has six digits, 400000 to 999999. Another account can ask again and
+ * again until it gets a code it likes, and the lead talks to a booking assistant
+ * on the same phone. So no code may read like a time, a date, a year or a party size.
  *
  * Never logs a code or a phone.
  */
@@ -24,7 +27,7 @@ const { samePhone } = require('./test-mode');
 
 const logger = createSecureLogger('KeepProof');
 
-const KEEP_COLUMNS = 'id, agent_language, scraped_data, email, demo_contact_email, demo_test_phone, demo_test_phone_verified_at, demo_test_code, demo_keep_owner, demo_keep_code, demo_keep_confirmed_at';
+const KEEP_COLUMNS = 'id, agent_language, scraped_data, email, demo_contact_email, demo_test_phone, demo_test_phone_verified_at, demo_keep_owner, demo_keep_code, demo_keep_confirmed_at';
 const configTable = () => supabaseAdmin.schema('restaurant').from('restaurant_config');
 
 // `column` is 'demo_token' or 'id'. Only a test restaurant is found. Throws on a database error.
@@ -34,12 +37,13 @@ async function readKeepRow(column, value) {
   return data;
 }
 
-// Never the other code of the row, nor the one it replaces: the lead may still
-// send that one, and it was another account's.
-function newCode({ demo_test_code: testCode, demo_keep_code: replaced }) {
+const CODE = /^[4-9]\d{5}$/;
+
+// Never the code it replaces: the lead may still send that one, and it was another account's.
+function newCode({ demo_keep_code: replaced }) {
   for (;;) {
-    const code = String(crypto.randomInt(10000)).padStart(4, '0');
-    if (code !== testCode && code !== replaced) return code;
+    const code = String(crypto.randomInt(400000, 1000000));
+    if (code !== replaced) return code;
   }
 }
 
@@ -80,7 +84,7 @@ async function codeFor(row, owner) {
  */
 async function confirmKeepOnReply(sender, text) {
   const code = typeof text === 'string' ? text.replace(/\s/g, '') : '';
-  if (!/^\d{4}$/.test(code) || !sender) return null;
+  if (!CODE.test(code) || !sender) return null;
   try {
     const { data: rows, error: readError } = await configTable().select(KEEP_COLUMNS)
       .eq('is_demo', true).eq('demo_keep_code', code).is('demo_keep_confirmed_at', null);

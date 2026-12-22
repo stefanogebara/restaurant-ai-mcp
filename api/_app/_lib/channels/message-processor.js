@@ -277,9 +277,10 @@ async function processMessage(adapter, msg, options = {}) {
 
   // 6. The code by which a lead says which account may keep a preview. Before the
   // session and the routing on purpose: the lead may have no conversation, an old
-  // one or one with another restaurant, and this message must not change it. Four
-  // digits are never a keyword, so an opt-out is not affected. The saved answer
+  // one or one with another restaurant, and this message must not change it. The
+  // code is never a keyword, so an opt-out is not affected. The saved answer
   // carries no restaurant, so a repeated delivery replays it from any conversation.
+  // The confirmation is written before the answer is saved: a crash between the two loses the answer, not the confirmation.
   if (VERIFYING_PROVIDERS.includes(providerName)) {
     const kept = await confirmKeepOnReply(from, text);
     if (kept) {

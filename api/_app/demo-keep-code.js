@@ -1,9 +1,9 @@
 /**
  * POST /api/demo/keep-code: the code that lets a signed-in account keep a preview.
  *
- * Body: { demo_token, check? }. Without `check`, the account gets four digits, which
+ * Body: { demo_token, check? }. Without `check`, the account gets six digits, which
  * the lead sends from the WhatsApp that verified this demo (_lib/keep-proof.js).
- * With `check`, only whether that happened for THIS account; nothing is written.
+ * With `check: true`, only whether that happened for THIS account; nothing is written.
  * No answer says that another account asked.
  *
  * The owner comes from the login. The expiry is not checked, as in demo-promote.js.
@@ -32,6 +32,7 @@ module.exports = async (req, res) => {
   if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
   const { demo_token: token, check } = req.body || {};
+  if (check !== undefined && check !== true) return res.status(400).json({ error: 'check must be true or absent', code: 'invalid_request' });
   const limit = await checkRateLimit(userId, check ? 'demo_keep_code_check' : 'demo_keep_code');
   if (!limit.allowed) {
     res.setHeader('Retry-After', limit.resetSeconds);
