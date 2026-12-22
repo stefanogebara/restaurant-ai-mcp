@@ -374,23 +374,23 @@ function setupProgress(req, res) {
 
 /**
  * Etapas depois de o restaurante estar gravado. Emite um evento de progresso
- * por etapa.
+ * por etapa. `runStep` permite a quem chama decidir o que fazer quando uma lança.
  * @returns {Promise<{setup: object, voiceAgentId: string|null, trialEnd: string|null}>}
  */
-async function runSetupSteps({ restaurantId, userId, language, progress }) {
+async function runSetupSteps({ restaurantId, userId, language, progress, runStep = runSetupStep }) {
   const setup = { restaurant: 'ok' };
   const config = { id: restaurantId, user_id: userId };
-  const registry = await runSetupStep(config, 'whatsapp_registry');
+  const registry = await runStep(config, 'whatsapp_registry');
   setup.whatsapp_registry = registry.status;
   progress.step('whatsapp_registry', registry.status);
 
   // The initial plan is independent of the provider and can finish even
   // if the voice request hits its timeout.
-  const planPromise = runSetupStep(config, 'subscription');
-  const voice = await runSetupStep(config, 'voice_agent');
+  const planPromise = runStep(config, 'subscription');
+  const voice = await runStep(config, 'voice_agent');
   setup.voice_agent = voice.status;
   progress.step('voice_agent', voice.status, { language, agent_id: voice.agent_id ?? null });
-  const knowledge = await runSetupStep({ ...config, elevenlabs_agent_id: voice.agent_id }, 'knowledge_base');
+  const knowledge = await runStep({ ...config, elevenlabs_agent_id: voice.agent_id }, 'knowledge_base');
   setup.knowledge_base = knowledge.status;
   progress.step('knowledge_base', knowledge.status);
   const subscription = await planPromise;

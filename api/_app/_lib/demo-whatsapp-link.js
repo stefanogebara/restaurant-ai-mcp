@@ -39,11 +39,38 @@
  */
 
 const { createSecureLogger } = require('./secure-logger');
-const { upsertRestaurant, getAllActiveRestaurants } = require('./restaurant-registry');
-const { getOrCreateSession, getSessionByPhone, setSessionRestaurant } = require('./whatsapp-sessions');
+const { supabaseAdmin } = require('./supabase');
+const { isTestRestaurant, confirmStillTest } = require('./test-mode');
+const { registerTestRestaurant, removeInactiveRestaurant, getAllActiveRestaurants } = require('./restaurant-registry');
+const { getOrCreateSession, getSessionByPhone, setSessionRestaurant, unbindDemoSession } = require('./whatsapp-sessions');
 const { inboundIdentity, resolveReceiver, demoConversationId } = require('./channels/receiver-identity');
 
 const logger = createSecureLogger('DemoWhatsAppLink');
+
+/**
+ * O dono pode ter confirmado "Ficar com ela" durante o vínculo. Desfaz só o que
+ * este pedido gravou: a sessão que ainda leva a marca do demo e a linha INATIVA do
+ * registry. Depois repete a etapa de cadastro da promoção, que olha a linha do
+ * restaurante sob trava: se ele virou real, grava a linha ativa; se ainda é um
+ * teste, recusa. Por isso serve também quando não se sabe qual dos dois é.
+ */
+async function desfazerVinculo(demoId, sessaoId, conversationId) {
+  const cadastrar = async () => {
+    // A sessão é desfeita antes: apagar a linha do registry solta o restaurant_id dela.
+    await removeInactiveRestaurant(demoId);
+    const { data, error } = await supabaseAdmin.rpc('apply_onboarding_database_step', { p_restaurant_id: demoId, p_step: 'whatsapp_registry' });
+    if (error?.code === 'P0002') return; // ainda é um teste: não há o que cadastrar
+    if (error || data?.status !== 'ok') throw new Error('Registry step failed');
+  };
+  const passos = [sessaoId && (() => unbindDemoSession(sessaoId, conversationId)), cadastrar].filter(Boolean);
+  for (const passo of passos) {
+    try {
+      await passo().catch(passo); // os passos podem ser repetidos: uma segunda tentativa
+    } catch (err) {
+      logger.error('Vínculo de demo não foi desfeito por inteiro; conferir registry e sessão', { demoId, erro: err?.message });
+    }
+  }
+}
 
 /**
  * @param {Object} p
@@ -92,12 +119,37 @@ async function vincularTelefoneAoDemo({ telefone, demoId, nome, idioma }) {
     return { vinculado: false, motivo: 'checagem_falhou' };
   }
 
+  // O demo foi lido antes do envio, que demora: pode já ser um restaurante real.
+  try {
+    if (!(await isTestRestaurant(demoId, { fresh: true }))) return { vinculado: false, motivo: 'nao_e_mais_teste' };
+  } catch {
+    return { vinculado: false, motivo: 'checagem_falhou' };
+  }
+
+  // Daqui em diante há escrita pelo id: a conferência final roda em qualquer desfecho.
+  const { sessaoId, ...resultado } = await gravarVinculo({ telefone, demoId, nome, idioma, scope, boundConversationId });
+  let motivo = null;
+  try {
+    if (!(await confirmStillTest(demoId))) motivo = 'nao_e_mais_teste';
+  } catch {
+    motivo = 'checagem_falhou';
+  }
+  if (motivo) {
+    await desfazerVinculo(demoId, sessaoId, boundConversationId);
+    return { vinculado: false, motivo };
+  }
+  if (resultado.vinculado) {
+    logger.info('Telefone vinculado ao demo — a resposta será atendida pela IA do demo', { demoId });
+  }
+  return resultado;
+}
+
+async function gravarVinculo({ telefone, demoId, nome, idioma, scope, boundConversationId }) {
   // ── Manter o demo no registry é deliberado, não uma exigência de FK.
   //    INATIVO o mantém fora de todo roteamento automático. ──
-  const reg = await upsertRestaurant(demoId, {
+  const reg = await registerTestRestaurant(demoId, {
     restaurant_name: nome || 'Demo',
     language: idioma || 'pt-BR',
-    is_active: false,
   });
   if (reg.error) {
     logger.error('Falha ao registrar o demo — a resposta do dono cairia no fluxo normal', {
@@ -116,11 +168,10 @@ async function vincularTelefoneAoDemo({ telefone, demoId, nome, idioma }) {
     { conversationId: boundConversationId });
   if (!atualizada) {
     logger.error('Sessão criada mas não vinculada ao demo', { demoId });
-    return { vinculado: false, motivo: 'vinculo_falhou' };
+    return { vinculado: false, motivo: 'vinculo_falhou', sessaoId: sessao.id };
   }
 
-  logger.info('Telefone vinculado ao demo — a resposta será atendida pela IA do demo', { demoId });
-  return { vinculado: true };
+  return { vinculado: true, sessaoId: sessao.id };
 }
 
 /**

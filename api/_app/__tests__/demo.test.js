@@ -622,7 +622,8 @@ describe('POST ?action=convert', () => {
     const eq2 = jest.fn().mockReturnValue({ single });
     const eq1 = jest.fn().mockReturnValue({ eq: eq2 });
     const select = jest.fn().mockReturnValue({ eq: eq1 });
-    const updateEq = jest.fn().mockResolvedValue({ error: null });
+    const updateEq2 = jest.fn().mockResolvedValue({ error: null });
+    const updateEq = jest.fn().mockReturnValue({ eq: updateEq2 });
     const update = jest.fn().mockReturnValue({ eq: updateEq });
     mockFrom.mockReturnValue({ select, update });
     mockSchema.mockReturnValue({ from: mockFrom });
@@ -639,6 +640,7 @@ describe('POST ?action=convert', () => {
     expect(res.json.mock.calls[0][0].success).toBe(true);
     expect(update).toHaveBeenCalledTimes(1);
     expect(update.mock.calls[0][0]).toEqual({ demo_converted_at: expect.any(String) });
+    expect(updateEq2).toHaveBeenCalledWith('is_demo', true);
   });
 
   test('já convertido é idempotente — não reescreve o carimbo', async () => {
@@ -672,11 +674,12 @@ describe('POST ?action=attach-contact', () => {
     const eq2 = jest.fn().mockReturnValue({ gt });
     const eq1 = jest.fn().mockReturnValue({ eq: eq2 });
     const select = jest.fn().mockReturnValue({ eq: eq1 });
-    const updateEq = jest.fn().mockResolvedValue({ error: null });
+    const updateSelect = jest.fn().mockResolvedValue({ data: [{ id: 'demo-rest-1' }], error: null });
+    const updateEq = jest.fn(() => ({ eq: updateEq, select: updateSelect }));
     const update = jest.fn().mockReturnValue({ eq: updateEq });
     mockFrom.mockReturnValue({ select, update });
     mockSchema.mockReturnValue({ from: mockFrom });
-    return { update, updateEq };
+    return { update, updateEq, updateSelect };
   }
 
   beforeEach(() => {
@@ -747,6 +750,19 @@ describe('POST ?action=attach-contact', () => {
       demo_contact_name: 'Dona Zilda',
       email: 'dona@cantina.br',
     });
+  });
+
+  test('promoted between the read and the write: nothing is written, 404 as an unknown demo', async () => {
+    const { updateEq, updateSelect } = mockDemoLookup({
+      data: { id: 'demo-rest-1', restaurant_name: 'Cantina', demo_token: 'tok-1', demo_contact_email: null }, error: null,
+    });
+    updateSelect.mockResolvedValue({ data: [], error: null });
+    const res = makeRes();
+    await handler({ method: 'POST', query: { action: 'attach-contact' }, headers: {},
+      body: { demo_token: 'tok-1', contact_email: 'dona@cantina.br' } }, res);
+    expect(updateEq.mock.calls).toEqual([['id', 'demo-rest-1'], ['is_demo', true]]);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Demo not found or expired' });
   });
 
   test('sem contact_name o nome fica NULL — nunca o local-part do e-mail', async () => {

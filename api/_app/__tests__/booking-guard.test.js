@@ -125,6 +125,19 @@ describe.each(PATHS)('%s', (_name, book) => {
   });
 });
 
+test('a restaurant loaded without is_demo (by phone or by agent) is a real call: no check', async () => {
+  mockState.isDemo = [DOWN];
+  expect((await createReservation(RID, { ...restaurant, whatsapp_enabled: false }, INPUT)).success).toBe(true);
+  expect(mockState.reads).toBe(0);
+});
+
+test('a demo session of another restaurant is not a test of this one', async () => {
+  mockState.isDemo = [REAL];
+  _resetCache();
+  expect(await whatsapp('demo-22222222-2222-4222-8222-222222222222:route:123')).toMatchObject({ success: true });
+  expect(mockState.deleted).toEqual([]);
+});
+
 test('a real restaurant is not read again: its bookings do not depend on this check', async () => {
   mockState.isDemo = [DOWN];
   _resetCache();

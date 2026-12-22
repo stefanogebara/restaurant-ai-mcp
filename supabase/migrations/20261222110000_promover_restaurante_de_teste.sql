@@ -51,7 +51,7 @@ BEGIN
    WHERE key <> ALL (ARRAY[
      'restaurant_name', 'restaurant_type', 'slug', 'city', 'country', 'timezone', 'phone', 'email',
      'business_hours', 'table_configuration', 'agent_language', 'ai_config', 'ai_personality',
-     'metric_profile', 'restaurant_profile'
+     'metric_profile', 'restaurant_profile', 'voice_id'
    ]);
   IF v_columns IS NOT NULL THEN
     RAISE EXCEPTION 'Field not allowed in a promotion: %', v_columns;

@@ -591,7 +591,8 @@ async function handleAttachContact(req, res) {
   const effectiveName =
     (typeof contact_name === 'string' && contact_name.trim()) || null;
 
-  const { error: updateError } = await supabaseAdmin
+  // is_demo again: the owner may have kept the restaurant since the read above.
+  const { data: updated, error: updateError } = await supabaseAdmin
     .schema('restaurant')
     .from('restaurant_config')
     .update({
@@ -599,12 +600,15 @@ async function handleAttachContact(req, res) {
       demo_contact_name: effectiveName,
       email: trimmedEmail,
     })
-    .eq('id', demo.id);
+    .eq('id', demo.id)
+    .eq('is_demo', true)
+    .select('id');
 
   if (updateError) {
     logger.error('Failed to attach contact to demo:', updateError.message);
     return res.status(500).json({ error: 'Failed to save contact' });
   }
+  if (!updated?.length) return res.status(404).json({ error: 'Demo not found or expired' });
 
   // Welcome email fires now (not at create) — skip the resend when the same
   // address is submitted twice (double-click, back-and-forth in the UI).
@@ -674,7 +678,8 @@ async function handleConvert(req, res) {
       .schema('restaurant')
       .from('restaurant_config')
       .update({ demo_converted_at: new Date().toISOString() })
-      .eq('id', demoConfig.id);
+      .eq('id', demoConfig.id)
+      .eq('is_demo', true);
 
     if (markError) {
       logger.error('Failed to mark demo as converted:', markError.message);

@@ -82,6 +82,7 @@ function buildPromotionPatch(row, input) {
     metric_profile: metricProfile(row, input),
     table_configuration: tableConfiguration(input.tables),
   };
+  if (input.selected_voice_id && input.selected_voice_id !== 'default') patch.voice_id = input.selected_voice_id;
   if (city) patch.city = city;
   if (moved) patch.timezone = suggestTimezone(countryIso, city || row.city);
   if (input.businessHours) {

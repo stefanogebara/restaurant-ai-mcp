@@ -205,6 +205,19 @@ test.each([
   ['email', { email: 'josé@cantina.com' }],
   ['phone_number', { phone_number: 'N/A' }],
   ['phone_number', { phone_number: '+55 00 12345-6789' }],
+  ['phone_number', { phone_number: '5500123456789' }],
+  ['selected_voice_id', { selected_voice_id: '../agents' }],
+  ['selected_voice_id', { selected_voice_id: { a: 1 } }],
+  ['business_hours', { business_hours: 'always' }],
+  ['business_hours', { business_hours: BODY.business_hours.map((d) => ({ ...d, is_open: false })) }],
+  ['business_hours', { business_hours: BODY.business_hours.map((d, i) => (i ? d : { ...d, open_time: '9am' })) }],
+  ['business_hours', { business_hours: BODY.business_hours.map((d, i) => (i ? d : { ...d, close_time: '25:00' })) }],
+  ['business_hours', { business_hours: BODY.business_hours.map((d, i) => (i ? d : { ...d, open_time: undefined })) }],
+  ['areas', { areas: [{ tables: [{ capacity: 4, count: 1 }] }] }],
+  ['areas', { areas: [{ name: ' ', tables: [{ capacity: 4, count: 1 }] }] }],
+  ['areas', { areas: [{ name: 'x'.repeat(101), tables: [{ capacity: 4, count: 1 }] }] }],
+  ['areas', { areas: [{ name: 'Salão', tables: [{ capacity: 4, count: 1, shape: 'triangle' }] }] }],
+  ['areas', { areas: [{ name: 'Salão', tables: [{ capacity: 4, count: 1, is_fixed: 'yes' }] }] }],
   ['country', { country: 'Atlantis' }],
   ['city', { city: 'x'.repeat(101) }],
   ['business_hours', { business_hours: [null] }],
@@ -229,6 +242,12 @@ test.each([
   const { p_tables: tables, p_patch: patch } = rpcCalls()[0][1];
   expect(tables).toHaveLength(4);
   expect(patch.table_configuration).toEqual([{ area_name: 'Main', tables: expect.any(Array) }]);
+});
+
+test('a closed day needs no times', async () => {
+  const hours = BODY.business_hours.map((d, i) => (i ? d : { day: d.day, is_open: false, open_time: null, close_time: null }));
+  expect((await call({ business_hours: hours })).statusCode).toBe(200);
+  expect(rpcCalls()[0][1].p_patch.business_hours.monday.is_open).toBe(false);
 });
 
 test('hours the sheet does not send stay as they are on the row', async () => {
@@ -305,6 +324,27 @@ test('a failed voice step still answers success, with the step marked as failed'
   const res = await call();
   expect(res.statusCode).toBe(200);
   expect(res.body).toMatchObject({ success: true, setup: { voice_agent: 'failed' }, restaurant: { voice_agent_id: null } });
+});
+
+describe('a setup step throws after the promotion', () => {
+  const throws = (broken) => runSetupStep.mockImplementation(async (_config, step) => {
+    if (step === broken) throw new Error('down');
+    return step === 'voice_agent' ? { status: 'ok', agent_id: 'agent-1' } : { status: 'ok' };
+  });
+  test.each(['whatsapp_registry', 'voice_agent', 'knowledge_base', 'subscription'])('%s, JSON: 200, only that step failed', async (step) => {
+    throws(step);
+    const res = await call();
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toMatchObject({ success: true, restaurant: { restaurant_id: ID } });
+    expect(Object.entries(res.body.setup).filter(([, status]) => status !== 'ok')).toEqual([[step, 'failed']]);
+  });
+  test('live progress: a failed event for that step, then done', async () => {
+    throws('voice_agent');
+    const { frames } = await call({}, { headers: { accept: 'text/event-stream' } });
+    expect(frames.find((f) => f.key === 'voice_agent')).toMatchObject({ status: 'failed', agent_id: null });
+    expect(frames[frames.length - 1]).toMatchObject({ type: 'done', success: true, setup: { voice_agent: 'failed', subscription: 'ok' } });
+    expect(frames.some((f) => f.type === 'error')).toBe(false);
+  });
 });
 
 test('this instance forgets that the restaurant was a test', async () => {

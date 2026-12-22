@@ -37,7 +37,7 @@ CREATE TABLE restaurant.restaurant_config (
   restaurant_name varchar(255) NOT NULL, restaurant_type public.restaurant_type NOT NULL,
   city varchar(100) NOT NULL, country varchar(100) NOT NULL,
   email varchar(255) NOT NULL CONSTRAINT valid_email CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
-  phone varchar(50) NOT NULL, website varchar(500), voice_id varchar(100) NOT NULL DEFAULT 'default_cartesia_voice',
+  phone varchar(50) NOT NULL, website varchar(500), voice_id varchar(100) NOT NULL DEFAULT 'default',
   business_hours jsonb NOT NULL CONSTRAINT valid_business_hours CHECK (business_hours ?& ARRAY['monday','tuesday','wednesday','thursday','friday','saturday','sunday']),
   table_configuration jsonb NOT NULL DEFAULT '[]', reservation_settings jsonb NOT NULL DEFAULT '{}',
   average_dining_duration_minutes integer NOT NULL DEFAULT 90 CHECK (average_dining_duration_minutes > 0),

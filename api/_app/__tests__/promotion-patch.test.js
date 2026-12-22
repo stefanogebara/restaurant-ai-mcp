@@ -126,6 +126,13 @@ test('metric_profile: the row\'s, plus plan and tax data', () => {
   expect(buildPromotionPatch(row(), input()).metric_profile).toMatchObject({ plan: 'Starter', template: 'simple' });
 });
 
+test('voice_id: only for a voice the owner chose', () => {
+  expect(buildPromotionPatch(row(), input({ selected_voice_id: '21m00Tcm4TlvDq8ikWAM' })).voice_id).toBe('21m00Tcm4TlvDq8ikWAM');
+  for (const none of [undefined, null, '', 'default']) {
+    expect(buildPromotionPatch(row(), input({ selected_voice_id: none }))).not.toHaveProperty('voice_id');
+  }
+});
+
 test('hours the sheet did not send stay as they are', () => {
   expect(buildPromotionPatch(row(), { ...input(), businessHours: undefined })).not.toHaveProperty('business_hours');
 });

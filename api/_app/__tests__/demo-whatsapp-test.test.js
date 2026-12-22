@@ -42,7 +42,7 @@ jest.mock('../_lib/central-supabase', () => ({
 }));
 jest.mock('../_lib/restaurant-registry', () => ({
   getAllActiveRestaurants: async () => mockAtivos,
-  upsertRestaurant: (...a) => mockRegistrar(...a),
+  registerTestRestaurant: (...a) => mockRegistrar(...a),
 }));
 
 const mockAtivos = [{ id: 'casa', restaurant_name: 'Casa', whatsapp_phone_number_id: null }];

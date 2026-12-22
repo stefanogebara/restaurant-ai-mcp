@@ -109,6 +109,7 @@ const TABLES = [
 ];
 const PATCH = {
   restaurant_name: 'Casa Promovida', email: 'dono@example.test', phone: '+5511999002122', restaurant_type: 'italian',
+  voice_id: 'vozEscolhida1',
   business_hours: { ...HOURS, monday: { is_open: false }, sunday: { is_open: true, open_time: '12:00', close_time: '16:00' } },
   ai_config: { prova: true, phone: { status: 'pending', number: null }, idiomas: ['pt-BR', 'en'] },
 };

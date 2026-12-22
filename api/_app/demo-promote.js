@@ -20,7 +20,8 @@ const { verifyAuth } = require('./_lib/auth');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
 const { canKeep, isPreview } = require('./_lib/preview-owner');
 const { isPlaceholderPhone, forgetTestRestaurant } = require('./_lib/test-mode');
-const { findOwnerRestaurant } = require('./_services/onboardingRecovery');
+const { validateElevenLabsVoiceId } = require('./_lib/validation');
+const { findOwnerRestaurant, runSetupStep } = require('./_services/onboardingRecovery');
 const { parseOnboardingInput, buildTables, generateUniqueSlug, setupProgress, runSetupSteps } = require('./_lib/onboarding-input');
 const { buildPromotionPatch } = require('./_lib/promotion-patch');
 
@@ -30,33 +31,51 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // The valid_email CHECK of restaurant_config, stricter than the sign-up form.
 const DATABASE_EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const SHAPES = ['round', 'square']; // the check_shape rule of public.tables
 const MAX_TABLES = 500;
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isList = (value) => Array.isArray(value) && value.every(isObject);
 const between = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 
-const hasHours = (body) => Array.isArray(body.business_hours) && body.business_hours.length > 0;
+const given = (value) => value !== undefined && value !== null;
+const isOptional = (value, check) => value === undefined || check(value);
+const isBoolean = (value) => typeof value === 'boolean';
 
 // Without areas, buildTables gives the default tables of sign-up.
 function areasError(areas) {
-  if (areas === undefined || areas === null) return null;
+  if (!given(areas)) return null;
   if (!isList(areas) || !areas.every((area) => isList(area.tables ?? []))) return 'invalid list of areas';
+  if (!areas.every(({ name }) => typeof name === 'string' && name.trim() && name.length <= 100)) return 'invalid area name';
   const tables = areas.flatMap((area) => area.tables ?? []);
-  const valid = tables.every(({ capacity, count }) => between(capacity, 1, 100) && between(count, 0, MAX_TABLES));
+  const valid = tables.every(({ capacity, count, shape, is_fixed, is_joinable, is_fixed_seating }) => (
+    between(capacity, 1, 100) && between(count, 0, MAX_TABLES) && isOptional(shape, (value) => SHAPES.includes(value))
+    && [is_fixed, is_joinable, is_fixed_seating].every((value) => isOptional(value, isBoolean))));
   return valid && tables.reduce((sum, { count }) => sum + count, 0) <= MAX_TABLES ? null : 'invalid tables';
 }
 
-function hoursError(body) {
-  if (!hasHours(body)) return null;
-  if (!isList(body.business_hours)) return 'invalid list of days';
-  const days = body.business_hours.map(({ day }) => String(day).toLowerCase());
-  return days.length === 7 && WEEK.every((day) => days.includes(day)) ? null : 'all seven days are required';
+// parseOnboardingInput replaces hours it cannot use with a default week. Here that
+// would overwrite the good hours of the row, so they are refused.
+function hoursError(hours) {
+  if (!given(hours)) return null;
+  if (!isList(hours)) return 'invalid list of days';
+  const days = hours.map(({ day }) => String(day).toLowerCase());
+  if (days.length !== 7 || !WEEK.every((day) => days.includes(day))) return 'all seven days are required';
+  const open = hours.filter(({ is_open }) => is_open);
+  if (open.length === 0) return 'at least one open day is required';
+  return open.every((day) => TIME_RE.test(day.open_time) && TIME_RE.test(day.close_time)) ? null : 'times must be HH:MM';
 }
+
+// The rule of the voice agent service. 'default' is what sign-up saves for no choice.
+const voiceError = (voice) => (!voice ? null : validateElevenLabsVoiceId(voice).error || null);
 
 // The checks of sign-up, plus what would otherwise fail inside the database.
 function readSheet(body) {
-  const shape = [['business_hours', hoursError(body)], ['areas', areasError(body.areas)]].filter(([, reason]) => reason);
+  const shape = [
+    ['business_hours', hoursError(body.business_hours)], ['areas', areasError(body.areas)],
+    ['selected_voice_id', voiceError(body.selected_voice_id)],
+  ].filter(([, reason]) => reason);
   if (shape.length > 0) return { errors: shape.map(([field, reason]) => ({ field, reason })) };
 
   const parsed = parseOnboardingInput(body);
@@ -64,14 +83,14 @@ function readSheet(body) {
   const { input } = parsed;
   const errors = [];
   if (input.email.length > 255 || !DATABASE_EMAIL_RE.test(input.email)) errors.push({ field: 'email', reason: 'invalid email format' });
-  if (isPlaceholderPhone(input.phone_number.replace(/[^\d+]/g, ''))) {
+  if (isPlaceholderPhone(`+${input.phone_number.replace(/\D/g, '')}`)) {
     errors.push({ field: 'phone_number', reason: 'placeholder demo phone is not a real contact number' });
   }
   if (typeof body.city === 'string' && body.city.trim().length > 100) errors.push({ field: 'city', reason: 'must be 100 characters or less' });
   if (errors.length > 0) return { errors };
   // parseOnboardingInput fills missing hours with a default week. The test
   // restaurant already has hours, so nothing sent means nothing changed.
-  return { input: { ...body, ...input, businessHours: hasHours(body) ? input.businessHours : undefined } };
+  return { input: { ...body, ...input, businessHours: given(body.business_hours) ? input.businessHours : undefined } };
 }
 
 async function readRow(token) {
@@ -107,6 +126,17 @@ async function promote(args) {
     if (reason === 'slug') {
       args.p_patch.slug = `${args.p_patch.slug.slice(0, 40)}-${crypto.randomBytes(3).toString('hex')}`;
     }
+  }
+}
+
+// The restaurant is already the owner's: a step that throws is a failed step, which
+// the recovery screen can repeat, and never "could not keep the restaurant".
+async function setupStep(config, step) {
+  try {
+    return await runSetupStep(config, step);
+  } catch {
+    logger.error('Setup step failed after the promotion', { step, restaurantId: config.id });
+    return { status: 'failed' };
   }
 }
 
@@ -174,7 +204,7 @@ module.exports = async (req, res) => {
       tables: tables.length, seats: tables.reduce((sum, { capacity }) => sum + capacity, 0),
     });
     const { setup, voiceAgentId, trialEnd } = await runSetupSteps({
-      restaurantId: row.id, userId, language: patch.agent_language, progress,
+      restaurantId: row.id, userId, language: patch.agent_language, progress, runStep: setupStep,
     });
     return progress.finish({
       success: true,

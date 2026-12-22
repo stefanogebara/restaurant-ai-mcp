@@ -625,15 +625,6 @@ describe('ElevenLabs agent creation', () => {
     );
   });
 
-  // A restaurant born as a test keeps the column default, which is not an ElevenLabs voice.
-  test('the column default voice_id is never sent to ElevenLabs', async () => {
-    const { createAgent } = require('../_services/elevenlabsAgentService');
-    const { req, res } = mockReqRes({ ...BASE_BODY, selected_voice_id: 'default_cartesia_voice' });
-    await handler(req, res);
-    expect(mockConfigWrite.voice_id).toBe('default_cartesia_voice');
-    expect(createAgent.mock.calls[0][0].voice_id).toMatch(/^[a-zA-Z0-9]{1,32}$/);
-  });
-
   test('handles agent creation failure gracefully', async () => {
     const { createAgent } = require('../_services/elevenlabsAgentService');
     createAgent.mockResolvedValueOnce({

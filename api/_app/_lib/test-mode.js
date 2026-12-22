@@ -150,12 +150,26 @@ function noteTestRestaurant(restaurantId) {
   cache.set(restaurantId, { value: true, at: Date.now() });
 }
 
+// "Is it STILL a test?", for a caller that has just written by id. A plain read can
+// miss a promotion that has not committed yet. This write changes nothing, and
+// it waits for the promotion's lock on the row; a row that became real no longer
+// matches. Throws on a database error.
+async function confirmStillTest(restaurantId) {
+  const { data, error } = await configTable()
+    .update({ is_demo: true })
+    .eq('id', restaurantId)
+    .eq('is_demo', true)
+    .select('id');
+  if (error) throw new Error('Test mode lookup failed');
+  return data.length > 0;
+}
+
 // After a promotion: this instance must not go on treating it as a test.
 function forgetTestRestaurant(restaurantId) { cache.delete(restaurantId); }
 
 function _resetCache() { cache.clear(); }
 
 module.exports = {
-  isTestRestaurant, peekTestRestaurant, noteTestRestaurant, verifiedTestPhone, verifyTestPhoneOnReply, samePhone, guestSendAllowed,
+  isTestRestaurant, confirmStillTest, peekTestRestaurant, noteTestRestaurant, verifiedTestPhone, verifyTestPhoneOnReply, samePhone, guestSendAllowed,
   guestEmailAllowed, guestEmailDecision, placeholderPhone, isPlaceholderPhone, forgetTestRestaurant, _resetCache,
 };

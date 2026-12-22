@@ -26,7 +26,7 @@ const mockGetByPhone = jest.fn();
 const mockSetRestaurant = jest.fn();
 
 jest.mock('../_lib/restaurant-registry', () => ({
-  upsertRestaurant: (...a) => mockUpsert(...a),
+  registerTestRestaurant: (...a) => mockUpsert(...a),
   getAllActiveRestaurants: (...a) => mockAtivos(...a),
 }));
 jest.mock('../_lib/whatsapp-sessions', () => ({
@@ -34,6 +34,10 @@ jest.mock('../_lib/whatsapp-sessions', () => ({
   getSessionByPhone: (...a) => mockGetByPhone(...a),
   setSessionRestaurant: (...a) => mockSetRestaurant(...a),
 }));
+
+jest.mock('../_lib/supabase', () => ({ supabaseAdmin: {} }));
+// A corrida com a promoção está em demo-link-race.test.js.
+jest.mock('../_lib/test-mode', () => ({ isTestRestaurant: async () => true, confirmStillTest: async () => true }));
 
 const { vincularTelefoneAoDemo } = require('../_lib/demo-whatsapp-link');
 const { demoConversationId } = require('../_lib/channels/receiver-identity');
@@ -65,12 +69,7 @@ describe('caminho normal', () => {
       expect.objectContaining({ provider: 'meta', receiver: '123456789012345' }));
   });
 
-  test('registra o demo como INATIVO — fora do seletor e do auto-assign', async () => {
-    // Se entrasse como ativo, um cliente real poderia cair no restaurante de
-    // demo pelo roteamento automático.
-    await vincularTelefoneAoDemo(DEMO);
-    expect(mockUpsert).toHaveBeenCalledWith(DEMO.demoId, expect.objectContaining({ is_active: false }));
-  });
+  // Que a linha entra INATIVA, fora do roteamento automático: demo-link-race.test.js.
 });
 
 describe('a recusa que protege o cliente que paga', () => {
