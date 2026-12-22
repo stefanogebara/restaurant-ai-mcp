@@ -16,6 +16,7 @@ import { useToast } from '../../contexts/ToastContext';
 interface Checks {
   max_call_seconds_180: boolean; no_transfer_tool: boolean; only_end_call_built_in: boolean;
   overrides_enabled: boolean; four_test_tools: boolean; tool_headers: boolean;
+  signed_url_required: boolean; daily_limit_100: boolean; concurrency_limit_5: boolean; bursting_off: boolean;
 }
 interface AgentReport { agent_id: string; created?: boolean; ok: boolean; checks: Checks }
 interface Status { secret_set: boolean; agent_id_set: boolean; agent: AgentReport | null }
@@ -27,6 +28,10 @@ const LABELS: Record<keyof Checks, string> = {
   overrides_enabled: 'Prompt, saudação e idioma por chamada',
   four_test_tools: 'As quatro ferramentas de teste',
   tool_headers: 'Ferramentas com o segredo e o token do demo',
+  signed_url_required: 'Chamada só com URL assinada pelo servidor',
+  daily_limit_100: 'No máximo 100 chamadas por dia',
+  concurrency_limit_5: 'No máximo 5 chamadas ao mesmo tempo',
+  bursting_off: 'Sem chamadas extras acima do limite da conta',
 };
 
 const URL = '/elevenlabs-voice-settings?action=admin_test_agent';

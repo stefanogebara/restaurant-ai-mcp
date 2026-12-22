@@ -162,6 +162,12 @@ const RATE_LIMITS = {
     message: 'O teste por WhatsApp está temporariamente indisponível. Tente mais tarde.',
   },
 
+  demo_voice_test_ip: {
+    windowMs: 24 * 60 * 60 * 1000, // 1 dia
+    maxRequests: 10,
+    message: 'Limite de ligações de teste atingido para esta conexão. Tente novamente amanhã.',
+  },
+
   // Teto de todas as chamadas de voz de demo, além das 10 por demo:
   // com 180 s por chamada, o pior dia são 300 minutos.
   demo_voice_test_global: {
@@ -231,6 +237,8 @@ async function checkRateLimitRedis(clientId, endpointType) {
 
     // Get remaining TTL for headers
     const ttl = await redis.ttl(key);
+    // -1: the key has no expiry (an EXPIRE failed before) and would block for ever.
+    if (ttl === -1) await redis.expire(key, windowSeconds);
     const remaining = Math.max(0, config.maxRequests - count);
 
     return {
@@ -244,8 +252,8 @@ async function checkRateLimitRedis(clientId, endpointType) {
     redisFailCount++;
     const logLevel = redisFailCount >= REDIS_FAIL_CRIT_THRESHOLD ? 'error' : 'warn';
     logger[logLevel]('Redis rate-limit error, falling back to in-memory store', {
+      // No clientId: it is an IP or a phone number.
       error: err.message,
-      clientId,
       endpointType,
       consecutiveFailures: redisFailCount,
     });

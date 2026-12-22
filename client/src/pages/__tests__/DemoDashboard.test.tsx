@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -34,6 +34,15 @@ vi.mock('../../components/demo/DemoWaitlistPanel', () => ({
 
 vi.mock('../../components/demo/DemoAIInsightsBar', () => ({
   default: () => <div data-testid="ai-insights-bar" />,
+}));
+
+// Only the ElevenLabs SDK is fake: the call state crosses the real button and hook.
+const startSession = vi.hoisted(() => vi.fn());
+vi.mock('@elevenlabs/react', () => ({
+  useConversation: () => ({
+    status: 'disconnected', startSession, endSession: async () => {}, isSpeaking: false,
+    getInputVolume: () => 0, getOutputVolume: () => 0,
+  }),
 }));
 
 const trackDemoFunnel = vi.hoisted(() => vi.fn());
@@ -152,6 +161,35 @@ describe('DemoDashboard', () => {
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ligar para ela' })).toBeInTheDocument();
+  });
+
+  it('the exit popup stays hidden while a call is active, and shows after it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [] }) },
+    });
+    try {
+      sessionStorage.setItem('seatable-conversa-vista:tok', '1');
+      stubTokenDemo();
+      startSession.mockReset().mockResolvedValue('conv');
+      renderDemoDashboard('/demo?token=tok');
+      const button = await screen.findByRole('button', { name: 'Ligar para ela' });
+      await act(async () => { fireEvent.click(button); });
+      const call = startSession.mock.calls[0][0] as { onConnect: () => void; onDisconnect: () => void };
+      act(() => { call.onConnect(); });
+
+      // The visitor moves the mouse out at the top, after the 5 s of grace.
+      act(() => { vi.advanceTimersByTime(6000); });
+      act(() => { document.dispatchEvent(new MouseEvent('mouseleave', { clientY: 0 })); });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      // Proves that the popup was asked for and only waited for the call.
+      act(() => { call.onDisconnect(); });
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
   });
 
   it('demo_dashboard_revealed is counted once when the chat is reopened', async () => {
