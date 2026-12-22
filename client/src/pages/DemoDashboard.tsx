@@ -9,6 +9,7 @@ import DemoWhatsAppSim, { type DemoChatBooking } from '../components/demo/DemoWh
 import ConversaPrimeiro from '../components/demo/ConversaPrimeiro';
 import CapturaPosAha from '../components/demo/CapturaPosAha';
 import TesteAgora from '../components/demo/TesteAgora';
+import QuemFicaComEla from '../components/demo/QuemFicaComEla';
 import TestarNoMeuWhatsApp from '../components/demo/TestarNoMeuWhatsApp';
 import DemoAnalyticsPanel from '../components/demo/DemoAnalyticsPanel';
 import DemoRestaurantInfoCard from '../components/demo/DemoRestaurantInfoCard';
@@ -397,6 +398,19 @@ export default function DemoDashboard() {
             closed={false}
             onOpenChat={() => setShowConversa(true)}
             onCallActiveChange={setCallActive}
+          />
+        )}
+
+        {/* A preview made for a lead: only that lead may keep it. */}
+        {tokenSession?.keep?.allowed === false && (
+          <QuemFicaComEla
+            reason={tokenSession.keep.reason}
+            name={tokenSession.restaurant.restaurant_name}
+            city={tokenSession.restaurant.city}
+            country={tokenSession.restaurant.country}
+            scrapedData={tokenSession.restaurant.scraped_data}
+            lang={lang}
+            onGoToDoor={goToWhatsAppDoor}
           />
         )}
 

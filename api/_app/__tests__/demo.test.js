@@ -464,6 +464,59 @@ describe('GET ?action=session', () => {
     expect(select.mock.calls.flat().join()).not.toMatch(/demo_test_code/);
   });
 
+  // "Who may keep a preview": the answer carries `keep`, decided on the server,
+  // and nothing that identifies the lead or the test phone.
+  function sessionWith(config, lead) {
+    const gtSingle = jest.fn().mockResolvedValue({ data: config, error: null });
+    const select = jest.fn().mockReturnValue({
+      eq: jest.fn().mockReturnValue({ gt: jest.fn().mockReturnValue({ single: gtSingle }) }) });
+    const leadSelect = jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({
+      maybeSingle: jest.fn().mockResolvedValue({ data: lead, error: null }) }) });
+    mockFrom.mockImplementation((table) => (table === 'prospect_leads' ? { select: leadSelect } : { select }));
+    mockSchema.mockReturnValue({ from: mockFrom });
+    getAllTables.mockResolvedValue({ success: true, tables: [] });
+    getUpcomingReservations.mockResolvedValue({ success: true, reservations: [] });
+    return { select };
+  }
+  const sessionRow = (extra) => ({
+    id: 'demo-rest-1', restaurant_name: 'Mocotó', demo_token: 'valid-token-abc',
+    demo_expires_at: new Date(Date.now() + 5 * 86400000).toISOString(),
+    email: 'demo-abc@demo.seatable.one', demo_contact_email: null,
+    scraped_data: { name: 'Mocotó' }, demo_test_phone: null, demo_test_phone_verified_at: null,
+    ...extra,
+  });
+  const askSession = async () => {
+    const res = makeRes();
+    await handler({ method: 'GET', query: { action: 'session', token: 'valid-token-abc' }, headers: {} }, res);
+    return res.json.mock.calls[0][0];
+  };
+
+  test('self-made demo: keep is allowed and no lead is read', async () => {
+    const { select } = sessionWith(sessionRow(), null);
+    const body = await askSession();
+    expect(body.keep).toEqual({ allowed: true });
+    expect(mockFrom).not.toHaveBeenCalledWith('prospect_leads');
+    expect(select.mock.calls.flat().join()).toMatch(/\bdemo_test_phone\b/);
+    mockFrom.mockReset();
+  });
+
+  test('preview: keep says why, and neither the lead nor a phone leaves the server', async () => {
+    const config = sessionRow({
+      scraped_data: { name: 'Mocotó', prospect_lead_id: 'lead-secret-id' },
+      demo_test_phone: '+5511911112222', demo_test_phone_verified_at: '2026-12-20T10:00:00Z',
+    });
+    sessionWith(config, { whatsapp_phone: '+5511987654321' });
+    const body = await askSession();
+    expect(body.keep).toEqual({ allowed: false, reason: 'lead_phone_required' });
+    expect(body.restaurant.scraped_data).toEqual({ name: 'Mocotó' });
+    expect(body.test_phone_verified).toBe(true);
+    expect(JSON.stringify(body)).not.toMatch(
+      /lead-secret-id|prospect_lead_id|11911112222|11987654321|demo_test_phone|whatsapp_phone|2026-12-20T10/);
+    // The row read from the database is not changed by hiding the id.
+    expect(config.scraped_data.prospect_lead_id).toBe('lead-secret-id');
+    mockFrom.mockReset();
+  });
+
   // Regressão 25/ago (#79): a sessão chamava getUpcomingReservations SEM o
   // fuso. O fallback da função compara os horários — que estão na parede do
   // restaurante — contra o relógio do SERVIDOR, e a lambda roda em UTC. Às

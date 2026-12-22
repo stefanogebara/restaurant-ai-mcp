@@ -52,11 +52,11 @@ vi.mock('../../lib/analytics', async (importOriginal) => ({
 }));
 
 /** A token demo whose session loads; jsdom has no scrollTo and the chat scrolls its own list. */
-function stubTokenDemo() {
+function stubTokenDemo(extra: Record<string, unknown> = {}) {
   Element.prototype.scrollTo = vi.fn();
   vi.stubGlobal('fetch', vi.fn(async () => ({
     ok: true,
-    json: async () => ({ success: true, restaurant: { id: 'r-1', restaurant_name: 'Mocotó' }, daysLeft: 7 }),
+    json: async () => ({ success: true, restaurant: { id: 'r-1', restaurant_name: 'Mocotó' }, daysLeft: 7, ...extra }),
   })));
 }
 
@@ -203,6 +203,26 @@ describe('DemoDashboard', () => {
     fireEvent.click(screen.getByRole('button', { name: /Conversar por escrito/ }));
     fireEvent.click(screen.getByRole('button', { name: /Pular e ver o painel/ }));
     expect(reveals()).toHaveLength(1);
+  });
+
+  it('a test the visitor may keep shows nothing about who keeps it', async () => {
+    sessionStorage.setItem('seatable-conversa-vista:tok', '1');
+    stubTokenDemo({ keep: { allowed: true } });
+    renderDemoDashboard('/demo?token=tok');
+
+    await screen.findByRole('button', { name: /Conversar por escrito/ });
+    expect(screen.queryByRole('button', { name: 'Criar a minha' })).not.toBeInTheDocument();
+  });
+
+  it('a preview that needs the lead phone leads to the WhatsApp door', async () => {
+    sessionStorage.setItem('seatable-conversa-vista:tok', '1');
+    stubTokenDemo({ keep: { allowed: false, reason: 'lead_phone_required' } });
+    Element.prototype.scrollIntoView = vi.fn();
+    renderDemoDashboard('/demo?token=tok');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar meu WhatsApp' }));
+    expect(screen.getByLabelText('Seu número de WhatsApp')).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Criar a minha' })).toBeInTheDocument();
   });
 
   it('renders AI Insights Bar inline', () => {

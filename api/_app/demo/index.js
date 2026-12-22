@@ -16,6 +16,7 @@ const { createSecureLogger } = require('../_lib/secure-logger');
 const { initSentry, captureException } = require('../_lib/sentry');
 const { checkAndApplyRateLimit } = require('../_lib/rate-limit');
 const { suggestTimezone } = require('../_lib/timezone');
+const { canKeep } = require('../_lib/preview-owner');
 const { buildFakeTables, buildFakeReservations } = require('../_lib/demo-seeds');
 const { validateEmail } = require('../_lib/validation');
 const { Resend } = require('resend');
@@ -495,7 +496,7 @@ async function handleSession(req, res) {
   const { data: config, error } = await supabaseAdmin
     .schema('restaurant')
     .from('restaurant_config')
-    .select('id, restaurant_name, restaurant_type, city, country, timezone, phone, email, slug, business_hours, reservation_settings, is_active, is_demo, demo_token, demo_expires_at, demo_contact_email, demo_contact_name, onboarding_completed, scraped_data, demo_test_phone_verified_at')
+    .select('id, restaurant_name, restaurant_type, city, country, timezone, phone, email, slug, business_hours, reservation_settings, is_active, is_demo, demo_token, demo_expires_at, demo_contact_email, demo_contact_name, onboarding_completed, scraped_data, demo_test_phone, demo_test_phone_verified_at')
     .eq('demo_token', token)
     .gt('demo_expires_at', now)
     .single();
@@ -504,7 +505,7 @@ async function handleSession(req, res) {
     return res.status(404).json({ error: 'Demo not found or expired' });
   }
 
-  const [tablesResult, reservationsResult] = await Promise.all([
+  const [tablesResult, reservationsResult, keep] = await Promise.all([
     getAllTables(config.id),
     // O fuso é OBRIGATÓRIO aqui. Sem ele getUpcomingReservations compara os
     // horários (que estão na parede do restaurante) contra o relógio do
@@ -513,6 +514,8 @@ async function handleSession(req, res) {
     // nascem certos e o painel abre vazio mesmo assim — o gêmeo de leitura do
     // bug de escrita do #76. Todos os outros chamadores já passavam o fuso.
     getUpcomingReservations(config.id, config.timezone),
+    // Who may keep it. A self-made demo is decided from the row, with no query.
+    canKeep(config),
   ]);
 
   const tables = tablesResult?.tables || tablesResult || [];
@@ -523,7 +526,12 @@ async function handleSession(req, res) {
   );
 
   // Never return the phone itself, only whether it has replied.
-  const { demo_test_phone_verified_at: testPhoneVerifiedAt, ...restaurant } = config;
+  const { demo_test_phone: _testPhone, demo_test_phone_verified_at: testPhoneVerifiedAt, ...restaurant } = config;
+  // Nor the prospecting lead a preview was made for.
+  if (restaurant.scraped_data && 'prospect_lead_id' in restaurant.scraped_data) {
+    const { prospect_lead_id: _leadId, ...scrapedData } = restaurant.scraped_data;
+    restaurant.scraped_data = scrapedData;
+  }
 
   return res.status(200).json({
     success: true,
@@ -532,6 +540,7 @@ async function handleSession(req, res) {
     reservations,
     daysLeft,
     test_phone_verified: Boolean(testPhoneVerifiedAt),
+    keep,
   });
 }
 

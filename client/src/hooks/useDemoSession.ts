@@ -19,11 +19,15 @@ interface DemoRestaurant {
   scraped_data?: ScrapedRestaurantData | null;
 }
 
+/** Why this test cannot become the visitor's (GET /api/demo/session). */
+export type KeepRefusal = 'lead_phone_required' | 'lead_without_mobile';
+
 export interface DemoSession {
   restaurant: DemoRestaurant;
   tables: Table[];
   reservations: UpcomingReservation[];
   daysLeft: number;
+  keep?: { allowed: true } | { allowed: false; reason: KeepRefusal };
 }
 
 export function useDemoSession(token: string | undefined) {
