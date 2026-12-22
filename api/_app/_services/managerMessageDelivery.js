@@ -17,6 +17,7 @@ const logger = createSecureLogger('manager-delivery');
 
 const TABLE = 'manager_whatsapp_messages';
 const CALLBACK_PREFIX = 'manager:';
+const BODY_DAYS = 7; // o recibo chega em minutos; depois disso o texto só expõe clientes
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -92,6 +93,10 @@ async function emailFallback(message) {
 }
 
 async function sendByEmail({ restaurant_id: restaurantId, kind, body, error_code: errorCode }) {
+  if (!body) {
+    logger.warn('Mensagem ao gerente não entregue e o texto já foi apagado', { restaurantId, kind });
+    return 'failed';
+  }
   const { to, restaurantName, language } = await resolveManagerEmail(restaurantId);
   if (!to) {
     logger.warn('Mensagem ao gerente não entregue e sem e-mail seguro cadastrado', { restaurantId, kind });
@@ -99,6 +104,17 @@ async function sendByEmail({ restaurant_id: restaurantId, kind, body, error_code
   }
   const sent = await sendManagerFallbackEmail({ to, restaurantName, language, kind, body, windowClosed: errorCode === 131047 });
   return sent ? 'sent' : 'failed';
+}
+
+/** Apaga o texto das mensagens que nunca receberam recibo. Vale para todos os restaurantes. */
+async function eraseOldBodies() {
+  try {
+    const limit = new Date(Date.now() - BODY_DAYS * 86400000).toISOString();
+    const { error } = await supabaseAdmin.from(TABLE).update({ body: null }).lt('created_at', limit).not('body', 'is', null);
+    if (error) throw new Error(error.message);
+  } catch (err) {
+    logger.warn('Textos antigos ao gerente não foram apagados', { error: err.message });
+  }
 }
 
 /**
@@ -111,6 +127,7 @@ async function sendByEmail({ restaurant_id: restaurantId, kind, body, error_code
  * @param {(options: {callbackData?: string}) => Promise<{success: boolean}>} p.send
  */
 async function deliverToManager({ restaurantId, kind, body, send }) {
+  await eraseOldBodies();
   let id = null;
   try {
     const { data, error } = await supabaseAdmin

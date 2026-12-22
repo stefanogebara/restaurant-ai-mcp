@@ -1,8 +1,9 @@
 -- Entrega das mensagens que a Seatable manda ao GERENTE (briefings, alertas,
 -- relatorio diario). A Meta ACEITA texto livre fora da janela de 24 h e so
 -- depois avisa que falhou; sem esta tabela o aviso se perdia e o gerente ficava
--- sem nada. O corpo fica guardado so ate a entrega: e o que vai por e-mail
--- quando o WhatsApp nao entrega.
+-- sem nada. O corpo fica guardado so ate a entrega, no maximo 7 dias (o
+-- proximo envio apaga os mais velhos): e o que vai por e-mail quando o WhatsApp
+-- nao entrega.
 CREATE TABLE public.manager_whatsapp_messages (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   restaurant_id uuid NOT NULL REFERENCES restaurant.restaurant_config(id) ON DELETE CASCADE,
