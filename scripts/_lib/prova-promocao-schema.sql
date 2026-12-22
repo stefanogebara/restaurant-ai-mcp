@@ -24,7 +24,7 @@ GRANT USAGE ON SCHEMA public, restaurant TO anon, authenticated, service_role;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
 
 -- ── Part 1: approximations ─────────────────────────────────────────────────
-CREATE TYPE public.restaurant_type AS ENUM ('fine_dining', 'casual_dining', 'fast_casual', 'cafe', 'bar', 'other');
+CREATE TYPE public.restaurant_type AS ENUM ('fine_dining', 'casual_dining', 'fast_casual', 'cafe', 'bar', 'steakhouse', 'italian', 'japanese', 'mexican', 'other');
 CREATE TYPE public.table_status AS ENUM ('available', 'occupied', 'reserved', 'cleaning', 'maintenance');
 CREATE TYPE public.subscription_status AS ENUM ('active', 'trialing', 'past_due', 'canceled', 'unpaid', 'incomplete');
 CREATE FUNCTION public.update_updated_at_column() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at = NOW(); RETURN NEW; END $$;
@@ -33,7 +33,7 @@ CREATE FUNCTION public.update_updated_at_column() RETURNS trigger LANGUAGE plpgs
 -- its foreign key to auth.users: a test restaurant has a made-up user_id.
 CREATE TABLE restaurant.restaurant_config (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL CONSTRAINT unique_user_restaurant UNIQUE,
+  user_id uuid NOT NULL,
   restaurant_name varchar(255) NOT NULL, restaurant_type public.restaurant_type NOT NULL,
   city varchar(100) NOT NULL, country varchar(100) NOT NULL,
   email varchar(255) NOT NULL CONSTRAINT valid_email CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'),
@@ -45,11 +45,14 @@ CREATE TABLE restaurant.restaurant_config (
   is_active boolean NOT NULL DEFAULT true, onboarding_completed boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
   slug varchar UNIQUE, agent_language text NOT NULL, timezone text NOT NULL,
-  is_demo boolean NOT NULL DEFAULT false, demo_token uuid UNIQUE, demo_expires_at timestamptz,
+  is_demo boolean NOT NULL DEFAULT false, demo_token uuid, demo_expires_at timestamptz,
   demo_contact_email text, demo_contact_name text, demo_converted_at timestamptz,
   ai_personality jsonb, scraped_data jsonb, metric_profile jsonb, restaurant_profile jsonb, menu_url text,
   elevenlabs_agent_id text, whatsapp_enabled boolean DEFAULT false, deposit_config jsonb
 );
+-- As in production: one real restaurant for each owner, and one row for each token.
+CREATE UNIQUE INDEX restaurant_config_real_owner ON restaurant.restaurant_config (user_id) WHERE NOT is_demo;
+CREATE UNIQUE INDEX restaurant_config_demo_token ON restaurant.restaurant_config (demo_token) WHERE demo_token IS NOT NULL;
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON restaurant.restaurant_config
   FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 CREATE TABLE public.tables (
@@ -175,6 +178,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON restaurant.restaurant_config, restaurant
 \ir ../../supabase/migrations/20260609_phase_c_grants.sql
 \ir ../../supabase/migrations/20261020161643_whatsapp_receiver_sessions.sql
 \ir ../../supabase/migrations/20261107_agent_conversations_service_role_only.sql
+\ir ../../supabase/migrations/20261107135839_voice_active_phone_e164.sql
 \ir ../../supabase/migrations/20261109002803_reservation_whatsapp_receipts.sql
 \ir ../../supabase/migrations/20261111004327_sandbox_keypad_reservation_actions.sql
 \ir ../../supabase/migrations/20261118192634_onboarding_recovery.sql

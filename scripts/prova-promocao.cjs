@@ -9,7 +9,7 @@
 //                                                    needs no function: run it BEFORE
 //                                                    the migration
 //
-// The proof is ONE `DO` block. It makes its own two test restaurants, touches
+// The proof is ONE `DO` block. It makes its own three restaurants, touches
 // no other row, and ALWAYS ends in an error, also when every check passes
 // ("PROVA OK: …"). An error undoes the whole statement, so nothing stays,
 // whatever client runs it. A result other than "PROVA OK" is a failure.
@@ -24,7 +24,7 @@ const { randomBytes, randomUUID } = require('node:crypto');
 //
 // `row` is a row of the test restaurant and `mine` finds it again. $R is the
 // restaurant id, $B/$C the booking's id and code, $K a campaign, $V a voice log.
-// Both restaurants use the same guest phone, so a delete by phone would show.
+// All the restaurants use the same guest phone, so a delete by phone would show.
 // Columns that the database requires and `row` omits get a value by type.
 const PHONE = '+5511999002121';
 const byRestaurant = "restaurant_id::text = '$R'";
@@ -91,17 +91,27 @@ const list = values => `ARRAY[${values.map(text).join(',')}]::text[]`;
 const HOURS = Object.fromEntries(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
   .map(day => [day, { is_open: true, open_time: '09:00', close_time: '23:00' }]));
 const restaurantRow = extra => ({
-  restaurant_name: 'Prova de promocao', city: 'São Paulo', country: 'BR', phone: 'N/A', agent_language: 'pt-BR',
+  restaurant_name: 'Prova de promocao', restaurant_type: 'bar', ai_config: {}, city: 'São Paulo', country: 'BR', phone: 'N/A', agent_language: 'pt-BR',
   timezone: 'America/Sao_Paulo', business_hours: HOURS, is_demo: true, is_active: false, onboarding_completed: false,
   reservation_settings: { max_party_size: 8 }, scraped_data: { prova: true, prospect_lead_id: 'prova' },
   menu_url: 'https://example.test/cardapio', website: 'https://example.test',
   demo_test_phone: '5511999002121', demo_test_phone_verified_at: '2026-12-21T12:00:00Z', demo_test_code: '0042',
   demo_contact_email: 'prova@example.test', demo_contact_name: 'Prova', ...extra,
 });
-const TABLES = [1, 2, 3].map(number => ({
-  table_number: number, capacity: 4, location: 'Prova', status: 'available', is_active: true, current_service_id: null,
-  is_fixed: false, shape: 'square', is_joinable: true, is_fixed_seating: false,
-}));
+// No two columns hold the same values, so a swap of two columns shows.
+const TABLES = [
+  { table_number: 1, capacity: 4, location: 'Prova A', status: 'available', is_active: true, current_service_id: null,
+    is_fixed: false, shape: 'square', is_joinable: true, is_fixed_seating: false },
+  { table_number: 2, capacity: 2, location: 'Prova B', status: 'occupied', is_active: true, current_service_id: null,
+    is_fixed: true, shape: 'round', is_joinable: false, is_fixed_seating: false },
+  { table_number: 3, capacity: 6, location: 'Prova C', status: 'available', is_active: false, current_service_id: null,
+    is_fixed: false, shape: 'square', is_joinable: false, is_fixed_seating: true },
+];
+const PATCH = {
+  restaurant_name: 'Casa Promovida', email: 'dono@example.test', phone: '+5511999002122', restaurant_type: 'italian',
+  business_hours: { ...HOURS, monday: { is_open: false }, sunday: { is_open: true, open_time: '12:00', close_time: '16:00' } },
+  ai_config: { prova: true, phone: { status: 'pending', number: null }, idiomas: ['pt-BR', 'en'] },
+};
 
 // Inserts p_row. Unknown keys are ignored; required columns that are missing
 // get a value by type, because production has columns this repository never
@@ -149,14 +159,13 @@ function proofSql() {
 DO $prova$
 DECLARE
   v_role text := current_setting('role');
-  v_a jsonb; v_b jsonb;               -- os marcadores $R, $B… de cada restaurante
-  v_token_a uuid := gen_random_uuid(); v_token_b uuid := gen_random_uuid();
+  v_a jsonb; v_b jsonb; v_c jsonb;    -- os marcadores $R, $B… de cada restaurante
+  v_token_a uuid := gen_random_uuid(); v_token_b uuid := gen_random_uuid(); v_token_c uuid := gen_random_uuid();
   v_owner_a uuid := gen_random_uuid(); v_owner_b uuid := gen_random_uuid(); v_demo_b uuid := gen_random_uuid();
-  v_before_a jsonb; v_before_b jsonb; v_now jsonb;
+  v_before_a jsonb; v_before_b jsonb; v_before_c jsonb; v_now jsonb;
   v_config jsonb; v_config_before jsonb; v_result jsonb; v_other jsonb;
   v_tables jsonb := ${json(TABLES)};
-  v_patch jsonb := jsonb_build_object('restaurant_name', 'Casa Promovida', 'slug', 'prova-' || gen_random_uuid(),
-    'email', 'dono@example.test', 'phone', '+5511999002122');
+  v_patch jsonb := ${json(PATCH)} || jsonb_build_object('slug', 'prova-' || gen_random_uuid());
   v_deletes text[] := ${list([...new Set(DELETE.map(item => item.table))])};
   v_keeps text[] := ${list(KEEP)};
   v_seed jsonb; v_key text; v_error text; v_found text; v_ok boolean; v_failed integer := 0; v_lines text := '';
@@ -191,18 +200,23 @@ BEGIN
       RETURN v_out;
     END $t$ $f$;
 
-  -- ── Dois restaurantes de teste. B já venceu. ──
+  -- ── Dois restaurantes de teste (B já venceu) e C: real, mas ainda com um código de teste (token). ──
   SELECT jsonb_build_object('R', gen_random_uuid(), 'B', gen_random_uuid(), 'C', 'PROVA-' || gen_random_uuid(),
     'K', gen_random_uuid(), 'V', gen_random_uuid()) INTO v_a;
   SELECT jsonb_build_object('R', gen_random_uuid(), 'B', gen_random_uuid(), 'C', 'PROVA-' || gen_random_uuid(),
     'K', gen_random_uuid(), 'V', gen_random_uuid()) INTO v_b;
+  SELECT jsonb_build_object('R', gen_random_uuid(), 'B', gen_random_uuid(), 'C', 'PROVA-' || gen_random_uuid(),
+    'K', gen_random_uuid(), 'V', gen_random_uuid()) INTO v_c;
   PERFORM pg_temp.semear('restaurant.restaurant_config', ${json(restaurantRow())} || jsonb_build_object(
     'id', v_a->>'R', 'user_id', gen_random_uuid(), 'demo_token', v_token_a, 'demo_expires_at', now() + interval '5 days',
     'slug', 'prova-' || (v_a->>'R'), 'email', 'prova+' || left(v_a->>'R', 8) || '@example.test'));
   PERFORM pg_temp.semear('restaurant.restaurant_config', ${json(restaurantRow())} || jsonb_build_object(
     'id', v_b->>'R', 'user_id', v_demo_b, 'demo_token', v_token_b, 'demo_expires_at', now() - interval '20 days',
     'slug', 'prova-' || (v_b->>'R'), 'email', 'prova+' || left(v_b->>'R', 8) || '@example.test'));
-  FOREACH v_other IN ARRAY ARRAY[v_a, v_b] LOOP
+  PERFORM pg_temp.semear('restaurant.restaurant_config', ${json(restaurantRow({ is_demo: false, is_active: true, onboarding_completed: true }))} || jsonb_build_object(
+    'id', v_c->>'R', 'user_id', gen_random_uuid(), 'demo_token', v_token_c, 'demo_expires_at', now() + interval '5 days',
+    'slug', 'prova-' || (v_c->>'R'), 'email', 'prova+' || left(v_c->>'R', 8) || '@example.test'));
+  FOREACH v_other IN ARRAY ARRAY[v_a, v_b, v_c] LOOP
     PERFORM pg_temp.semear('restaurant.retention_campaigns', jsonb_build_object('id', v_other->>'K', 'restaurant_id', v_other->>'R',
       'customer_id', 'segment:prova', 'campaign_type', 'win_back', 'message', 'Prova', 'channel', 'whatsapp', 'status', 'active'));
     PERFORM pg_temp.semear('public.tables', jsonb_build_object('restaurant_id', v_other->>'R', 'table_number', 1, 'capacity', 2));
@@ -215,9 +229,11 @@ BEGIN
   END LOOP;
   v_before_a := pg_temp.foto(v_a);
   v_before_b := pg_temp.foto(v_b);
-  SELECT string_agg(key, ', ') INTO v_found FROM (SELECT * FROM jsonb_each(v_before_a) UNION ALL SELECT * FROM jsonb_each(v_before_b)) x
+  v_before_c := pg_temp.foto(v_c);
+  SELECT string_agg(key, ', ') INTO v_found FROM (SELECT * FROM jsonb_each(v_before_a) UNION ALL SELECT * FROM jsonb_each(v_before_b)
+    UNION ALL SELECT * FROM jsonb_each(v_before_c)) x
    WHERE value = '[]';
-  v_checks := v_checks || jsonb_build_object('n', 'before: A and B have a row in every table', 'ok', v_found IS NULL, 'd', v_found);
+  v_checks := v_checks || jsonb_build_object('n', 'before: A, B and C have a row in every table', 'ok', v_found IS NULL, 'd', v_found);
 
   -- ── Recusas: nada muda ──
   v_result := pg_temp.promover(v_token_a, v_demo_b, v_patch, v_tables);
@@ -247,6 +263,13 @@ BEGIN
   v_result := pg_temp.promover(gen_random_uuid(), v_owner_a, v_patch, v_tables);
   v_checks := v_checks || jsonb_build_object('n', 'an unknown token: not_found', 'ok', v_result = '{"status":"not_found"}', 'd', v_result);
 
+  -- Só is_demo protege um restaurante real que ainda tem um token.
+  v_result := pg_temp.promover(v_token_c, gen_random_uuid(), v_patch || jsonb_build_object('slug', 'prova-' || gen_random_uuid()), v_tables);
+  v_now := pg_temp.foto(v_c);
+  SELECT string_agg(k, ', ') INTO v_found FROM jsonb_object_keys(v_before_c) k WHERE v_now->k IS DISTINCT FROM v_before_c->k;
+  v_checks := v_checks || jsonb_build_object('n', 'a real restaurant (is_demo false) that still holds a token: not_found, C unchanged',
+    'ok', v_result = '{"status":"not_found"}' AND v_found IS NULL, 'd', jsonb_build_array(v_result, v_found));
+
   -- ── Promove A. O pedaço (patch) não traz o país: ele vem da linha (BR). ──
   SELECT to_jsonb(c) INTO v_config_before FROM restaurant.restaurant_config c WHERE id = (v_a->>'R')::uuid;
   v_result := pg_temp.promover(v_token_a, v_owner_a, v_patch, v_tables);
@@ -267,13 +290,15 @@ BEGIN
   v_checks := v_checks || jsonb_build_object('n', 'scraped_data, reservation_settings, menu_url and website of A unchanged',
     'ok', v_config->'scraped_data' = v_config_before->'scraped_data' AND v_config->'reservation_settings' = v_config_before->'reservation_settings'
       AND v_config->>'menu_url' = 'https://example.test/cardapio' AND v_config->>'website' = 'https://example.test');
-  v_checks := v_checks || jsonb_build_object('n', 'the patch is applied and no other column of A changed',
-    'ok', v_config @> v_patch AND v_found IS NULL, 'd', v_found);
-  v_checks := v_checks || jsonb_build_object('n', 'the example tables of A are replaced by the ones given',
-    'ok', (SELECT jsonb_agg(jsonb_build_object('n', table_number, 'c', capacity, 'l', location) ORDER BY table_number)
-      FROM public.tables WHERE restaurant_id = (v_a->>'R')::uuid)
-      = (SELECT jsonb_agg(jsonb_build_object('n', t->'table_number', 'c', t->'capacity', 'l', t->'location') ORDER BY t->'table_number')
-      FROM jsonb_array_elements(v_tables) t));
+  v_checks := v_checks || jsonb_build_object('n', 'no column of A outside the patch and the promotion changed', 'ok', v_found IS NULL, 'd', v_found);
+  SELECT string_agg(key, ', ') INTO v_found FROM jsonb_each(v_patch) WHERE v_config->key IS DISTINCT FROM value;
+  v_checks := v_checks || jsonb_build_object('n', 'every field of the patch is saved as given, with restaurant_type, business_hours and ai_config',
+    'ok', v_found IS NULL, 'd', v_found);
+  -- As 10 colunas de cada mesa. Fica só o que o banco cria sozinho de fora.
+  SELECT jsonb_agg((SELECT jsonb_object_agg(k, to_jsonb(t)->k) FROM jsonb_object_keys(v_tables->0) k) ORDER BY t.table_number) INTO v_other
+    FROM public.tables t WHERE t.restaurant_id = (v_a->>'R')::uuid;
+  v_checks := v_checks || jsonb_build_object('n', 'the example tables of A are replaced by the ones given, in all 10 columns',
+    'ok', v_other = v_tables, 'd', v_other);
 
   -- ── O que ficou e o que saiu ──
   SELECT string_agg(k, ', ') INTO v_found FROM jsonb_object_keys(v_now) k

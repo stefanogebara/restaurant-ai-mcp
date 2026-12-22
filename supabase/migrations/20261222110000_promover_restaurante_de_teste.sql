@@ -8,7 +8,11 @@
 -- demo_test_code is the four-digit code the page shows. The visitor sends it
 -- from their WhatsApp, and that proves the phone (api/_app/demo-send-whatsapp.js).
 --
--- To undo (it does not turn a promoted restaurant back into a test):
+-- Apply this before the deploy of the code that reads demo_test_code
+-- (api/_app/demo-send-whatsapp.js and api/_app/_lib/test-mode.js).
+--
+-- To undo (it does not turn a promoted restaurant back into a test), first
+-- revert that code and deploy. Then run:
 --   DROP FUNCTION public.promote_test_restaurant(uuid, uuid, text, jsonb, jsonb);
 --   ALTER TABLE restaurant.restaurant_config DROP COLUMN demo_test_code;
 BEGIN;
