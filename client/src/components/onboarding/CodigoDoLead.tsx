@@ -22,6 +22,7 @@ const COPY = {
     same: 'O código é o mesmo. Ele continua valendo.',
     replaced: 'Este é um código novo. O anterior não vale mais.',
     not_yet: 'O código ainda não chegou. Confira se ele saiu do WhatsApp em que falamos com o restaurante, ou mostre o código de novo.',
+    code_free: 'Já dá para pedir o código. Toque em “Tentar de novo”.',
     code_failed: 'Não conseguimos buscar o código agora. Tente de novo.',
     check_failed: 'Não conseguimos conferir agora. Vamos tentar de novo.',
     check_failed_waited: 'Não conseguimos conferir agora. Toque em “Já enviei” de novo.',
@@ -45,6 +46,7 @@ const COPY = {
     same: 'The code is the same. It still works.',
     replaced: 'This is a new code. The one before no longer works.',
     not_yet: 'The code has not arrived yet. Check that it was sent from the WhatsApp number we reached the restaurant on, or show the code again.',
+    code_free: 'You can ask for the code now. Press “Try again”.',
     code_failed: 'We could not get the code right now. Try again.',
     check_failed: 'We could not check right now. We will try again.',
     check_failed_waited: 'We could not check right now. Press “I sent it” again.',
@@ -68,6 +70,7 @@ const COPY = {
     same: 'El código es el mismo. Sigue valiendo.',
     replaced: 'Este es un código nuevo. El anterior ya no vale.',
     not_yet: 'El código todavía no llegó. Comprueba que salió del WhatsApp en el que hablamos con el restaurante, o muestra el código otra vez.',
+    code_free: 'Ya puedes pedir el código. Toca «Intentar de nuevo».',
     code_failed: 'No pudimos buscar el código ahora. Inténtalo de nuevo.',
     check_failed: 'No pudimos comprobarlo ahora. Vamos a intentarlo de nuevo.',
     check_failed_waited: 'No pudimos comprobarlo ahora. Toca «Ya lo envié» otra vez.',
@@ -99,7 +102,7 @@ interface Props extends LeadCodeHandlers {
   lang: string;
   /** False after one automatic promotion was refused: the owner then presses the button. */
   auto: boolean;
-  /** The owner chose something else: the page neither asks nor goes on by itself. */
+  /** The owner chose something else: the wait ends until they ask for the code again. */
   stopped?: boolean;
 }
 
@@ -107,7 +110,7 @@ interface Props extends LeadCodeHandlers {
 export default function CodigoDoLead({ token, lang, auto, stopped = false, ...handlers }: Props) {
   const copy: Copy = COPY[lang.startsWith('es') ? 'es' : lang.startsWith('en') ? 'en' : 'pt'];
   const { code, note, confirmed, waited, number, showAgain, checkNow } = useLeadCode(token, auto, stopped, handlers);
-  const problem = note !== null && note.kind !== 'same' && note.kind !== 'replaced';
+  const problem = note !== null && !['same', 'replaced', 'code_free'].includes(note.kind);
   const status = confirmed ? (auto ? copy.confirmed : copy.confirmedStill)
     : note ? noteText(copy, note, waited)
       : !code ? copy.loading : waited ? copy.waited : auto ? copy.waiting : copy.waitingStill;

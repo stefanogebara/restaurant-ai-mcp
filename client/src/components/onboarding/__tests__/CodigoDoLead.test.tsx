@@ -416,6 +416,42 @@ describe('two limits, and a change of mind', () => {
     expect(screen.getByRole('status')).not.toHaveTextContent('Você pediu o código muitas vezes');
   });
 
+  it.each([
+    ['pt', 'Tentar de novo', 'Já dá para pedir o código. Toque em “Tentar de novo”.'],
+    ['en', 'Try again', 'You can ask for the code now. Press “Try again”.'],
+    ['es', 'Intentar de nuevo', 'Ya puedes pedir el código. Toca «Intentar de nuevo».'],
+  ])('no code when the limit ends (%s), first on opening and then on the retry: always a way to ask', async (lang, button, free) => {
+    server.code = [429, { retryAfter: 120 }];
+    await open({ lang });
+    for (const requests of [1, 2]) {
+      expect(asked()).toBe(requests);
+      await pass(2 * MINUTE);
+      expect(screen.getByRole('status')).toHaveTextContent(free);
+      await pass(10 * MINUTE);
+      expect(asked()).toBe(requests);
+      if (requests === 1) await press(button);
+    }
+    server.code = [200, { code: '482913', confirmed: false }];
+    await press(button);
+    expect(screen.getByText('482 913')).toBeInTheDocument();
+    expect(screen.getByRole('status')).not.toHaveTextContent(free);
+  });
+
+  it('after a stop, "show my code again" starts the checks again, and a yes still waits for the press', async () => {
+    const props = { token: TOKEN, lang: 'pt', ...on };
+    const { rerender } = render(<CodigoDoLead {...props} auto />);
+    await pass(0);
+    rerender(<CodigoDoLead {...props} auto={false} stopped />);
+    await pass(MINUTE);
+    expect(checked()).toBe(0);
+    await press('Mostrar meu código de novo');
+    server.check = [200, { confirmed: true }];
+    await pass(MINUTE);
+    expect(checked()).toBe(1);
+    expect(on.onConfirmed).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Ficar com ela' })).toBeInTheDocument();
+  });
+
   it('stopped while the code is still on its way: shows it, and asks nothing by itself', async () => {
     let resolve!: (r: Response) => void;
     server.code = new Promise<Response>((done) => { resolve = done; });

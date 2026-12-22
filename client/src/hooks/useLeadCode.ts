@@ -9,7 +9,7 @@ const PATIENCE = 15_000;
 const BEFORE_GOING_ON = 1500;
 
 export type LeadCodeNote =
-  | { kind: 'same' | 'replaced' | 'not_yet' | 'code_failed' | 'check_failed' }
+  | { kind: 'same' | 'replaced' | 'not_yet' | 'code_free' | 'code_failed' | 'check_failed' }
   | { kind: 'code_limited' | 'check_limited'; until: number };
 
 interface State {
@@ -34,7 +34,8 @@ export interface LeadCodeHandlers {
  * it asks by itself every 3 seconds, for 5 minutes in sight, and never while hidden.
  * Each handler ends the wait and is called at most once, and never after the unmount.
  * `auto`: go on by itself after the lead's word.
- * `stopped`: the visitor chose something else. It asks only when the visitor does.
+ * `stopped`: the visitor chose something else, so the wait ends. Asking to see the code
+ * again starts a new wait. The caller sends `auto` false with it: a yes then needs a press.
  */
 export function useLeadCode(token: string, auto: boolean, stopped: boolean, handlers: LeadCodeHandlers) {
   const [state, setState] = useState<State>(START);
@@ -180,14 +181,15 @@ export function useLeadCode(token: string, auto: boolean, stopped: boolean, hand
     };
   }, [token]);
 
-  // Keeps the minutes of a limit right, and takes it away when its time is over.
+  // Keeps the minutes of a limit right, and takes it away when its time is over. With
+  // no code yet nothing else is running, so the page says that it can be asked for.
   const until = state.note && 'until' in state.note ? state.note.until : null;
   useEffect(() => {
     if (until === null) return;
     let tick = 0;
     const follow = () => {
       const ms = until - Date.now();
-      if (ms <= 0) setState((previous) => ({ ...previous, note: null }));
+      if (ms <= 0) setState((previous) => ({ ...previous, note: previous.code ? null : { kind: 'code_free' } }));
       else tick = window.setTimeout(() => { setState((previous) => ({ ...previous })); follow(); }, ms % 60_000 || 60_000);
     };
     follow();
