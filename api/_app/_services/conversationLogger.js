@@ -264,6 +264,12 @@ async function ingestCompletedConversation(provider, { restaurantId } = {}) {
   if (!conversationId || !agentId || !['done', 'failed'].includes(status)) {
     throw new Error('Invalid completed conversation');
   }
+  // The shared test agent (demo calls) has no restaurant of its own. Acknowledge
+  // and write nothing: a 5xx here can stop event delivery for the real agents.
+  // agentId is not empty here, so an unset variable cannot match.
+  if (agentId === String(process.env.ELEVENLABS_TEST_AGENT_ID || '').trim()) {
+    return { ingested: false, reason: 'test_agent' };
+  }
 
   const find = () => supabaseAdmin.from('agent_conversations')
     .select('id, restaurant_info_id, agent_id, reservation_id, outcome, summary, caller_phone, called_phone, elevenlabs_fetched_at')

@@ -7,14 +7,20 @@
  * segredo das ferramentas.
  */
 
+const mockError = jest.fn();
 jest.mock('../_lib/secure-logger', () => ({
-  createSecureLogger: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn() }),
+  createSecureLogger: () => ({ info: jest.fn(), warn: jest.fn(), error: (...args) => mockError(...args) }),
 }));
+// The real rate-limit module is loaded below: keep it on its in-memory store.
+jest.mock('../_lib/redis-client', () => ({ createRedisClient: () => null }));
 jest.mock('../_lib/cors', () => ({
   setInternalCors: jest.fn(),
   handlePreflight: jest.fn().mockReturnValue(false),
 }));
-jest.mock('../_lib/rate-limit', () => ({ checkAndApplyRateLimit: jest.fn().mockResolvedValue(false) }));
+jest.mock('../_lib/rate-limit', () => ({
+  checkAndApplyRateLimit: jest.fn().mockResolvedValue(false),
+  checkRateLimit: jest.fn().mockResolvedValue({ allowed: true }),
+}));
 
 const mockQuery = { eqCalls: [], gtCalls: [] };
 jest.mock('../_lib/supabase', () => ({
@@ -38,7 +44,8 @@ jest.mock('../_lib/supabase', () => ({
   },
 }));
 
-const { checkAndApplyRateLimit } = require('../_lib/rate-limit');
+const { checkAndApplyRateLimit, checkRateLimit } = require('../_lib/rate-limit');
+const rateLimitReal = jest.requireActual('../_lib/rate-limit');
 const dailyLimit = require('../_lib/demo-daily-limit');
 const handler = require('../demo-voice-session');
 
@@ -87,6 +94,7 @@ test('503 when the test agent is not configured', async () => {
     delete process.env[nome];
     const res = await chamar();
     expect(res.statusCode).toBe(503);
+    expect(res.body).toEqual({ error: 'Voice test agent not configured', code: 'UNAVAILABLE' });
     expect(global.fetch).not.toHaveBeenCalled();
     process.env[nome] = guardado;
   }
@@ -95,7 +103,9 @@ test('503 when the test agent is not configured', async () => {
 test('404 for an unknown, expired or real-restaurant token', async () => {
   // Desconhecido ou restaurante real: a consulta (is_demo = true) não acha linha.
   global.__linha = null;
-  expect((await chamar()).statusCode).toBe(404);
+  const desconhecido = await chamar();
+  expect(desconhecido.statusCode).toBe(404);
+  expect(desconhecido.body).toEqual({ error: 'Demo not found', code: 'DEMO_NOT_FOUND' });
   expect(mockQuery.eqCalls).toEqual(expect.arrayContaining([['demo_token', 'aaaaaaaa-1111-4111-8111-111111111111'], ['is_demo', true]]));
 
   // Vencido.
@@ -108,7 +118,9 @@ test('404 for an unknown, expired or real-restaurant token', async () => {
   expect(mockQuery.gtCalls.some(([col]) => col === 'demo_expires_at')).toBe(true);
 
   // Sem token.
-  expect((await chamar({})).statusCode).toBe(404);
+  const semToken = await chamar({});
+  expect(semToken.statusCode).toBe(404);
+  expect(semToken.body.code).toBe('DEMO_NOT_FOUND');
 
   expect(global.fetch).not.toHaveBeenCalled();
 });
@@ -135,7 +147,7 @@ test('never returns the restaurant id or the tool secret', async () => {
 
 test('uses the demo-voice rate limit and rejects other methods', async () => {
   await chamar();
-  expect(checkAndApplyRateLimit).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'demo-voice');
+  expect(checkAndApplyRateLimit).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'demo-voice', { code: 'RATE_LIMIT' });
   expect((await chamar({ token: 'aaaaaaaa-1111-4111-8111-111111111111' }, 'POST')).statusCode).toBe(405);
 });
 
@@ -144,7 +156,7 @@ test('11th call in a day for one token: 429 and no ElevenLabs fetch', async () =
   expect(global.fetch).toHaveBeenCalledTimes(10);
   const res = await chamar();
   expect(res.statusCode).toBe(429);
-  expect(res.body).toEqual({ error: 'Too Many Requests', message: expect.any(String) });
+  expect(res.body).toEqual({ error: 'Too Many Requests', message: expect.any(String), code: 'DEMO_LIMIT' });
   expect(global.fetch).toHaveBeenCalledTimes(10);
 });
 
@@ -177,4 +189,52 @@ test('a greeting the owner wrote still wins', async () => {
 test('a tool secret with a trailing line break still counts as configured', async () => {
   process.env.ELEVENLABS_TEST_TOOL_SECRET = `${SECRET}\n`;
   expect((await chamar()).statusCode).toBe(200);
+});
+
+test('the per-minute limit answers 429 RATE_LIMIT with the same body as before', async () => {
+  checkAndApplyRateLimit.mockImplementation(rateLimitReal.checkAndApplyRateLimit);
+  try {
+    for (let i = 0; i < 3; i++) expect((await chamar()).statusCode).toBe(200);
+    const res = await chamar();
+    expect(res.statusCode).toBe(429);
+    expect(res.body).toEqual({
+      error: 'Too Many Requests', message: expect.any(String), retryAfter: expect.any(Number), code: 'RATE_LIMIT',
+    });
+  } finally {
+    checkAndApplyRateLimit.mockReset().mockResolvedValue(false);
+  }
+});
+
+test('the total daily cap is 100 calls in 24 hours', () => {
+  expect(rateLimitReal.RATE_LIMITS.demo_voice_test_global).toEqual({
+    windowMs: 24 * 60 * 60 * 1000, maxRequests: 100, message: expect.any(String),
+  });
+});
+
+test('the total daily cap answers 503 GLOBAL_LIMIT and never calls ElevenLabs', async () => {
+  checkRateLimit.mockClear();
+  mockError.mockClear();
+  checkRateLimit.mockResolvedValueOnce({ allowed: false, limit: 100, message: 'teto atingido' });
+  const res = await chamar();
+  expect(res.statusCode).toBe(503);
+  expect(res.body).toEqual({ error: 'teto atingido', code: 'GLOBAL_LIMIT' });
+  expect(checkRateLimit).toHaveBeenCalledWith('voice-test-global', 'demo_voice_test_global');
+  expect(mockError).toHaveBeenCalledWith(expect.any(String), { limite: 100 });
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('the per-demo cap answers 429 DEMO_LIMIT and does not use up the total cap', async () => {
+  for (let i = 0; i < 10; i++) await chamar();
+  checkRateLimit.mockClear();
+  const res = await chamar();
+  expect(res.statusCode).toBe(429);
+  expect(res.body.code).toBe('DEMO_LIMIT');
+  expect(checkRateLimit).not.toHaveBeenCalled();
+});
+
+test('an ElevenLabs refusal answers 502 UNAVAILABLE', async () => {
+  global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500 });
+  const res = await chamar();
+  expect(res.statusCode).toBe(502);
+  expect(res.body).toEqual({ error: 'Failed to get signed URL from ElevenLabs', code: 'UNAVAILABLE' });
 });

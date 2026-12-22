@@ -161,6 +161,14 @@ const RATE_LIMITS = {
     maxRequests: 100,          // teto de custo: ~R$30/dia no pior caso
     message: 'O teste por WhatsApp está temporariamente indisponível. Tente mais tarde.',
   },
+
+  // Teto de todas as chamadas de voz de demo, além das 10 por demo:
+  // com 180 s por chamada, o pior dia são 300 minutos.
+  demo_voice_test_global: {
+    windowMs: 24 * 60 * 60 * 1000, // 1 dia
+    maxRequests: 100,
+    message: 'O teste por voz está temporariamente indisponível. Tente mais tarde.',
+  },
 };
 
 // ============ REDIS STORE ============
@@ -328,9 +336,10 @@ function rateLimitMiddleware(endpointType = 'api') {
  * @param {object} req - Request object
  * @param {object} res - Response object
  * @param {string} endpointType - Type of endpoint
+ * @param {object} [extra] - Fields added to the 429 body (e.g. a `code`)
  * @returns {Promise<boolean>} True if request should be blocked
  */
-async function checkAndApplyRateLimit(req, res, endpointType = 'api') {
+async function checkAndApplyRateLimit(req, res, endpointType = 'api', extra = {}) {
   const clientId = getClientId(req);
   const result = await checkRateLimit(clientId, endpointType);
 
@@ -344,6 +353,7 @@ async function checkAndApplyRateLimit(req, res, endpointType = 'api') {
       error: 'Too Many Requests',
       message: result.message,
       retryAfter: result.resetSeconds,
+      ...extra,
     });
     return true; // Request blocked
   }
