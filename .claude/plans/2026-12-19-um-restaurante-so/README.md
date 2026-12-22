@@ -224,6 +224,8 @@ Plan 1 (phases 0, 1 and 2) is built on branches `claude/um-restaurante-parte-a` 
 - **5.7, usage.** "No usage is tracked in test mode" is best effort: billing for real restaurants starts at once and never waits for the test-mode lookup. The promotion step must also delete, for that restaurant: usage rows, web and WhatsApp chat sessions with their history, and guest memories from test conversations.
 - **When the check itself fails** (a database error), the message is not sent, nothing is marked as a test, and jobs that keep a queue try again later.
 
+**Plan 2** (`plano-2-fases-3-6.md`, phases 3 to 6) was written on 21 December 2026 and waits for Stefano's approval. It proposes an answer to open decisions 1 and 5 (the voice part) below, and lists the tables whose test data a promotion deletes (section 5.7).
+
 **Open decisions for Stefano**
 
 1. Verify the visitor's phone by a short code shown on the demo page, in place of "any reply". Today a stranger who answers the unexpected first message becomes verified. The final review recommends the code.
