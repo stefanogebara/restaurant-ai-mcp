@@ -13,6 +13,7 @@ const { verifyAuth } = require('./_lib/auth');
 
 // Use heuristic model for restaurant-specific predictions (more accurate than hotel-trained Lambda)
 const { calculateRiskScore, getRecommendedIntervention } = require('./_services/mlRiskScoring');
+const { recordRecommendation } = require('./_services/noShowInterventions');
 const { logReservationCreated, logCustomerCancelled } = require('./_ml/data-logger');
 
 // Twilio for SMS confirmations
@@ -438,7 +439,7 @@ async function handleCreate(req, res, restaurantId, timezone) {
     // ============================================================================
     // Create intervention for medium, high, or very-high risk reservations
     const interventionRiskLevels = ['medium', 'high', 'very-high'];
-    if (prediction && interventionRiskLevels.includes(prediction.noShowRisk)) {
+    if (prediction && result.data?.id && interventionRiskLevels.includes(prediction.noShowRisk)) {
       try {
         // Map medium to high for intervention type (confirmation call)
         const mappedRiskLevel = prediction.noShowRisk === 'medium' ? 'high' : prediction.noShowRisk;
@@ -449,32 +450,17 @@ async function handleCreate(req, res, restaurantId, timezone) {
 
         logger.info(`Intervention recommended`, { risk: prediction.noShowRisk, riskScore, intervention: recommendedIntervention?.type || 'none' });
 
-        // Create intervention record in ml_interventions table
         if (recommendedIntervention) {
-          const { data: intervention, error: interventionError } = await supabaseAdmin
-            .from('ml_interventions')
-            .insert({
-              reservation_id: reservationId,
-              ml_risk_score: riskScore,
-              ml_risk_level: prediction.noShowRisk,
-              intervention_type: recommendedIntervention.type,
-              cost_of_intervention: recommendedIntervention.estimatedCost,
-              value_saved: recommendedIntervention.estimatedValue, // Column is value_saved, not estimated_value
-              action_taken: false
-            })
-            .select()
-            .single();
-
+          const { error: interventionError } = await recordRecommendation({
+            restaurantId,
+            reservation: { id: result.data.id, customer_phone, ml_risk_score: riskScore },
+            type: recommendedIntervention.type
+          });
           if (interventionError) {
             logger.error('Error creating intervention record', interventionError);
           } else {
-            logger.info(`Created intervention for reservation`, {
-              interventionId: intervention.intervention_id,
-              reservationId,
-              type: intervention.intervention_type,
-              riskLevel: intervention.ml_risk_level,
-              riskScore: intervention.ml_risk_score,
-              estimatedROI: Math.round((intervention.value_saved / intervention.cost_of_intervention) * 100)
+            logger.info('Created intervention for reservation', {
+              reservationId, type: recommendedIntervention.type, riskLevel: prediction.noShowRisk, riskScore
             });
           }
         }

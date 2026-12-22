@@ -15,6 +15,7 @@ const { initSentry, captureMessage } = require('../_lib/sentry');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { getLocalDate } = require('../_lib/timezone');
 const { sendReminderVoiceNote } = require('../_services/whatsapp/voice-note-trigger');
+const { recordAction } = require('../_services/noShowInterventions');
 const { isCronEnabled } = require('../_lib/cron-config');
 const { bearerEquals } = require('../_lib/secure-compare');
 initSentry();
@@ -311,11 +312,11 @@ module.exports = async (req, res) => {
     }
 
     // ========================================================================
-    // HIGH-RISK RESERVATIONS: Additional Handling
-    // Send extra reminders and log automatic interventions
+    // HIGH-RISK RESERVATIONS: log the reminder as an automatic intervention
     // ========================================================================
+    const reminded = new Set(results.details.filter(d => d.status === 'sent').map(d => d.reservation_id));
     const highRiskReservations = (reservations || []).filter(r =>
-      r.ml_risk_level === 'high' || r.ml_risk_level === 'very-high'
+      reminded.has(r.reservation_id) && (r.ml_risk_level === 'high' || r.ml_risk_level === 'very-high')
     );
 
     const highRiskResults = {
@@ -328,25 +329,11 @@ module.exports = async (req, res) => {
 
       for (const reservation of highRiskReservations) {
         try {
-          // Log automatic intervention for high-risk reservations
-          // This helps track that the system sent extra attention to these
-          if (!reservation.intervention_taken) {
-            const { error: updateError } = await supabaseAdmin
-              .from('reservations')
-              .update({
-                intervention_taken: true,
-                intervention_type: 'automatic_reminder',
-                intervention_notes: `Automatic high-risk reminder sent by system (${reservation.ml_risk_level} risk, score: ${reservation.ml_risk_score})`,
-                intervention_timestamp: new Date().toISOString(),
-                intervention_by: 'system'
-              })
-              .eq('reservation_id', reservation.reservation_id);
-
-            if (!updateError) {
-              highRiskResults.interventions_logged++;
-              logger.info(` Logged automatic intervention for high-risk reservation ${reservation.reservation_id}`);
-            }
-          }
+          const { error: saveError } = await recordAction({
+            restaurantId: reservation.restaurant_id, reservation, type: 'automatic_reminder', by: 'system'
+          });
+          if (saveError) throw new Error(saveError.message);
+          highRiskResults.interventions_logged++;
         } catch (error) {
           logger.error(` Error processing high-risk reservation ${reservation.reservation_id}:`, error);
         }

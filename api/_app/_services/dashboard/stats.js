@@ -5,6 +5,7 @@ const {
   query: supabase
 } = require('../../_lib/supabase');
 const { decorateReservationConfirmations } = require('../reservationWhatsAppDelivery');
+const { decorateInterventions } = require('../noShowInterventions');
 const { decorateWithDepositSuggestion } = require('../../_lib/deposit-suggest');
 const { decorateHostedDepositLinks } = require('../../_lib/hosted-deposit-link-status');
 
@@ -42,8 +43,9 @@ async function handleDashboard(req, res) {
   const depositConfig = restaurantConfigResult.data?.deposit_config || { enabled: false };
 
   const upcoming = await decorateHostedDepositLinks(restaurantId, upcomingReservationsResult.reservations || []);
-  upcomingReservationsResult.reservations = await decorateReservationConfirmations(restaurantId,
+  const withConfirmations = await decorateReservationConfirmations(restaurantId,
     upcoming.map(r => decorateWithDepositSuggestion(r, depositConfig)));
+  upcomingReservationsResult.reservations = await decorateInterventions(restaurantId, withConfirmations);
 
   const tables = tablesResult.tables;
 

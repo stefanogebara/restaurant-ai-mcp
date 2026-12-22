@@ -131,6 +131,7 @@ const mockGetTableById = jest.fn(() =>
 
 // Reservation fetched by ml-outcomes — includes ml_risk_score
 const ML_RESERVATION = {
+  id: 'rec-001',
   reservation_id: RESERVATION_ID,
   restaurant_id: RESTAURANT_ID,
   customer_phone: CUSTOMER_PHONE,
@@ -141,15 +142,13 @@ const ML_RESERVATION = {
 
 // Intervention record inserted by handleRecordOutcome
 const ML_INTERVENTION = {
-  intervention_id: INTERVENTION_ID,
-  reservation_id: RESERVATION_ID,
-  ml_risk_score: 0.78,
-  ml_risk_level: 'high',
-  intervention_type: 'call',
-  action_taken: true,
-  actual_outcome: 'showed_up',
-  cost_of_intervention: 2.5,
-  value_saved: 50,
+  id: INTERVENTION_ID,
+  reservation_id: 'rec-001',
+  trigger_score: 60,
+  intervention_type: 'phone_call',
+  action_taken: 'phone_call',
+  outcome: 'showed_up',
+  revenue_impact: 50,
   created_at: new Date().toISOString(),
 };
 
@@ -159,7 +158,7 @@ let mockMlOutcomesSupabaseFrom;
 function buildMlOutcomesSupabaseMock() {
   const chainable = (resolvedValue) => {
     const obj = {};
-    const methods = ['select', 'insert', 'update', 'eq', 'not', 'gt', 'limit', 'single', 'order'];
+    const methods = ['select', 'insert', 'update', 'eq', 'not', 'gt', 'limit', 'single', 'maybeSingle', 'is', 'order'];
     methods.forEach((m) => {
       obj[m] = jest.fn((..._args) => chainable(resolvedValue));
     });
@@ -302,6 +301,7 @@ jest.mock('../_ml/data-logger', () => ({
 }));
 
 jest.mock('../_services/mlRiskScoring', () => ({
+  ...jest.requireActual('../_services/mlRiskScoring'),
   calculateRiskScore: jest.fn(() => Promise.resolve({
     riskScore: 78,
     riskLevel: 'high',
@@ -569,7 +569,7 @@ describe('Step 3c — Outcome recording validation', () => {
     mockMlOutcomesSupabaseFrom = jest.fn((table) => {
       const chainable = (val) => {
         const obj = {};
-        ['select', 'insert', 'update', 'eq', 'not', 'gt', 'limit', 'single', 'order'].forEach(
+        ['select', 'insert', 'update', 'eq', 'not', 'gt', 'limit', 'single', 'maybeSingle', 'is', 'order'].forEach(
           (m) => { obj[m] = jest.fn(() => chainable(val)); }
         );
         obj.then = (resolve) => resolve(val);
@@ -601,7 +601,7 @@ describe('Step 3c — Outcome recording validation', () => {
     mockMlOutcomesSupabaseFrom = jest.fn((table) => {
       const chainable = (val) => {
         const obj = {};
-        ['select', 'insert', 'update', 'eq', 'not', 'gt', 'limit', 'single', 'order'].forEach(
+        ['select', 'insert', 'update', 'eq', 'not', 'gt', 'limit', 'single', 'maybeSingle', 'is', 'order'].forEach(
           (m) => { obj[m] = jest.fn(() => chainable(val)); }
         );
         obj.then = (resolve) => resolve(val);
@@ -634,7 +634,7 @@ describe('Step 4 — ROI Summary', () => {
     mockMlOutcomesSupabaseFrom = jest.fn((table) => {
       const chainable = (val) => {
         const obj = {};
-        ['select', 'insert', 'update', 'eq', 'in', 'not', 'gt', 'limit', 'single', 'order'].forEach(
+        ['select', 'insert', 'update', 'eq', 'in', 'not', 'gt', 'limit', 'single', 'maybeSingle', 'is', 'order'].forEach(
           (m) => { obj[m] = jest.fn(() => chainable(val)); }
         );
         obj.then = (resolve) => resolve(val);
@@ -653,23 +653,23 @@ describe('Step 4 — ROI Summary', () => {
         return chainable({
           data: [
             {
-              intervention_id: 'INT-001',
-              reservation_id: 'RES-001',
-              ml_risk_level: 'high',
-              actual_outcome: 'showed_up',
-              action_taken: true,
-              cost_of_intervention: 2.5,
-              value_saved: 50,
+              id: 'INT-001',
+              reservation_id: 'rec-001',
+              trigger_score: 60,
+              intervention_type: 'phone_call',
+              outcome: 'showed_up',
+              action_taken: 'Carlos',
+              revenue_impact: 50,
               created_at: new Date().toISOString(),
             },
             {
-              intervention_id: 'INT-002',
-              reservation_id: 'RES-002',
-              ml_risk_level: 'medium',
-              actual_outcome: 'no_show',
-              action_taken: false,
-              cost_of_intervention: 0,
-              value_saved: 0,
+              id: 'INT-002',
+              reservation_id: 'rec-002',
+              trigger_score: 30,
+              intervention_type: 'none',
+              outcome: 'no_show',
+              action_taken: null,
+              revenue_impact: 0,
               created_at: new Date().toISOString(),
             },
           ],
@@ -722,7 +722,7 @@ describe('Step 4 — ROI Summary', () => {
 
     const { summary } = res.json.mock.calls[0][0].data;
     expect(parseFloat(summary.total_value_saved)).toBe(50);
-    expect(parseFloat(summary.total_cost)).toBe(2.5);
+    expect(parseFloat(summary.total_cost)).toBe(3);
   });
 
   test('returns recent_interventions list', async () => {
@@ -747,7 +747,7 @@ describe('mark-action-taken action', () => {
     mockMlOutcomesSupabaseFrom = jest.fn((table) => {
       const chainable = (val) => {
         const obj = {};
-        ['select', 'insert', 'update', 'eq', 'not', 'gt', 'limit', 'single', 'order'].forEach(
+        ['select', 'insert', 'update', 'eq', 'not', 'gt', 'limit', 'single', 'maybeSingle', 'is', 'order'].forEach(
           (m) => { obj[m] = jest.fn(() => chainable(val)); }
         );
         obj.then = (resolve) => resolve(val);
@@ -757,7 +757,7 @@ describe('mark-action-taken action', () => {
         return chainable({ data: ML_RESERVATION, error: null });
       }
       if (table === 'ml_interventions') {
-        return chainable({ data: { intervention_id: INTERVENTION_ID }, error: null });
+        return chainable({ data: { id: INTERVENTION_ID }, error: null });
       }
       return chainable({ data: null, error: null });
     });
@@ -781,11 +781,34 @@ describe('mark-action-taken action', () => {
     expect(body.data.intervention_type).toBe('phone_call');
   });
 
+  test('says so when the action could not be saved', async () => {
+    const chain = (val) => {
+      const obj = {};
+      ['select', 'insert', 'update', 'eq', 'is', 'limit', 'single', 'maybeSingle', 'order'].forEach(
+        (m) => { obj[m] = jest.fn(() => chain(val)); }
+      );
+      obj.then = (resolve) => resolve(val);
+      return obj;
+    };
+    mockMlOutcomesSupabaseFrom = jest.fn((table) => table === 'reservations'
+      ? chain({ data: ML_RESERVATION, error: null })
+      : chain({ data: null, error: { message: 'refused' } }));
+
+    const { req, res } = mockReqRes({
+      action: 'mark-action-taken', method: 'PATCH',
+      body: { reservation_id: RESERVATION_ID, intervention_type: 'phone_call' },
+    });
+    await mlOutcomesHandler(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json.mock.calls[0][0].success).toBe(false);
+  });
+
   test('maps legacy confirmation_call to phone_call', async () => {
     mockMlOutcomesSupabaseFrom = jest.fn((table) => {
       const chainable = (val) => {
         const obj = {};
-        ['select', 'insert', 'update', 'eq', 'not', 'gt', 'limit', 'single', 'order'].forEach(
+        ['select', 'insert', 'update', 'eq', 'not', 'gt', 'limit', 'single', 'maybeSingle', 'is', 'order'].forEach(
           (m) => { obj[m] = jest.fn(() => chainable(val)); }
         );
         obj.then = (resolve) => resolve(val);

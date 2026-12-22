@@ -126,6 +126,7 @@ jest.mock('../_lib/auth', () => ({
 }));
 
 jest.mock('../_services/mlRiskScoring', () => ({
+  ...jest.requireActual('../_services/mlRiskScoring'),
   calculateRiskScore: jest.fn(() =>
     Promise.resolve({
       riskScore: 15,

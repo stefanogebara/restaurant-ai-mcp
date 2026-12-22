@@ -68,6 +68,14 @@ const CACHE_DURATION_MS = 24 * 60 * 60 * 1000; // Refresh every 24 hours
  * - Dietary restrictions (shows intentionality)
  */
 
+// The levels use a hyphen ('very-high') to match the Supabase enum.
+function riskLevelForScore(score) {
+  if (score >= 75) return 'very-high';
+  if (score >= 50) return 'high';
+  if (score >= 25) return 'medium';
+  return 'low';
+}
+
 /**
  * Calculate ML risk score for a reservation
  * @param {Object} reservation - Reservation data
@@ -211,16 +219,7 @@ async function calculateRiskScore(reservation) {
   riskScore = Math.min(100, Math.max(0, riskScore));
 
   // Determine risk level
-  let riskLevel;
-  if (riskScore >= 75) {
-    riskLevel = 'very-high';  // Fixed: Use hyphen to match Supabase enum
-  } else if (riskScore >= 50) {
-    riskLevel = 'high';
-  } else if (riskScore >= 25) {
-    riskLevel = 'medium';
-  } else {
-    riskLevel = 'low';
-  }
+  const riskLevel = riskLevelForScore(riskScore);
 
   return {
     riskScore: parseFloat(riskScore.toFixed(2)),
@@ -436,6 +435,7 @@ async function getRecommendedIntervention(riskLevel, riskScore, avgRevenue = nul
 
 module.exports = {
   calculateRiskScore,
+  riskLevelForScore,
   processReservation,
   updateReservationRiskScore,
   getRecommendedIntervention,

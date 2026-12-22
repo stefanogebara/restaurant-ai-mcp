@@ -3,27 +3,18 @@
  * Provides comprehensive ML intervention analytics and ROI tracking
  */
 
-const { supabaseAdmin } = require('./_lib/supabase');
+const { listInterventions } = require('./_services/noShowInterventions');
 const { createSecureLogger } = require('./_lib/secure-logger');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const logger = createSecureLogger('MLPerformance');
 
+const daysAgo = days => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
 /**
  * Get overall ROI summary metrics
  */
-async function getROISummary(days, reservationIds = []) {
-  if (reservationIds.length === 0) return calculateROISummary([]);
-
-  // Always use direct query with tenant scoping (RPC doesn't support restaurant_id filter)
-  const { data, error } = await supabaseAdmin
-    .from('ml_interventions')
-    .select('intervention_id, reservation_id, ml_risk_level, ml_risk_score, intervention_type, action_taken, actual_outcome, cost_of_intervention, value_saved, created_at, action_timestamp')
-    .in('reservation_id', reservationIds)
-    .gte('created_at', new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString());
-
-  if (error) throw error;
-
-  return calculateROISummary(data);
+async function getROISummary(days, restaurantId) {
+  return calculateROISummary(await listInterventions(restaurantId, { since: daysAgo(days) }));
 }
 
 /**
@@ -66,18 +57,8 @@ function calculateROISummary(interventions) {
 /**
  * Get recent intervention timeline with details
  */
-async function getInterventionTimeline(days, limit = 20, reservationIds = []) {
-  if (reservationIds.length === 0) return [];
-
-  const { data, error } = await supabaseAdmin
-    .from('ml_interventions')
-    .select('intervention_id, reservation_id, ml_risk_level, ml_risk_score, intervention_type, action_taken, actual_outcome, cost_of_intervention, value_saved, created_at, action_timestamp')
-    .in('reservation_id', reservationIds)
-    .gte('created_at', new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString())
-    .order('created_at', { ascending: false })
-    .limit(limit);
-
-  if (error) throw error;
+async function getInterventionTimeline(days, limit, restaurantId) {
+  const data = await listInterventions(restaurantId, { since: daysAgo(days), limit });
 
   return data.map(intervention => ({
     id: intervention.intervention_id,
@@ -93,23 +74,15 @@ async function getInterventionTimeline(days, limit = 20, reservationIds = []) {
       ? Math.round((intervention.value_saved / intervention.cost_of_intervention) * 100)
       : null,
     created_at: intervention.created_at,
-    action_timestamp: intervention.action_timestamp
+    resolved_at: intervention.resolved_at
   }));
 }
 
 /**
  * Get intervention type breakdown with performance metrics
  */
-async function getTypeBreakdown(days, reservationIds = []) {
-  if (reservationIds.length === 0) return [];
-
-  const { data, error } = await supabaseAdmin
-    .from('ml_interventions')
-    .select('intervention_type, actual_outcome, cost_of_intervention, value_saved')
-    .in('reservation_id', reservationIds)
-    .gte('created_at', new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString());
-
-  if (error) throw error;
+async function getTypeBreakdown(days, restaurantId) {
+  const data = await listInterventions(restaurantId, { since: daysAgo(days) });
 
   // Group by type
   const typeMap = {};
@@ -156,17 +129,8 @@ async function getTypeBreakdown(days, reservationIds = []) {
 /**
  * Get ROI trend over time (weekly)
  */
-async function getROITrend(days, reservationIds = []) {
-  if (reservationIds.length === 0) return [];
-
-  const { data, error } = await supabaseAdmin
-    .from('ml_interventions')
-    .select('cost_of_intervention, value_saved, created_at')
-    .in('reservation_id', reservationIds)
-    .gte('created_at', new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString())
-    .order('created_at', { ascending: true });
-
-  if (error) throw error;
+async function getROITrend(days, restaurantId) {
+  const data = await listInterventions(restaurantId, { since: daysAgo(days) });
 
   // Group by week
   const weekMap = {};
@@ -208,36 +172,19 @@ async function getROITrend(days, reservationIds = []) {
 /**
  * Get quick stats for dashboard widget
  */
-async function getQuickStats(reservationIds = []) {
-  if (reservationIds.length === 0) {
-    return { today_interventions: 0, change: 'No data', weekly_roi: 0, roi_status: 'below', value_saved_30d: 0 };
-  }
-
+async function getQuickStats(restaurantId) {
   try {
     // Today's interventions
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const { data: todayData, error: todayError } = await supabaseAdmin
-      .from('ml_interventions')
-      .select('intervention_id')
-      .in('reservation_id', reservationIds)
-      .gte('created_at', today.toISOString());
-
-    if (todayError) throw todayError;
+    const todayData = await listInterventions(restaurantId, { since: today.toISOString() });
 
     // Yesterday's interventions for comparison
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
 
-    const { data: yesterdayData, error: yesterdayError } = await supabaseAdmin
-      .from('ml_interventions')
-      .select('intervention_id')
-      .in('reservation_id', reservationIds)
-      .gte('created_at', yesterday.toISOString())
-      .lt('created_at', today.toISOString());
-
-    if (yesterdayError) throw yesterdayError;
+    const yesterdayData = await listInterventions(restaurantId, { since: yesterday.toISOString(), until: today.toISOString() });
 
     const todayCount = todayData.length;
     const yesterdayCount = yesterdayData.length;
@@ -247,7 +194,7 @@ async function getQuickStats(reservationIds = []) {
     const changeStr = change > 0 ? `+${change} from yesterday` : change < 0 ? `${change} from yesterday` : 'Same as yesterday';
 
     // Get 7-day summary for ROI
-    const weekSummary = await getROISummary(7, reservationIds);
+    const weekSummary = await getROISummary(7, restaurantId);
     const weeklyRoi = parseInt(weekSummary.total_roi || 0);
 
     let roiStatus = 'below';
@@ -255,22 +202,14 @@ async function getQuickStats(reservationIds = []) {
     else if (weeklyRoi >= 300) roiStatus = 'meets';
 
     // Get 30-day summary for value saved
-    const monthSummary = await getROISummary(30, reservationIds);
+    const monthSummary = await getROISummary(30, restaurantId);
     const valueSaved30d = parseFloat(monthSummary.total_value_saved || 0);
 
     // Calculate 30d trend (compare to previous 30 days)
-    const sixtyDaysAgo = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-
-    const { data: prevMonthData, error: prevMonthError } = await supabaseAdmin
-      .from('ml_interventions')
-      .select('value_saved')
-      .in('reservation_id', reservationIds)
-      .gte('created_at', sixtyDaysAgo.toISOString())
-      .lt('created_at', thirtyDaysAgo.toISOString());
+    const prevMonthData = await listInterventions(restaurantId, { since: daysAgo(60), until: daysAgo(30) });
 
     let trendStr = 'First month';
-    if (!prevMonthError && prevMonthData.length > 0) {
+    if (prevMonthData.length > 0) {
       const prevMonthSaved = prevMonthData.reduce((sum, i) => sum + parseFloat(i.value_saved || 0), 0);
       if (prevMonthSaved > 0) {
         const percentChange = Math.round(((valueSaved30d - prevMonthSaved) / prevMonthSaved) * 100);
@@ -515,43 +454,36 @@ module.exports = async (req, res) => {
 
     let result = {};
 
-    // Get this restaurant's reservation IDs for tenant-scoped ML queries
-    const { data: resIds } = await supabaseAdmin
-      .from('reservations')
-      .select('reservation_id')
-      .eq('restaurant_id', restaurant_id);
-    const reservationIds = (resIds || []).map(r => r.reservation_id);
-
     // Fetch different data based on action
     switch (action) {
       case 'summary':
-        result = await getROISummary(days, reservationIds);
+        result = await getROISummary(days, restaurant_id);
         break;
 
       case 'timeline':
-        result = await getInterventionTimeline(days, 20, reservationIds);
+        result = await getInterventionTimeline(days, 20, restaurant_id);
         break;
 
       case 'breakdown':
-        result = await getTypeBreakdown(days, reservationIds);
+        result = await getTypeBreakdown(days, restaurant_id);
         break;
 
       case 'trend':
-        result = await getROITrend(days, reservationIds);
+        result = await getROITrend(days, restaurant_id);
         break;
 
       case 'quick-stats':
-        result = await getQuickStats(reservationIds);
+        result = await getQuickStats(restaurant_id);
         break;
 
       case 'all':
       default:
         // Fetch all data in parallel
         const [summary, timeline, breakdown, trend] = await Promise.all([
-          getROISummary(days, reservationIds),
-          getInterventionTimeline(days, 20, reservationIds),
-          getTypeBreakdown(days, reservationIds),
-          getROITrend(days, reservationIds)
+          getROISummary(days, restaurant_id),
+          getInterventionTimeline(days, 20, restaurant_id),
+          getTypeBreakdown(days, restaurant_id),
+          getROITrend(days, restaurant_id)
         ]);
 
         result = {

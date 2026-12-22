@@ -57,6 +57,9 @@ let mockReservations = [];
 let mockRestaurantInfoRows = [];
 let mockReservationsError = null;
 
+const mockRecordAction = jest.fn(() => Promise.resolve({ data: { id: 'int-1' }, error: null }));
+jest.mock('../_services/noShowInterventions', () => ({ recordAction: (...a) => mockRecordAction(...a) }));
+
 jest.mock('../_lib/supabase', () => {
   return {
     supabaseAdmin: {
@@ -346,5 +349,34 @@ describe('send-reminders: error handling', () => {
       success: false,
       error: 'Failed to fetch reservations',
     }));
+  });
+});
+
+describe('high-risk bookings', () => {
+  const booking = (code, risk) => ({
+    id: `id-${code}`, reservation_id: code, restaurant_id: 'rest-h', customer_name: code, customer_phone: '+15550040',
+    date: mockTodayUTC, time: '19:00', party_size: 6, status: 'confirmed', ml_risk_level: risk, ml_risk_score: 80,
+  });
+  beforeEach(() => {
+    mockRecordAction.mockClear();
+    mockReservations = [booking('RES-HIGH', 'very-high'), booking('RES-LOW', 'low')];
+    mockRestaurantInfoRows = [{ id: 'rest-h', restaurant_name: 'Casa H' }];
+  });
+
+  test('a reminder that was sent is saved as an automatic action, with its restaurant', async () => {
+    const { req, res } = mockReqRes();
+    await handler(req, res);
+    expect(mockRecordAction).toHaveBeenCalledTimes(1);
+    expect(mockRecordAction).toHaveBeenCalledWith(expect.objectContaining({
+      restaurantId: 'rest-h', type: 'automatic_reminder', reservation: expect.objectContaining({ id: 'id-RES-HIGH' }) }));
+  });
+
+  test('a reminder that was not sent is not saved as an action', async () => {
+    mockGuestAllowed = false;
+    try {
+      const { req, res } = mockReqRes();
+      await handler(req, res);
+    } finally { mockGuestAllowed = true; }
+    expect(mockRecordAction).not.toHaveBeenCalled();
   });
 });
