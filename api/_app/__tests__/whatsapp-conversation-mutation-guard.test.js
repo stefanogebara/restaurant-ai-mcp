@@ -195,3 +195,21 @@ test('a booking refused for a wrong weekday is not tried again in the same turn,
   expect(mockExecute).toHaveBeenCalledTimes(1);
   expect(response).toMatch(/have not booked or changed anything\. Which date/);
 });
+
+test('a readback with a wrong weekday goes back to the model once before the guest sees it', async () => {
+  mockCreate.mockResolvedValueOnce(text('Friday, 15 November at 20:00. Is that right?')).mockResolvedValue(text('Friday, 13 November at 20:00. Is that right?'));
+  expect(await run('Friday please')).toBe('Friday, 13 November at 20:00. Is that right?');
+  expect(mockCreate).toHaveBeenCalledTimes(2);
+});
+
+test('if the weekday is still wrong, the server writes the true one', async () => {
+  mockCreate.mockResolvedValue(text('Friday, 15 November at 20:00. Is that right?'));
+  expect(await run('Friday please')).toBe('Sunday, 15 November at 20:00. Is that right?');
+  expect(mockCreate).toHaveBeenCalledTimes(2);
+});
+
+test('after a booking the weekday is corrected in place, with no extra round', async () => {
+  mockCreate.mockResolvedValueOnce(tools(call('create_reservation'))).mockResolvedValue(text('Your reservation is confirmed for Friday, 15 November.'));
+  expect(await run('Yes')).toBe('Your reservation is confirmed for Sunday, 15 November.');
+  expect(mockCreate).toHaveBeenCalledTimes(2);
+});

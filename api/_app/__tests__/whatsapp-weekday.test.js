@@ -17,7 +17,7 @@ jest.mock('../_services/whatsapp/message-sender', () => ({ sendTemplateMessage: 
 jest.mock('../_lib/email', () => ({ sendReservationConfirmationEmail: jest.fn() }));
 jest.mock('../_services/whatsapp/waitlist-handler', () => ({ addCustomerToQueue: jest.fn(), checkQueuePosition: jest.fn() }));
 
-const { upcomingDaysPrompt } = require('../_lib/booking-weekday');
+const { upcomingDaysPrompt, correctWeekdays } = require('../_lib/booking-weekday');
 const { executeTool, RESERVATION_TOOLS } = require('../_services/whatsapp/reservation-tools');
 const tenant = '11111111-1111-4111-8111-111111111111';
 const session = { sender_phone: '15555550101', restaurant_id: tenant, restaurant: { id: tenant, timezone: 'UTC' } };
@@ -82,4 +82,22 @@ test('the model must send the weekday when it checks or books', () => {
   expect(params('check_availability').required).toContain('weekday');
   expect(params('create_reservation').required).toContain('weekday');
   expect(params('modify_reservation').properties.new_weekday.enum).toContain('friday');
+});
+
+describe('correctWeekdays: the last check on what the guest reads', () => {
+  const fix = text => correctWeekdays(text, '2026-12-22');
+  test.each([
+    ['- **Data:** sexta-feira, 2 de janeiro de 2027', '- **Data:** sábado, 2 de janeiro de 2027'],
+    ['Te espero na **sexta, 27 de dezembro**, às 20h', 'Te espero na **domingo, 27 de dezembro**, às 20h'],
+    ['Sábado, 28/12 às 20h', 'Segunda-feira, 28/12 às 20h'],
+    ['quarta-feira, dia 25 de dezembro', 'sexta-feira, dia 25 de dezembro'],
+    ['Domingo, 1º de janeiro', 'Sexta-feira, 1º de janeiro'],
+    ['el viernes 27 de diciembre', 'el domingo 27 de diciembre'],
+    ['on Friday, December 27th at 8pm', 'on Sunday, December 27th at 8pm'],
+    ['on Friday, 27 December', 'on Sunday, 27 December'],
+  ])('%s', (wrong, right) => expect(fix(wrong)).toBe(right));
+  test.each([
+    'sexta-feira, 25 de dezembro, às 20h', 'Sexta, 1º de janeiro', 'Friday, December 25th', 'viernes 25 de diciembre',
+    'Abrimos sexta e sábado, 26 de dezembro inclusive', 'sexta às 20h', 'Mesa para sábado, 2 pessoas', 'sexta, 31 de fevereiro', '',
+  ])('left alone: %s', ok => expect(fix(ok)).toBe(ok));
 });

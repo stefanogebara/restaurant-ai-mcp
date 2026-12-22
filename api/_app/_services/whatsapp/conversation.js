@@ -9,7 +9,7 @@ const {
   getSessionByPhone,
 } = require('../../_lib/whatsapp-sessions');
 const { RESERVATION_TOOLS, executeTool, getCurrentDateTime } = require('./reservation-tools');
-const { upcomingDaysPrompt } = require('../../_lib/booking-weekday');
+const { upcomingDaysPrompt, correctWeekdays } = require('../../_lib/booking-weekday');
 const { HANDOFF_TOOL, isHandoffEnabled } = require('./handoff');
 
 // AI provider: OpenRouter (or direct Anthropic fallback)
@@ -65,6 +65,9 @@ const CLAIM_CORRECTION = '[SYSTEM_CHECK — not written by the guest] Your last 
   + 'call create_reservation now (or modify_reservation, if they agreed to change an existing booking). '
   + 'A code from an earlier booking never belongs to a new one. Otherwise answer again without saying or implying that a reservation exists: '
   + 'ask for what is missing or do the readback and wait for a yes. Never mention this check to the guest.';
+
+const WEEKDAY_CORRECTION = '[SYSTEM_CHECK — not written by the guest] Your last message names a weekday that does not belong to its date. '
+  + 'Look both up in the CALENDAR list and answer again with the right pair. Never mention this check to the guest.';
 
 const CLAIM_FALLBACK = {
   en: 'Sorry, your reservation is not booked yet: I could not record it just now. Can you confirm once more that you want me to book it?',
@@ -617,6 +620,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
   let bookingMutationAttempted = false;
   let reservationLookedUp = false;
   let claimCorrected = false;
+  let weekdayCorrected = false;
   const historyText = [historySummary, ...(conversationHistory || []).map(m => (typeof m?.content === 'string' ? m.content : ''))].join('\n');
   const answersReadback = asksToConfirm((conversationHistory || []).filter(m => m?.role === 'assistant').pop()?.content);
   const langKey = String(language).toLowerCase().startsWith('en') ? 'en' : String(language).toLowerCase().startsWith('es') ? 'es' : 'pt';
@@ -688,7 +692,18 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
       const unbacked = isUnbackedBookingClaim(choice?.message?.content, {
         userMessage, historyText, turnTouchedReservation: bookingMutationAttempted || reservationLookedUp, claimCorrected, answersReadback,
       });
-      if (!unbacked) break;
+      if (!unbacked) {
+        const reply = choice?.message?.content;
+        // After a booking tool ran, the reply is only corrected in place (below).
+        if (weekdayCorrected || bookingMutationAttempted || !reply || correctWeekdays(reply, currentDateTime.date) === reply) break;
+        weekdayCorrected = true;
+        logger.warn('[WEEKDAY_GUARD] reply named a weekday that does not match its date; corrective round');
+        msgs.push({ role: 'assistant', content: reply });
+        msgs.push({ role: 'user', content: WEEKDAY_CORRECTION });
+        data = await callChatCompletions(msgs, tools);
+        choice = data.choices?.[0];
+        continue;
+      }
       if (claimCorrected) {
         logger.error('[CLAIM_GUARD] model still announced a booking it never made; honest fallback sent');
         return CLAIM_FALLBACK[langKey];
@@ -701,7 +716,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
       choice = data.choices?.[0];
       }
 
-      return choice?.message?.content || (mutationAttempted ? mutationFallback(language, lastMutation)
+      return correctWeekdays(choice?.message?.content, currentDateTime.date) || (mutationAttempted ? mutationFallback(language, lastMutation)
         : 'Desculpe, tive dificuldade em processar isso. Pode tentar novamente?');
 
     } catch (error) {
