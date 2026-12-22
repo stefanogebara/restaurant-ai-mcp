@@ -188,7 +188,7 @@ Order inside the one transaction:
 | Key | Tables |
 |---|---|
 | `restaurant_id`, first (it blocks the delete of bookings) | `public.guest_feedback` |
-| `restaurant_id` | `public`: `reservations`, `service_records`, `waitlist`, `usage_tracking`, `guest_memories`, `manager_conversations`, `manager_alerts_log`, `briefings_log`, `reservation_whatsapp_messages`, `ml_interventions`, `customer_push_subscriptions`, `whatsapp_test_messages`, `whatsapp_inbound_replies`, `keypad_reservation_actions`, `upsell_messages_log`, `customer_consent`, `campaign_recipients`, `revenue_records`, `restaurant_wiki_pages`; `restaurant`: `customer_ltv`, `customer_notes`, `survey_responses`, `ai_generation_events`, `proactive_comms_queue` |
+| `restaurant_id` | `public`: `reservations`, `service_records`, `waitlist`, `usage_tracking`, `guest_memories`, `manager_conversations`, `manager_alerts_log`, `briefings_log`, `manager_whatsapp_messages`, `reservation_whatsapp_messages`, `ml_interventions`, `customer_push_subscriptions`, `whatsapp_test_messages`, `whatsapp_inbound_replies`, `keypad_reservation_actions`, `upsell_messages_log`, `customer_consent`, `campaign_recipients`, `revenue_records`, `restaurant_wiki_pages`; `restaurant`: `customer_ltv`, `customer_notes`, `survey_responses`, `ai_generation_events`, `proactive_comms_queue` |
 | `restaurant_id`, or `inbound_receiver = 'web:' ‖ id` | `public.whatsapp_sessions` (a web chat session has no `restaurant_id`) |
 | `restaurant_info_id` | `public.agent_conversations` |
 | `id` | `public.restaurant_registry` (the WhatsApp test leaves an inactive row, and the setup step does `ON CONFLICT DO NOTHING`, so the real restaurant would stay unreachable while the step says ok) |
