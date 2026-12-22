@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 
 type Opts = { sessionSource?: () => Promise<unknown> };
@@ -13,7 +13,18 @@ vi.mock('../../voice/useVoiceAgent', () => ({
 import DemoCallButton from '../DemoCallButton';
 
 const fetchMock = vi.fn();
-beforeEach(() => { captured = {}; fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock); });
+beforeEach(() => {
+  captured = {};
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true, value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [] })) },
+  });
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, 'mediaDevices');
+});
 
 describe('DemoCallButton', () => {
   it('renders nothing without a token', () => {

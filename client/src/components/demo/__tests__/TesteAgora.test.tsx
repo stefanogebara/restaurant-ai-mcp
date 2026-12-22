@@ -3,7 +3,7 @@
  * Só o SDK da ElevenLabs é falso: o código da recusa atravessa o hook real
  * até a frase na tela.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -19,13 +19,35 @@ vi.mock('@elevenlabs/react', () => ({
 import TesteAgora from '../TesteAgora';
 
 const fetchMock = vi.fn();
+const stopTrack = vi.fn();
+const getUserMedia = vi.fn();
 let queryClient: QueryClient;
+let consoleError: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   startSession.mockReset().mockResolvedValue('conv');
   fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ signed_url: 'wss://x' }) });
   vi.stubGlobal('fetch', fetchMock);
+  stopTrack.mockReset();
+  getUserMedia.mockReset().mockResolvedValue({ getTracks: () => [{ stop: stopTrack }] });
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } });
+  consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  onOpenChat.mockClear();
   queryClient = new QueryClient();
 });
+afterEach(() => {
+  consoleError.mockRestore();
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, 'mediaDevices');
+});
+
+const failureWasLogged = () =>
+  expect(consoleError).toHaveBeenCalledWith('[VoiceAgent] Connection failed:', expect.anything());
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
 
 const onOpenChat = vi.fn();
 function renderDoors(props: Partial<Parameters<typeof TesteAgora>[0]> = {}) {
@@ -40,6 +62,10 @@ function renderDoors(props: Partial<Parameters<typeof TesteAgora>[0]> = {}) {
 async function call() {
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Ligar para ela' })); });
 }
+async function hangUp() {
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Encerrar' })); });
+}
+const chatDoor = () => screen.getByRole('button', { name: /Conversar por escrito/ });
 
 describe('TesteAgora', () => {
   it('shows chat, call and WhatsApp for a token demo, without ?ligar=1', () => {
@@ -70,6 +96,7 @@ describe('TesteAgora', () => {
     await call();
     expect(screen.getByRole('alert')).toHaveTextContent(reason);
     expect(startSession).not.toHaveBeenCalled();
+    failureWasLogged();
   });
 
   it('a network failure reads as unavailable', async () => {
@@ -77,13 +104,88 @@ describe('TesteAgora', () => {
     renderDoors();
     await call();
     expect(screen.getByRole('alert')).toHaveTextContent(/mais tarde/i);
+    failureWasLogged();
   });
 
-  it('a refused microphone says how to allow it', async () => {
-    startSession.mockRejectedValue(new DOMException('Permission denied', 'NotAllowedError'));
+  it('a refused microphone says how to allow it and asks the server for nothing', async () => {
+    getUserMedia.mockRejectedValue(new DOMException('Permission denied', 'NotAllowedError'));
     renderDoors();
     await call();
     expect(screen.getByRole('alert')).toHaveTextContent(/permissões do site.*permita o microfone/i);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(startSession).not.toHaveBeenCalled();
+    failureWasLogged();
+  });
+
+  it('asks for the microphone, lets it go, and only then asks for the session', async () => {
+    renderDoors();
+    await call();
+    expect(getUserMedia).toHaveBeenCalledWith({ audio: true });
+    expect(stopTrack).toHaveBeenCalled();
+    expect(stopTrack.mock.invocationCallOrder[0]).toBeLessThan(fetchMock.mock.invocationCallOrder[0]);
+    expect(startSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('shuts the chat door while a call connects or runs, and opens it after', async () => {
+    renderDoors();
+    expect(chatDoor()).toBeEnabled();
+    await call();
+    expect(chatDoor()).toBeDisabled();
+    const opts = startSession.mock.calls[0][0];
+    act(() => { opts.onConnect(); });
+    expect(chatDoor()).toBeDisabled();
+    act(() => { opts.onDisconnect(); });
+    expect(chatDoor()).toBeEnabled();
+  });
+
+  it('hanging up while the session is on its way starts no call and says nothing', async () => {
+    const answer = deferred<unknown>();
+    fetchMock.mockReturnValue(answer.promise);
+    renderDoors();
+    await call();
+    await hangUp();
+    await act(async () => { answer.resolve({ ok: true, json: async () => ({ signed_url: 'wss://x' }) }); });
+    expect(startSession).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(chatDoor()).toBeEnabled();
+    failureWasLogged();
+  });
+
+  it('hanging up while the browser asks for the microphone sends no request', async () => {
+    const answer = deferred<unknown>();
+    getUserMedia.mockReturnValue(answer.promise);
+    renderDoors();
+    await call();
+    await hangUp();
+    await act(async () => { answer.resolve({ getTracks: () => [{ stop: stopTrack }] }); });
+    expect(stopTrack).toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(startSession).not.toHaveBeenCalled();
+  });
+
+  it('a second press after hanging up starts exactly one call', async () => {
+    const first = deferred<unknown>();
+    const second = deferred<unknown>();
+    fetchMock.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    renderDoors();
+    await call();
+    await hangUp();
+    await call();
+    const ok = { ok: true, json: async () => ({ signed_url: 'wss://x' }) };
+    await act(async () => { first.resolve(ok); });
+    expect(startSession).not.toHaveBeenCalled();
+    await act(async () => { second.resolve(ok); });
+    expect(startSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaving the page while the session is on its way starts no call', async () => {
+    const answer = deferred<unknown>();
+    fetchMock.mockReturnValue(answer.promise);
+    const { unmount } = renderDoors();
+    await call();
+    unmount();
+    await act(async () => { answer.resolve({ ok: true, json: async () => ({ signed_url: 'wss://x' }) }); });
+    expect(startSession).not.toHaveBeenCalled();
   });
 
   it('speaks the page language', async () => {
@@ -92,6 +194,7 @@ describe('TesteAgora', () => {
     expect(screen.getByText('Pruébala ahora')).toBeInTheDocument();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Llamarla' })); });
     expect(screen.getByRole('alert')).toHaveTextContent(/límite de hoy/i);
+    failureWasLogged();
   });
 
   it('refreshes the demo after a call that connected and ended', async () => {

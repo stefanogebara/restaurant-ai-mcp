@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
 const startSession = vi.fn(async () => 'conv');
@@ -13,7 +13,13 @@ vi.mock('../../../services/api', () => ({ authFetch: (...a: unknown[]) => authFe
 
 import { useVoiceAgent } from '../useVoiceAgent';
 
-beforeEach(() => { startSession.mockClear(); authFetch.mockClear(); });
+let consoleError: ReturnType<typeof vi.spyOn>;
+beforeEach(() => {
+  startSession.mockClear();
+  authFetch.mockClear();
+  consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+afterEach(() => { consoleError.mockRestore(); });
 
 describe('useVoiceAgent sessionSource', () => {
   it('starts the session from the source, with overrides and dynamic variables, without authFetch', async () => {
@@ -39,6 +45,7 @@ describe('useVoiceAgent sessionSource', () => {
     expect(startSession).not.toHaveBeenCalled();
     expect(result.current.error).toBe('503');
     expect(result.current.errorCode).toBeNull();
+    expect(consoleError).toHaveBeenCalledWith('[VoiceAgent] Connection failed:', expect.any(Error));
     expect(result.current.agentState).toBe('idle');
   });
 
@@ -51,5 +58,6 @@ describe('useVoiceAgent sessionSource', () => {
       useVoiceAgent({ agentId: 'ignored', requireConfirmation: false, sessionSource }));
     await act(async () => { await result.current.start(); });
     expect(result.current.errorCode).toBe(code);
+    expect(consoleError).toHaveBeenCalledWith('[VoiceAgent] Connection failed:', failure);
   });
 });

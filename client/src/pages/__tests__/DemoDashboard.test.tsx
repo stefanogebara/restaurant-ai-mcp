@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -36,6 +36,21 @@ vi.mock('../../components/demo/DemoAIInsightsBar', () => ({
   default: () => <div data-testid="ai-insights-bar" />,
 }));
 
+const trackDemoFunnel = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/analytics', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/analytics')>()),
+  trackDemoFunnel,
+}));
+
+/** A token demo whose session loads; jsdom has no scrollTo and the chat scrolls its own list. */
+function stubTokenDemo() {
+  Element.prototype.scrollTo = vi.fn();
+  vi.stubGlobal('fetch', vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ success: true, restaurant: { id: 'r-1', restaurant_name: 'Mocotó' }, daysLeft: 7 }),
+  })));
+}
+
 function renderDemoDashboard(entry = '/demo') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -70,6 +85,14 @@ describe('DemoDashboard', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     localStorage.removeItem('seatable-demo-lang');
+    sessionStorage.clear();
+    trackDemoFunnel.mockClear();
+  });
+
+  const originalScrollTo = Element.prototype.scrollTo;
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Element.prototype.scrollTo = originalScrollTo;
   });
 
   it('renders the demo banner, restaurant name, and all panels', () => {
@@ -122,18 +145,26 @@ describe('DemoDashboard', () => {
 
   it('a token demo has the doors, and the chat door reopens the conversation', async () => {
     sessionStorage.setItem('seatable-conversa-vista:tok', '1');
-    Element.prototype.scrollTo = vi.fn(); // jsdom has none; the chat scrolls its own list
-    vi.stubGlobal('fetch', vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ success: true, restaurant: { id: 'r-1', restaurant_name: 'Mocotó' }, daysLeft: 7 }),
-    })));
+    stubTokenDemo();
     renderDemoDashboard('/demo?token=tok');
 
     fireEvent.click(await screen.findByRole('button', { name: /Conversar por escrito/ }));
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ligar para ela' })).toBeInTheDocument();
-    vi.unstubAllGlobals();
+  });
+
+  it('demo_dashboard_revealed is counted once when the chat is reopened', async () => {
+    stubTokenDemo();
+    renderDemoDashboard('/demo?token=tok');
+    const reveals = () => trackDemoFunnel.mock.calls.filter(([p]) => p.step === 'demo_dashboard_revealed');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Pular e ver o painel/ }));
+    expect(reveals()).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /Conversar por escrito/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Pular e ver o painel/ }));
+    expect(reveals()).toHaveLength(1);
   });
 
   it('renders AI Insights Bar inline', () => {

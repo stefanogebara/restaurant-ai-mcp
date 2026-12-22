@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import ThiingsIcon from '../common/ThiingsIcon';
 import DemoCallButton from './DemoCallButton';
@@ -65,6 +66,8 @@ function Door({ icon, title, hint, onClick }: {
 /** The three ways to try the receptionist of a test restaurant. */
 export default function TesteAgora({ demoToken, restaurantId, restaurantName, lang, closed, onOpenChat }: Props) {
   const queryClient = useQueryClient();
+  // The full-screen chat would cover the hang-up button of a live call.
+  const [calling, setCalling] = useState(false);
   if (!demoToken) return null;
   const copy = COPY[lang.startsWith('es') ? 'es' : lang.startsWith('en') ? 'en' : 'pt'];
 
@@ -73,7 +76,7 @@ export default function TesteAgora({ demoToken, restaurantId, restaurantName, la
       <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">{copy.title}</p>
       {closed && <p className="mt-2 text-[15px] text-amber-800">{copy.closed}</p>}
       <div className="mt-3 grid gap-4 xl:grid-cols-3">
-        <Door icon="message-circle" title={copy.chat} hint={copy.chatHint} onClick={closed ? undefined : onOpenChat} />
+        <Door icon="message-circle" title={copy.chat} hint={copy.chatHint} onClick={closed || calling ? undefined : onOpenChat} />
         {closed ? (
           <>
             <Door icon="phone-call" title={getSheetCopy(lang).callCta} />
@@ -81,15 +84,16 @@ export default function TesteAgora({ demoToken, restaurantId, restaurantName, la
           </>
         ) : (
           <>
-            <div className="min-w-0 [&>section]:mt-0 [&>section]:h-full">
+            <div className="min-w-0 [&>section]:mt-0 [&>section]:flex [&>section]:h-full [&>section]:flex-col [&>section]:justify-center">
               {/* A booking made on the call shows up on the panel. */}
               <DemoCallButton
                 demoToken={demoToken}
                 lang={lang}
+                onActiveChange={setCalling}
                 onEnded={() => { void queryClient.invalidateQueries({ queryKey: ['demo-session', demoToken] }); }}
               />
             </div>
-            <div className="min-w-0 [&>div]:h-full [&_button]:min-h-11 [&_input]:min-h-11">
+            <div id="porta-whatsapp" className="min-w-0 [&>div]:h-full [&_button]:min-h-11 [&_input]:min-h-11">
               <TestarNoMeuWhatsApp
                 demoToken={demoToken}
                 restaurantId={restaurantId}

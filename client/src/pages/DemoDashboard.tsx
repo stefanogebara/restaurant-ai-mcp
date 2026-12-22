@@ -196,6 +196,13 @@ export default function DemoDashboard() {
     if (!reopened) trackDemoFunnel({ step: 'demo_dashboard_revealed', preset: presetKey });
   };
 
+  // The booking card points to the WhatsApp door instead of repeating its form.
+  const goToWhatsAppDoor = () => {
+    const door = document.getElementById('porta-whatsapp');
+    door?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    door?.querySelector('input')?.focus({ preventScroll: true });
+  };
+
   // Walk-in form state
   const [walkInForm, setWalkInForm] = useState({
     customer_name: '',
@@ -580,6 +587,7 @@ export default function DemoDashboard() {
                 restaurantName={restaurantName}
                 lang={lang}
                 t={t}
+                onGoToDoor={tokenSession?.restaurant?.id ? goToWhatsAppDoor : undefined}
               />
             )}
             <ReservationsList

@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import TalkToReceptionist from '../onboarding/folha/TalkToReceptionist';
 import { getSheetCopy } from '../onboarding/folha/sheetCopy';
 import type { VoiceSession } from '../voice/useVoiceAgent';
@@ -50,19 +50,45 @@ const REASONS: Record<'pt' | 'en' | 'es', Record<Refusal | 'MIC_DENIED', string>
  * has no login, so the session comes from the public endpoint with the demo
  * token, never from authFetch. The token is not logged.
  */
-export default function DemoCallButton({ demoToken, lang, onEnded }: {
+export default function DemoCallButton({ demoToken, lang, onEnded, onActiveChange }: {
   demoToken?: string;
   lang: string;
   /** A call that connected has ended. */
   onEnded?: () => void;
+  /** True while a call connects or runs. */
+  onActiveChange?: (active: boolean) => void;
 }) {
-  const sessionSource = useCallback(async (): Promise<VoiceSession> => {
-    const res = await fetch(`${API_BASE}/api/demo/voice-session?token=${encodeURIComponent(demoToken ?? '')}`)
-      .catch(() => null);
-    if (res?.ok) return res.json();
-    // A network failure, a 405 or a 500 carries no code.
-    const body = await res?.json().catch(() => null);
-    throw new VoiceSessionError(body?.code || 'UNAVAILABLE');
+  // The attempt on its way to a call. Hanging up or leaving the page cancels
+  // it, so a late answer starts nothing.
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+
+  const sessionSource = useCallback((): Promise<VoiceSession> => {
+    pending.current?.abort();
+    const attempt = new AbortController();
+    pending.current = attempt;
+
+    const request = async (): Promise<VoiceSession> => {
+      // The microphone first: a refusal must not use one of the day's calls.
+      // The SDK opens its own stream later, so this one is let go at once.
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mic.getTracks().forEach((track) => track.stop());
+      if (attempt.signal.aborted) throw new VoiceSessionError('CANCELLED');
+
+      const res = await fetch(`${API_BASE}/api/demo/voice-session?token=${encodeURIComponent(demoToken ?? '')}`)
+        .catch(() => null);
+      if (res?.ok) return res.json();
+      // A network failure, a 405 or a 500 carries no code.
+      const body = await res?.json().catch(() => null);
+      throw new VoiceSessionError(body?.code || 'UNAVAILABLE');
+    };
+
+    // A cancel answers at once, before the visitor can press the button again:
+    // a late rejection would otherwise reset the next attempt.
+    const cancelled = new Promise<never>((_, reject) => {
+      attempt.signal.addEventListener('abort', () => reject(new VoiceSessionError('CANCELLED')));
+    });
+    return Promise.race([cancelled, request()]);
   }, [demoToken]);
 
   if (!demoToken) return null;
@@ -74,7 +100,11 @@ export default function DemoCallButton({ demoToken, lang, onEnded }: {
       copy={getSheetCopy(lang)}
       sessionSource={sessionSource}
       onEnded={onEnded}
-      errorMessage={(code) => reasons[code as Refusal | 'MIC_DENIED'] ?? reasons.UNAVAILABLE}
+      onActiveChange={(active) => {
+        if (!active) pending.current?.abort();
+        onActiveChange?.(active);
+      }}
+      errorMessage={(code) => (code === 'CANCELLED' ? '' : reasons[code as Refusal | 'MIC_DENIED'] ?? reasons.UNAVAILABLE)}
     />
   );
 }
