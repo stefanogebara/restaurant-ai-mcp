@@ -33,6 +33,7 @@ const { inboundIdentity, lockKey, resolveReceiver, normalizedReceiver,
 const { randomUUID } = require('node:crypto');
 const { lerNota } = require('../rating-reply');
 const { verifyTestPhoneOnReply } = require('../test-mode');
+const { confirmKeepOnReply } = require('../keep-proof');
 
 const logger = createSecureLogger('MessageProcessor');
 const VERIFYING_PROVIDERS = ['meta', 'twilio', 'waha'];
@@ -59,11 +60,24 @@ function ratingReplyText(purpose, result, language) {
         : `Thank you for your rating! ${stars} (${result.rating}/5)\nWe hope to see you again!`;
 }
 
+// The first code makes the phone the visitor's test number. The second one says
+// which account may keep a preview, so its answer tells the lead just that.
+const TEST_PHONE_REPLY = {
+  pt: 'Pronto, este é o seu número de teste. Faça uma reserva por aqui.',
+  es: 'Listo, este es tu número de prueba. Haz una reserva por aquí.',
+  en: 'Done, this is your test number. Make a booking right here.',
+};
+const KEEP_REPLY = {
+  pt: 'Pronto, código confirmado. A conta que mostrou este código já pode ficar com o restaurante.',
+  es: 'Listo, código confirmado. La cuenta que mostró este código ya puede quedarse con el restaurante.',
+  en: 'Done, code confirmed. The account that showed this code can now keep the restaurant.',
+};
+
 /**
- * The fixed answer to the test code, in the test restaurant's language. A demo is
+ * The fixed answer to a code of the demo page, in the test restaurant's language. A demo is
  * not in the active registry, so the language comes from its own row.
  */
-async function testPhoneReply(restaurantId) {
+async function codeReply(restaurantId, reply) {
   let language = 'pt';
   try {
     const { supabaseAdmin } = require('../supabase');
@@ -73,9 +87,7 @@ async function testPhoneReply(restaurantId) {
   } catch {
     logger.warn('test restaurant language unavailable; answering in Portuguese');
   }
-  if (language.startsWith('es')) return 'Listo, este es tu número de prueba. Haz una reserva por aquí.';
-  if (language.startsWith('en')) return 'Done, this is your test number. Make a booking right here.';
-  return 'Pronto, este é o seu número de teste. Faça uma reserva por aqui.';
+  return reply[language.slice(0, 2)] || reply.pt;
 }
 
 /**
@@ -505,16 +517,20 @@ async function processMessage(adapter, msg, options = {}) {
   }
 
   // In a test restaurant, a phone becomes the visitor's only by sending the code
-  // the demo page shows. After the keyword step on purpose: an opt-out (STOP,
+  // the demo page shows. In a preview, a second code from that phone says which
+  // account may keep the restaurant. After the keyword step on purpose: an opt-out (STOP,
   // PARAR, UNSUBSCRIBE) returns above. Only real WhatsApp providers count.
   // Never throws; a failure is logged inside without the phone, and the message
   // then goes on as a normal one.
-  if (sendAttempt.restaurantId && VERIFYING_PROVIDERS.includes(providerName) &&
-      (await verifyTestPhoneOnReply(sendAttempt.restaurantId, from, text)) === 'verified') {
-    const sent = await enviarComGuarda(adapter, from, await testPhoneReply(sendAttempt.restaurantId),
-      'codigo_teste', receiverContext, sendAttempt);
-    return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
-      skipped: sent.entregue ? 'test_phone_verified' : 'test_phone_reply_failed' };
+  if (sendAttempt.restaurantId && VERIFYING_PROVIDERS.includes(providerName)) {
+    const verified = (await verifyTestPhoneOnReply(sendAttempt.restaurantId, from, text)) === 'verified';
+    if (verified || (await confirmKeepOnReply(sendAttempt.restaurantId, from, text)) === 'confirmed') {
+      const sent = await enviarComGuarda(adapter, from,
+        await codeReply(sendAttempt.restaurantId, verified ? TEST_PHONE_REPLY : KEEP_REPLY),
+        'codigo_teste', receiverContext, sendAttempt);
+      return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
+        skipped: !sent.entregue ? 'test_phone_reply_failed' : verified ? 'test_phone_verified' : 'keep_confirmed' };
+    }
   }
 
   // 8d. Feedback e pesquisa — DEPOIS do roteamento (bug #66).

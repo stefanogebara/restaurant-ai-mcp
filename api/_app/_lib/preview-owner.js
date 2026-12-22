@@ -11,6 +11,8 @@
  * `row` is the restaurant_config row as read from the database, never anything
  * the browser sent, and must carry these columns: scraped_data, email,
  * demo_contact_email, demo_test_phone, demo_test_phone_verified_at.
+ *
+ * For a preview this is half of the answer: which account asks is in keep-proof.js.
  */
 
 const { supabaseAdmin } = require('./supabase');
@@ -22,11 +24,11 @@ const logger = createSecureLogger('PreviewOwner');
 const COLUMNS = ['scraped_data', 'email', 'demo_contact_email', 'demo_test_phone', 'demo_test_phone_verified_at'];
 // Set by prospect-demo.criarPreviaDemo. attach-contact can overwrite both
 // e-mails, so the lead id in scraped_data is a mark of its own.
-const PREVIEW_EMAIL = /^previa\+[^@]*@seatable\.one$/i;
+const PREVIEW_EMAIL = /^\s*previa\+[^@]*@seatable\.one\s*$/i;
 
 const refused = (reason = 'lead_phone_required') => ({ allowed: false, reason });
 
-const isPreviewEmail = (email) => PREVIEW_EMAIL.test(String(email || '').trim());
+const isPreviewEmail = (email) => PREVIEW_EMAIL.test(String(email || ''));
 
 // A Brazilian mobile: 55 + DDD + 9 and eight digits, or the old form, eight
 // digits starting with 6 to 9.
@@ -35,9 +37,11 @@ const isMobile = (phone) => BR_MOBILE.test(String(phone || '').replace(/\D/g, ''
 
 const isPlainObject = (value) => Object.prototype.toString.call(value) === '[object Object]';
 
-// Made by us for a prospecting lead. Either mark is enough.
+// Made by us for a prospecting lead. Either mark is enough. The same rule is in SQL,
+// in public.promote_test_restaurant: change both. scripts/_lib/preview-examples.json
+// holds the rows that both are tested with.
 function isPreview(row) {
-  return Boolean(row.scraped_data?.prospect_lead_id) || [row.email, row.demo_contact_email].some(isPreviewEmail);
+  return (row.scraped_data?.prospect_lead_id ?? '') !== '' || [row.email, row.demo_contact_email].some(isPreviewEmail);
 }
 
 async function canKeep(row) {

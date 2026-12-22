@@ -8,21 +8,33 @@
 -- demo_test_code is the four-digit code the page shows. The visitor sends it
 -- from their WhatsApp, and that proves the phone (api/_app/demo-send-whatsapp.js).
 --
--- Apply this before the deploy of the code that reads demo_test_code
--- (api/_app/demo-send-whatsapp.js and api/_app/_lib/test-mode.js).
+-- A preview is a test restaurant that we made for a sales lead. Only the account
+-- that the lead confirmed can keep it (api/_app/_lib/keep-proof.js):
+--   demo_keep_owner         the account that asked last
+--   demo_keep_code          the four digits it was shown, until the lead sends them
+--   demo_keep_confirmed_at  when the lead sent them from the verified WhatsApp
+--
+-- Apply this before the deploy of the code that reads these four columns
+-- (demo-send-whatsapp.js, demo-keep-code.js, _lib/test-mode.js and
+-- _lib/keep-proof.js in api/_app).
 --
 -- To undo (it does not turn a promoted restaurant back into a test), first
 -- revert that code and deploy. Then run:
 --   DROP FUNCTION public.promote_test_restaurant(uuid, uuid, text, jsonb, jsonb);
---   ALTER TABLE restaurant.restaurant_config DROP COLUMN demo_test_code;
+--   ALTER TABLE restaurant.restaurant_config DROP COLUMN demo_test_code,
+--     DROP COLUMN demo_keep_owner, DROP COLUMN demo_keep_code, DROP COLUMN demo_keep_confirmed_at;
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
 ALTER TABLE restaurant.restaurant_config
-  ADD COLUMN IF NOT EXISTS demo_test_code text;
+  ADD COLUMN IF NOT EXISTS demo_test_code text,
+  ADD COLUMN IF NOT EXISTS demo_keep_owner uuid,
+  ADD COLUMN IF NOT EXISTS demo_keep_code text,
+  ADD COLUMN IF NOT EXISTS demo_keep_confirmed_at timestamptz;
 
 -- Returns {"status": "promoted", "restaurant_id": …}, or changes nothing and
--- returns {"status": "owner_has_restaurant"} or {"status": "not_found"}.
+-- returns {"status": "owner_has_restaurant"}, {"status": "not_found"} or, for a
+-- preview whose lead did not confirm p_owner, {"status": "lead_code_required"}.
 -- The expiry of the test is not checked: a visitor may come back on day 8.
 --
 -- The lists of deleted and kept tables are explained and checked in
@@ -36,6 +48,8 @@ AS $$
 DECLARE
   v_id uuid;
   v_country text;
+  v_preview boolean;
+  v_confirmed boolean;
   v_columns text;
 BEGIN
   IF p_token IS NULL OR p_owner IS NULL OR p_customer_email IS NULL THEN
@@ -64,10 +78,21 @@ BEGIN
   END IF;
 
   -- A second call for this test waits here, then finds no token.
-  SELECT id INTO v_id FROM restaurant.restaurant_config
+  -- "Is a preview" is the rule of isPreview in api/_app/_lib/preview-owner.js:
+  -- change both. scripts/_lib/preview-examples.json tests both with the same rows.
+  SELECT id,
+         COALESCE(scraped_data->>'prospect_lead_id', '') <> ''
+           OR COALESCE(email, '') ~* '^\s*previa\+[^@]*@seatable\.one\s*$'
+           OR COALESCE(demo_contact_email, '') ~* '^\s*previa\+[^@]*@seatable\.one\s*$',
+         COALESCE(demo_keep_owner = p_owner AND demo_keep_confirmed_at IS NOT NULL, false)
+    INTO v_id, v_preview, v_confirmed
+    FROM restaurant.restaurant_config
     WHERE demo_token = p_token AND is_demo FOR UPDATE;
   IF v_id IS NULL THEN
     RETURN jsonb_build_object('status', 'not_found');
+  END IF;
+  IF v_preview AND NOT v_confirmed THEN
+    RETURN jsonb_build_object('status', 'lead_code_required');
   END IF;
 
   -- 1. Delete the test data, before the change of is_demo: the is_test trigger
@@ -154,6 +179,7 @@ BEGIN
      SET user_id = p_owner, is_demo = false, is_active = true, onboarding_completed = true,
          demo_converted_at = now(), demo_token = NULL, demo_expires_at = NULL,
          demo_test_phone = NULL, demo_test_phone_verified_at = NULL, demo_test_code = NULL,
+         demo_keep_owner = NULL, demo_keep_code = NULL, demo_keep_confirmed_at = NULL,
          demo_contact_email = NULL, demo_contact_name = NULL
    WHERE id = v_id
   RETURNING country INTO v_country;

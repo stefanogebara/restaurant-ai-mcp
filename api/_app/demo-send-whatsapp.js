@@ -261,10 +261,14 @@ module.exports = async function handler(req, res) {
     try {
       if (!mesmoTelefone) {
         // O telefone, a verificação e o código mudam JUNTOS, num só update: nunca
-        // o telefone sozinho ao lado de uma verificação de outro número.
+        // o telefone sozinho ao lado de uma verificação de outro número. A conta que
+        // o lead confirmou (keep-proof.js) sai também: quem confirmou foi o outro número.
         const code = novoCodigo();
         const { data: rows, error } = await tabela()
-          .update({ demo_test_phone: telefone, demo_test_phone_verified_at: null, demo_test_code: code })
+          .update({
+            demo_test_phone: telefone, demo_test_phone_verified_at: null, demo_test_code: code,
+            demo_keep_owner: null, demo_keep_code: null, demo_keep_confirmed_at: null,
+          })
           .eq('id', restaurante_do_demo.id)
           .eq('is_demo', true)
           .select('id');

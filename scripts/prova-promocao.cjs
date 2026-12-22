@@ -9,16 +9,18 @@
 //                                                    needs no function: run it BEFORE
 //                                                    the migration
 //
-// The proof is ONE `DO` block. It makes its own three restaurants, touches
+// The proof is ONE `DO` block. It makes its own four restaurants, touches
 // no other row, and ALWAYS ends in an error, also when every check passes
 // ("PROVA OK: …"). An error undoes the whole statement, so nothing stays,
 // whatever client runs it. A result other than "PROVA OK" is a failure.
 //
 // On a local server the script then makes a throwaway copy of the database for
-// the two checks that need committed rows: two calls at the same time, and a
+// the checks that need committed rows: two calls at the same time, and a
 // database without public.manager_whatsapp_messages. It drops the copy.
 // A disposable local schema: scripts/_lib/prova-promocao-schema.sql.
 const { randomBytes, randomUUID } = require('node:crypto');
+// The same rows run through isPreview in api/_app/__tests__/preview-owner.test.js.
+const PREVIEW_EXAMPLES = require('./_lib/preview-examples.json');
 
 // ── The two lists. A table with a restaurant key must be in one of them. ─────
 //
@@ -90,14 +92,18 @@ const list = values => `ARRAY[${values.map(text).join(',')}]::text[]`;
 
 const HOURS = Object.fromEntries(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
   .map(day => [day, { is_open: true, open_time: '09:00', close_time: '23:00' }]));
+// Self-made. Its keep columns say "another account, not confirmed": they must not matter.
 const restaurantRow = extra => ({
   restaurant_name: 'Prova de promocao', restaurant_type: 'bar', ai_config: {}, city: 'São Paulo', country: 'BR', phone: 'N/A', agent_language: 'pt-BR',
   timezone: 'America/Sao_Paulo', business_hours: HOURS, is_demo: true, is_active: false, onboarding_completed: false,
-  reservation_settings: { max_party_size: 8 }, scraped_data: { prova: true, prospect_lead_id: 'prova' },
+  reservation_settings: { max_party_size: 8 }, scraped_data: { prova: true },
   menu_url: 'https://example.test/cardapio', website: 'https://example.test',
   demo_test_phone: '5511999002121', demo_test_phone_verified_at: '2026-12-21T12:00:00Z', demo_test_code: '0042',
-  demo_contact_email: 'prova@example.test', demo_contact_name: 'Prova', ...extra,
+  demo_contact_email: 'prova@example.test', demo_contact_name: 'Prova',
+  demo_keep_owner: '00000000-0000-4000-8000-000000000001', demo_keep_code: '0043', ...extra,
 });
+// Made by us for a lead.
+const PREVIEW = { scraped_data: { prova: true, prospect_lead_id: 'prova' }, demo_keep_owner: null, demo_keep_code: null };
 // No two columns hold the same values, so a swap of two columns shows.
 const TABLES = [
   { table_number: 1, capacity: 4, location: 'Prova A', status: 'available', is_active: true, current_service_id: null,
@@ -164,6 +170,7 @@ DECLARE
   v_token_a uuid := gen_random_uuid(); v_token_b uuid := gen_random_uuid(); v_token_c uuid := gen_random_uuid();
   v_owner_a uuid := gen_random_uuid(); v_owner_b uuid := gen_random_uuid(); v_demo_b uuid := gen_random_uuid();
   v_before_a jsonb; v_before_b jsonb; v_before_c jsonb; v_now jsonb;
+  v_d uuid := gen_random_uuid(); v_token_d uuid := gen_random_uuid(); v_owner_d uuid := gen_random_uuid(); -- D: a prévia
   v_config jsonb; v_config_before jsonb; v_result jsonb; v_other jsonb;
   v_tables jsonb := ${json(TABLES)};
   v_patch jsonb := ${json(PATCH)} || jsonb_build_object('slug', 'prova-' || gen_random_uuid());
@@ -280,14 +287,14 @@ BEGIN
     'ok', v_result = jsonb_build_object('status', 'promoted', 'restaurant_id', v_a->>'R')
       AND v_config @> jsonb_build_object('is_demo', false, 'is_active', true, 'onboarding_completed', true, 'user_id', v_owner_a,
         'demo_token', NULL, 'demo_expires_at', NULL, 'demo_test_phone', NULL, 'demo_test_phone_verified_at', NULL,
-        'demo_test_code', NULL, 'demo_contact_email', NULL, 'demo_contact_name', NULL)
+        'demo_test_code', NULL, 'demo_keep_owner', NULL, 'demo_keep_code', NULL, 'demo_keep_confirmed_at', NULL, 'demo_contact_email', NULL, 'demo_contact_name', NULL)
       AND v_config->>'demo_converted_at' IS NOT NULL, 'd', v_result);
 
   -- Muda só o que devia mudar: o que o patch traz e as colunas da promoção.
   SELECT string_agg(k, ', ') INTO v_found FROM jsonb_object_keys(v_config) k
    WHERE v_config->k IS DISTINCT FROM v_config_before->k AND NOT v_patch ? k
      AND k <> ALL (ARRAY['user_id', 'is_demo', 'is_active', 'onboarding_completed', 'demo_converted_at', 'demo_token', 'demo_expires_at',
-       'demo_test_phone', 'demo_test_phone_verified_at', 'demo_test_code', 'demo_contact_email', 'demo_contact_name', 'updated_at']);
+       'demo_test_phone', 'demo_test_phone_verified_at', 'demo_test_code', 'demo_keep_owner', 'demo_keep_code', 'demo_contact_email', 'demo_contact_name', 'updated_at']);
   v_checks := v_checks || jsonb_build_object('n', 'scraped_data, reservation_settings, menu_url and website of A unchanged',
     'ok', v_config->'scraped_data' = v_config_before->'scraped_data' AND v_config->'reservation_settings' = v_config_before->'reservation_settings'
       AND v_config->>'menu_url' = 'https://example.test/cardapio' AND v_config->>'website' = 'https://example.test');
@@ -344,6 +351,51 @@ BEGIN
   v_checks := v_checks || jsonb_build_object('n', 'an expired test restaurant is promoted too',
     'ok', v_result = jsonb_build_object('status', 'promoted', 'restaurant_id', v_b->>'R')
       AND EXISTS (SELECT 1 FROM restaurant.restaurant_config WHERE id = (v_b->>'R')::uuid AND NOT is_demo AND user_id = v_owner_b), 'd', v_result);
+
+  -- ── D, uma prévia: só a conta que o lead confirmou fica com ela ──
+  PERFORM pg_temp.semear('restaurant.restaurant_config', ${json(restaurantRow(PREVIEW))} || jsonb_build_object(
+    'id', v_d, 'user_id', gen_random_uuid(), 'demo_token', v_token_d, 'demo_expires_at', now() + interval '5 days',
+    'slug', 'prova-' || v_d, 'email', 'prova+' || left(v_d::text, 8) || '@example.test'));
+  PERFORM pg_temp.semear('public.tables', jsonb_build_object('restaurant_id', v_d, 'table_number', 1, 'capacity', 2));
+  FOR v_seed IN SELECT value FROM jsonb_array_elements(jsonb_build_array(
+    jsonb_build_object('n', 'no owner and not confirmed'),
+    jsonb_build_object('n', 'no owner, confirmed', 'at', now()),
+    jsonb_build_object('n', 'another owner, confirmed', 'owner', v_owner_b, 'at', now()),
+    jsonb_build_object('n', 'this owner, not confirmed', 'owner', v_owner_d, 'code', '0044'),
+    jsonb_build_object('n', 'this owner, no code and not confirmed', 'owner', v_owner_d))) LOOP
+    UPDATE restaurant.restaurant_config SET demo_keep_owner = (v_seed->>'owner')::uuid, demo_keep_code = v_seed->>'code',
+      demo_keep_confirmed_at = (v_seed->>'at')::timestamptz WHERE id = v_d;
+    SELECT to_jsonb(c) INTO v_config_before FROM restaurant.restaurant_config c WHERE id = v_d;
+    v_result := pg_temp.promover(v_token_d, v_owner_d, '{}', v_tables);
+    v_checks := v_checks || jsonb_build_object('n', format('a preview, %s: lead_code_required, nothing changed', v_seed->>'n'),
+      'ok', v_result = '{"status":"lead_code_required"}'
+        AND (SELECT to_jsonb(c) = v_config_before FROM restaurant.restaurant_config c WHERE id = v_d)
+        AND (SELECT count(*) = 1 FROM public.tables WHERE restaurant_id = v_d), 'd', v_result);
+  END LOOP;
+
+  -- A regra "é uma prévia" nas mesmas linhas do teste em JavaScript. Cada
+  -- exemplo se desfaz sozinho: o erro de propósito leva o resultado.
+  FOR v_seed IN SELECT value FROM jsonb_array_elements(${json(PREVIEW_EXAMPLES)}) LOOP
+    BEGIN
+      v_other := '{"scraped_data": null, "email": "dono@example.test", "demo_contact_email": null}'::jsonb || (v_seed->'row');
+      UPDATE restaurant.restaurant_config SET scraped_data = NULLIF(v_other->'scraped_data', 'null'), email = v_other->>'email',
+        demo_contact_email = v_other->>'demo_contact_email' WHERE id = v_d;
+      v_result := pg_temp.promover(v_token_d, v_owner_d, '{}', v_tables);
+      RAISE EXCEPTION '%', v_result->>'status';
+    EXCEPTION WHEN raise_exception THEN v_error := SQLERRM;
+    END;
+    v_checks := v_checks || jsonb_build_object('n', format('is it a preview? %s: %s', v_seed->>'name', v_seed->>'preview'),
+      'ok', v_error = CASE WHEN (v_seed->>'preview')::boolean THEN 'lead_code_required' ELSE 'promoted' END, 'd', v_error);
+  END LOOP;
+
+  UPDATE restaurant.restaurant_config SET demo_keep_owner = v_owner_d, demo_keep_code = NULL, demo_keep_confirmed_at = now() WHERE id = v_d;
+  v_result := pg_temp.promover(v_token_d, gen_random_uuid(), '{}', v_tables);
+  v_other := pg_temp.promover(v_token_d, v_owner_d, '{}', v_tables);
+  SELECT to_jsonb(c) INTO v_config FROM restaurant.restaurant_config c WHERE id = v_d;
+  v_checks := v_checks || jsonb_build_object('n', 'a preview, this owner confirmed: refused to a stranger, promoted for the owner, the three keep columns empty',
+    'ok', v_result = '{"status":"lead_code_required"}' AND v_other = jsonb_build_object('status', 'promoted', 'restaurant_id', v_d)
+      AND v_config @> jsonb_build_object('is_demo', false, 'user_id', v_owner_d, 'demo_keep_owner', NULL, 'demo_keep_code', NULL,
+        'demo_keep_confirmed_at', NULL, 'scraped_data', ${json(PREVIEW.scraped_data)}), 'd', jsonb_build_array(v_result, v_other));
 
   -- ── O esquema ──
   SELECT string_agg(DISTINCT n.nspname || '.' || r.relname, ', ') INTO v_found
@@ -495,21 +547,26 @@ async function main() {
     const two = await connect({ database: copy }); open.push(two);
     const watch = await connect({ database: copy }); open.push(watch);
     await watch.query(seedFunction('public'));
-    const restaurant = async () => {
+    const restaurant = async (extra = {}) => {
       const id = randomUUID(); const token = randomUUID();
       await watch.query('SELECT public.semear($1, $2)', ['restaurant.restaurant_config', restaurantRow({
-        id, user_id: randomUUID(), demo_token: token, demo_expires_at: '2099-01-01', slug: `prova-${id}`, email: `prova+${id.slice(0, 8)}@example.test`,
+        id, user_id: randomUUID(), demo_token: token, demo_expires_at: '2099-01-01', slug: `prova-${id}`, email: `prova+${id.slice(0, 8)}@example.test`, ...extra,
       })]);
       return { id, token };
     };
     const promote = (db, token, owner) => db.query('SELECT public.promote_test_restaurant($1, $2, $3, $4, $5) AS r',
       [token, owner, 'dono@example.test', '{}', JSON.stringify(TABLES)]).then(({ rows }) => rows[0].r.status);
+    // Another account asks for its own code: the write of /api/demo/keep-code.
+    const takeOver = owner => async (db, token) => {
+      await db.query("UPDATE restaurant.restaurant_config SET demo_keep_owner = $1, demo_keep_code = '0045', demo_keep_confirmed_at = NULL WHERE demo_token = $2", [owner, token]);
+      return 'taken over';
+    };
     // The first call has finished its work but not committed; the second must
     // be seen waiting for a lock before the first commits.
-    const race = async (first, second) => {
+    const race = async (first, second, firstCall = promote) => {
       for (const db of [one, two]) { await db.query('BEGIN'); await db.query('SET LOCAL ROLE service_role'); }
       const pid = (await two.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
-      const a = await promote(one, ...first);
+      const a = await firstCall(one, ...first);
       const pending = promote(two, ...second);
       pending.catch(() => {});
       let waited = false;
@@ -537,6 +594,11 @@ async function main() {
       `${await race([y.token, o2], [y.token, o3])}; rows ${await owned(o2)} and ${await owned(o3)}`, 'promoted, waited, not_found; rows 1 and 0');
     check('a double click: the same owner and test restaurant at once: only one is promoted',
       `${await race([z.token, o3], [z.token, o3])}; rows ${await owned(o3)}`, 'promoted, waited, owner_has_restaurant; rows 1');
+
+    const o4 = randomUUID();
+    const p = await restaurant({ ...PREVIEW, demo_keep_owner: o4, demo_keep_confirmed_at: '2026-12-22T10:00:00Z' });
+    check('a preview taken over by another account while its confirmed owner promotes: refused',
+      `${await race([p.token], [p.token, o4], takeOver(o2))}; rows ${await owned(o4)}`, 'taken over, waited, lead_code_required; rows 0');
 
     await watch.query('DROP TABLE IF EXISTS public.manager_whatsapp_messages');
     await runProof(watch, 'one connection, database without manager_whatsapp_messages');

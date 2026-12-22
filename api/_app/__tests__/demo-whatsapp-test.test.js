@@ -311,23 +311,26 @@ describe('telefone do teste: só vale depois que responde', () => {
     return res;
   };
 
+  const SEM_CONFIRMACAO = { demo_keep_owner: null, demo_keep_code: null, demo_keep_confirmed_at: null };
+
   test('enviar guarda o telefone digitado como não verificado, filtrado por id e is_demo', async () => {
     const res = await enviar('+55 11 99999-8888');
     expect(res.statusCode).toBe(200);
     expect(res.body.data.verified).toBe(false);
     expect(res.body.data.code).toMatch(/^\d{4}$/);
     expect(mockUpdates).toEqual([{ demo_test_phone: '5511999998888', demo_test_phone_verified_at: null,
-      demo_test_code: res.body.data.code }]);
+      demo_test_code: res.body.data.code, ...SEM_CONFIRMACAO }]);
     expect(mockUpdateFilters[0]).toEqual([['id', 'demo-1'], ['is_demo', true]]);
   });
 
-  test('outro número limpa a verificação anterior, junto com o telefone', async () => {
+  // A confirmação do lead vale para o número que a mandou: sai junto com ele.
+  test('outro número limpa a verificação e a confirmação do lead, junto com o telefone', async () => {
     mockDemoRow = { ...mockDemoRow, demo_test_phone: '5511999998888',
       demo_test_phone_verified_at: '2026-12-20T10:00:00Z' };
     const res = await enviar('5521988887777');
     expect(res.body.data.verified).toBe(false);
     expect(mockUpdates).toEqual([{ demo_test_phone: '5521988887777', demo_test_phone_verified_at: null,
-      demo_test_code: res.body.data.code }]);
+      demo_test_code: res.body.data.code, ...SEM_CONFIRMACAO }]);
   });
 
   test('reenviar ao MESMO número verificado mantém a verificação e não grava nada', async () => {

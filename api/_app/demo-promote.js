@@ -18,16 +18,16 @@ const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { createSecureLogger } = require('./_lib/secure-logger');
 const { verifyAuth } = require('./_lib/auth');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
-const { canKeep, isPreview } = require('./_lib/preview-owner');
+const { canKeep } = require('./_lib/preview-owner');
 const { isPlaceholderPhone, forgetTestRestaurant } = require('./_lib/test-mode');
 const { validateElevenLabsVoiceId } = require('./_lib/validation');
-const { findOwnerRestaurant, runSetupStep } = require('./_services/onboardingRecovery');
+const { runSetupStep } = require('./_services/onboardingRecovery');
+const { isToken, demoNotFound, answerWithoutTest, keepRefused } = require('./_lib/promotion-answers');
 const { parseOnboardingInput, buildTables, generateUniqueSlug, setupProgress, runSetupSteps } = require('./_lib/onboarding-input');
 const { buildPromotionPatch } = require('./_lib/promotion-patch');
 
 const logger = createSecureLogger('DemoPromote');
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // The valid_email CHECK of restaurant_config, stricter than the sign-up form.
 const DATABASE_EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const WEEK = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
@@ -140,18 +140,6 @@ async function setupStep(config, step) {
   }
 }
 
-// The test is not there to promote. After a double click or a lost answer it is
-// already this owner's restaurant, and the page must lead there.
-async function answerWithoutTest(res, userId, ownerHasOne = false) {
-  const existing = await findOwnerRestaurant(userId);
-  if (!existing && !ownerHasOne) return res.status(404).json({ error: 'Demo not found', code: 'demo_not_found' });
-  return res.status(409).json({
-    error: 'restaurant_already_exists',
-    message: 'Esta conta já tem um restaurante configurado.',
-    restaurant: existing ? { restaurant_id: existing.id, slug: existing.slug } : null,
-  });
-}
-
 module.exports = async (req, res) => {
   setInternalCors(req, res);
   if (handlePreflight(req, res)) return;
@@ -167,10 +155,7 @@ module.exports = async (req, res) => {
   try {
     const body = isObject(req.body) ? req.body : {};
     const token = body.demo_token;
-    // demo_token is a uuid column: another shape cannot match a row and makes the database error.
-    if (typeof token !== 'string' || !UUID_RE.test(token)) {
-      return res.status(404).json({ error: 'Demo not found', code: 'demo_not_found' });
-    }
+    if (!isToken(token)) return demoNotFound(res);
 
     const { errors, input } = readSheet({ ...body, customer_email: auth.user.email || body.customer_email });
     if (errors) {
@@ -182,9 +167,7 @@ module.exports = async (req, res) => {
     if (!row) return await answerWithoutTest(res, userId);
 
     const keep = await canKeep(row);
-    if (!keep.allowed) return res.status(403).json({ error: 'Not allowed to keep this restaurant', code: keep.reason });
-    // A preview needs a proof tied to this account, and that step does not exist yet.
-    if (isPreview(row)) return res.status(403).json({ error: 'Not allowed to keep this restaurant', code: 'lead_code_required' });
+    if (!keep.allowed) return keepRefused(res, keep.reason);
 
     const tables = buildTables(input.areas);
     const patch = buildPromotionPatch(row, { ...input, tables, slug: await newSlug(input.restaurant_name) });
@@ -193,6 +176,8 @@ module.exports = async (req, res) => {
     });
     if (status === 'owner_has_restaurant') return await answerWithoutTest(res, userId, true);
     if (status === 'not_found') return await answerWithoutTest(res, userId);
+    // A preview, and the lead did not confirm this account (/api/demo/keep-code).
+    if (status === 'lead_code_required') return keepRefused(res, status);
     if (status !== 'promoted') throw new Error('Unknown promotion status');
 
     forgetTestRestaurant(row.id);

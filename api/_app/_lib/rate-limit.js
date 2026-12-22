@@ -73,6 +73,19 @@ const RATE_LIMITS = {
     message: 'Too many attempts. Please try again in one hour.',
   },
 
+  // The code that ties a preview to the signed-in account. Counted by account.
+  demo_keep_code: {
+    windowMs: 60 * 60 * 1000, // 1 hour
+    maxRequests: 10,
+    message: 'Too many code requests. Please try again in one hour.',
+  },
+  // "Did the lead confirm?": the page asks every 3 seconds, maybe in two tabs. Writes nothing.
+  demo_keep_code_check: {
+    windowMs: 60 * 1000,
+    maxRequests: 60,
+    message: 'Too many checks. Please wait a moment.',
+  },
+
   // Chat web de um restaurante de teste, no motor real do WhatsApp (mesmo limite de 'chat')
   'demo-web-chat': {
     windowMs: 60 * 1000,

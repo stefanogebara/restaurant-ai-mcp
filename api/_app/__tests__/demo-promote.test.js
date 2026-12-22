@@ -173,7 +173,7 @@ test('another owner took it in the meantime: 404', async () => {
   expect((await call()).body.code).toBe('demo_not_found');
 });
 
-describe('previews are never promoted here', () => {
+describe('previews', () => {
   const preview = (extra = {}) => demoRow({ scraped_data: { prospect_lead_id: 'lead-1' }, ...extra });
   test('canKeep refuses: 403 with its reason', async () => {
     mockState.row = preview();
@@ -184,12 +184,15 @@ describe('previews are never promoted here', () => {
     expect([res.statusCode, res.body.code]).toEqual([403, 'lead_without_mobile']);
     expect(rpcCalls()).toHaveLength(0);
   });
-  test('canKeep allows: still 403, lead_code_required', async () => {
+  test('canKeep allows, the lead did not confirm this account: the SQL function refuses, 403 lead_code_required', async () => {
     mockState.row = preview({ demo_test_phone: '+5511987654321', demo_test_phone_verified_at: '2026-12-22T10:00:00Z' });
     mockState.lead = { whatsapp_phone: '+5511987654321' };
-    const res = await call();
+    mockState.rpc.mockResolvedValue({ data: { status: 'lead_code_required' }, error: null });
+    const res = await call({}, { headers: { accept: 'text/event-stream' } });
     expect([res.statusCode, res.body.code]).toEqual([403, 'lead_code_required']);
-    expect(rpcCalls()).toHaveLength(0);
+    expect(rpcCalls()[0][1].p_owner).toBe('owner-1');
+    expect(runSetupStep).not.toHaveBeenCalled();
+    expect(res.frames).toEqual([]);
   });
   test('the read asks for every column canKeep needs', async () => {
     await call();

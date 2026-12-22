@@ -16,7 +16,8 @@ jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({ info: jest.fn(), warn: mockWarn, error: jest.fn() }),
 }));
 
-const { canKeep } = require('../_lib/preview-owner');
+const { canKeep, isPreview } = require('../_lib/preview-owner');
+const EXAMPLES = require('../../../scripts/_lib/preview-examples.json');
 
 const LEAD_ID = '11111111-2222-3333-4444-555555555555';
 const LEAD_PHONE = '+5511987654321';
@@ -44,6 +45,11 @@ const leadHas = (whatsapp_phone) => mockMaybeSingle.mockResolvedValue({ data: { 
 beforeEach(() => {
   jest.clearAllMocks();
   leadHas(LEAD_PHONE);
+});
+
+// The SQL side of the same examples runs in scripts/prova-promocao.cjs.
+test.each(EXAMPLES.map(({ name, preview: expected, row }) => [name, expected, row]))('is it a preview? %s: %p', (_name, expected, row) => {
+  expect(isPreview({ scraped_data: null, email: 'dono@mocoto.com.br', demo_contact_email: null, ...row })).toBe(expected);
 });
 
 test('self-made: allowed, without reading any lead', async () => {
