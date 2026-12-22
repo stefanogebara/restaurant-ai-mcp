@@ -159,6 +159,7 @@ export default function DemoDashboard() {
   // do banco) e nunca no embed da landing.
   const conversaKey = demoToken ? `seatable-conversa-vista:${demoToken}` : null;
   const [showConversa, setShowConversa] = useState(false);
+  const [callActive, setCallActive] = useState(false);
   const [chatBooking, setChatBooking] = useState<DemoChatBooking | null>(null);
 
   useEffect(() => {
@@ -395,6 +396,7 @@ export default function DemoDashboard() {
             lang={lang}
             closed={false}
             onOpenChat={() => setShowConversa(true)}
+            onCallActiveChange={setCallActive}
           />
         )}
 
@@ -671,7 +673,7 @@ export default function DemoDashboard() {
         />
       )}
 
-      {!isEmbed && showExitPopup && !showConversa && (
+      {!isEmbed && showExitPopup && !showConversa && !callActive && (
         <div
           className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[70] p-4"
           onClick={(e) => { if (e.target === e.currentTarget) dismissExitPopup(); }}

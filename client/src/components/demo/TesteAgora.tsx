@@ -37,6 +37,8 @@ interface Props {
   /** The test is over: the doors stay on screen, shut, with the reason. */
   closed: boolean;
   onOpenChat: () => void;
+  /** True while a call connects or runs, so the page puts nothing over the hang-up button. */
+  onCallActiveChange?: (active: boolean) => void;
 }
 
 function Door({ icon, title, hint, onClick }: {
@@ -64,7 +66,7 @@ function Door({ icon, title, hint, onClick }: {
 }
 
 /** The three ways to try the receptionist of a test restaurant. */
-export default function TesteAgora({ demoToken, restaurantId, restaurantName, lang, closed, onOpenChat }: Props) {
+export default function TesteAgora({ demoToken, restaurantId, restaurantName, lang, closed, onOpenChat, onCallActiveChange }: Props) {
   const queryClient = useQueryClient();
   // The full-screen chat would cover the hang-up button of a live call.
   const [calling, setCalling] = useState(false);
@@ -89,7 +91,7 @@ export default function TesteAgora({ demoToken, restaurantId, restaurantName, la
               <DemoCallButton
                 demoToken={demoToken}
                 lang={lang}
-                onActiveChange={setCalling}
+                onActiveChange={(active) => { setCalling(active); onCallActiveChange?.(active); }}
                 onEnded={() => { void queryClient.invalidateQueries({ queryKey: ['demo-session', demoToken] }); }}
               />
             </div>

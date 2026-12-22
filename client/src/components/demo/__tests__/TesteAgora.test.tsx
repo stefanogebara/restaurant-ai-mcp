@@ -138,6 +138,15 @@ describe('TesteAgora', () => {
     expect(chatDoor()).toBeEnabled();
   });
 
+  it('tells the page when a call starts and ends, so nothing covers the hang-up button', async () => {
+    const onCallActiveChange = vi.fn();
+    renderDoors({ onCallActiveChange });
+    await call();
+    expect(onCallActiveChange).toHaveBeenLastCalledWith(true);
+    act(() => { startSession.mock.calls[0][0].onDisconnect(); });
+    expect(onCallActiveChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('hanging up while the session is on its way starts no call and says nothing', async () => {
     const answer = deferred<unknown>();
     fetchMock.mockReturnValue(answer.promise);
