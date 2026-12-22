@@ -104,6 +104,37 @@ test('the read-back catches a transfer tool, a longer limit and a tool tied to a
   expect(bad.ok).toBe(false);
 });
 
+test('starting a call needs a signed URL, and the provider caps calls per day and at the same time', async () => {
+  const settings = testAgentConfig([]).platform_settings;
+  expect(settings.auth).toEqual({ enable_auth: true });
+  expect(settings.call_limits).toEqual({ daily_limit: 100, agent_concurrency_limit: 5, bursting_enabled: false });
+
+  const el = fakeElevenLabs();
+  const { agent_id } = await ensureTestAgent({ key: 'k', secret: SECRET, fetchImpl: el.fetchImpl });
+  // The update sends every block we own, so none depends on how the PATCH merges.
+  await ensureTestAgent({ key: 'k', secret: SECRET, agentId: agent_id, fetchImpl: el.fetchImpl });
+  const patch = el.calls.find(c => c.method === 'PATCH' && c.path === `/agents/${agent_id}`);
+  expect(patch.json.platform_settings).toEqual(settings);
+  expect(Object.keys(settings).sort()).toEqual(['auth', 'call_limits', 'overrides', 'widget_config']);
+});
+
+test.each([
+  ['signed_url_required', s => { s.auth.enable_auth = false; }],
+  ['signed_url_required', s => { delete s.auth; }],
+  ['daily_limit_100', s => { s.call_limits.daily_limit = 100000; }],
+  ['concurrency_limit_5', s => { s.call_limits.agent_concurrency_limit = -1; }],
+  ['bursting_off', s => { delete s.call_limits.bursting_enabled; }],
+])('the read-back catches a missing protection: %s', async (check, breakIt) => {
+  const el = fakeElevenLabs();
+  const { agent_id, checks } = await ensureTestAgent({ key: 'k', secret: SECRET, fetchImpl: el.fetchImpl });
+  expect(checks[check]).toBe(true);
+  const agent = JSON.parse(JSON.stringify(el.agents.get(agent_id)));
+  breakIt(agent.platform_settings);
+  const report = checkTestAgent(agent, [...el.tools.values()]);
+  expect(report.checks[check]).toBe(false);
+  expect(report.ok).toBe(false);
+});
+
 test('a secret the webhook would refuse is refused before anything is created', async () => {
   const el = fakeElevenLabs();
   expect(usableSecret('short')).toBe(false);

@@ -22,6 +22,9 @@ const { productionBaseUrl } = require('./elevenlabs-tool-sync');
 const BASE = 'https://api.elevenlabs.io/v1/convai';
 const TEST_AGENT_NAME = 'Seatable — teste';
 const MAX_CALL_SECONDS = 180;
+// Held by ElevenLabs itself, whatever happens to our own counters. The daily
+// limit equals demo_voice_test_global (rate-limit.js).
+const CALL_LIMITS = { daily_limit: 100, agent_concurrency_limit: 5, bursting_enabled: false };
 const DEFAULT_VOICE_ID = '21m00Tcm4TlvDq8ikWAM';
 // Exactly what the webhook's test branch accepts (elevenlabs-webhook.js).
 const TEST_TOOL_NAMES = ['get_current_datetime', 'check_availability', 'create_reservation', 'get_wait_time'];
@@ -85,6 +88,9 @@ function testAgentConfig(toolIds) {
       asr: { ...AGENT_ASR },
     },
     platform_settings: {
+      // Without this, the agent id alone starts a call and skips our limits.
+      auth: { enable_auth: true },
+      call_limits: { ...CALL_LIMITS },
       overrides: {
         conversation_config_override: {
           agent: { prompt: { prompt: true }, first_message: true, language: true },
@@ -115,6 +121,7 @@ function checkTestAgent(agent, tools) {
   const prompt = agent?.conversation_config?.agent?.prompt || {};
   const builtIn = Object.entries(prompt.built_in_tools || {}).filter(([, tool]) => tool).map(([name]) => name);
   const overrides = agent?.platform_settings?.overrides?.conversation_config_override?.agent || {};
+  const limits = agent?.platform_settings?.call_limits || {};
   const names = tools.map(tool => tool?.tool_config?.name).sort();
   const headersOk = tools.every(tool => {
     const headers = tool?.tool_config?.api_schema?.request_headers || {};
@@ -129,6 +136,10 @@ function checkTestAgent(agent, tools) {
     overrides_enabled: overrides.prompt?.prompt === true && overrides.first_message === true && overrides.language === true,
     four_test_tools: JSON.stringify(names) === JSON.stringify([...TEST_TOOL_NAMES].sort()),
     tool_headers: headersOk,
+    signed_url_required: agent?.platform_settings?.auth?.enable_auth === true,
+    daily_limit_100: limits.daily_limit === CALL_LIMITS.daily_limit,
+    concurrency_limit_5: limits.agent_concurrency_limit === CALL_LIMITS.agent_concurrency_limit,
+    bursting_off: limits.bursting_enabled === false,
   };
   return { ok: Object.values(checks).every(Boolean), checks, built_in_tools: builtIn, tools: names };
 }
