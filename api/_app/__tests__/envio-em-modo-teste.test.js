@@ -181,6 +181,7 @@ const ALLOW = {
   'stripe-webhook.js': 'receipts and trial mail to the paying account owner, triggered by Stripe; a test restaurant has no subscription',
   'demo/index.js': 'welcome e-mail to the person who created the demo',
   'contact.js': 'contact form alert to the Seatable team',
+  'resend-inbound.js': 'forwards mail received at hello@ to the platform owner (HELLO_FORWARD_TO); the recipient never comes from the message',
   // --- demo and prospecting
   '_crons/demo-nurture.js': 'sales nurture to the demo creator about the demo itself, not a message the restaurant sends to a guest',
   'demo-send-whatsapp.js': 'the one first test template to the number the demo visitor typed',
