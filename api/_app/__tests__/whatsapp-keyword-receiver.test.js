@@ -27,6 +27,14 @@ test('HELP and STOP use the verified adapter sender, not the default Meta accoun
   expect(mockReport).not.toHaveBeenCalled();
 });
 
+// The lead's code is read before the keywords (message-processor.js, step 6).
+test.each(['0000', '1234', '2030', '4821'])('four digits (%s) are never a keyword, so never an opt-out', async (text) => {
+  const sendText = jest.fn();
+  expect(await handleKeyword(text, from, session, { provider: 'meta', receiver: '22222222222', sendText })).toBe(false);
+  expect(sendText).not.toHaveBeenCalled();
+  expect(require('../_services/campaignService').handleOptOut).not.toHaveBeenCalledWith(expect.anything(), text);
+});
+
 test('PDF report uses the verified Meta receiver and never the default number', async () => {
   const sendText = jest.fn(async () => ({ entregue: true }));
   const beforeReportSend = jest.fn(async () => {});

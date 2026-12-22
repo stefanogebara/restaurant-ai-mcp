@@ -73,21 +73,23 @@ const KEEP_REPLY = {
   en: 'Done, code confirmed. The account that showed this code can now keep the restaurant.',
 };
 
+const inLanguage = (reply, language) => reply[String(language || 'pt').toLowerCase().slice(0, 2)] || reply.pt;
+
 /**
- * The fixed answer to a code of the demo page, in the test restaurant's language. A demo is
+ * The fixed answer to the first code of the demo page, in the test restaurant's language. A demo is
  * not in the active registry, so the language comes from its own row.
  */
-async function codeReply(restaurantId, reply) {
-  let language = 'pt';
+async function testPhoneReply(restaurantId) {
+  let language = null;
   try {
     const { supabaseAdmin } = require('../supabase');
     const { data } = await supabaseAdmin.schema('restaurant').from('restaurant_config')
       .select('agent_language').eq('id', restaurantId).maybeSingle();
-    if (data?.agent_language) language = data.agent_language.toLowerCase();
+    language = data?.agent_language;
   } catch {
     logger.warn('test restaurant language unavailable; answering in Portuguese');
   }
-  return reply[language.slice(0, 2)] || reply.pt;
+  return inLanguage(TEST_PHONE_REPLY, language);
 }
 
 /**
@@ -271,6 +273,28 @@ async function processMessage(adapter, msg, options = {}) {
     const sent = await enviarComGuarda(adapter, from, preprocessReply, 'media_reply', receiverContext, sendAttempt);
     return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
       skipped: sent.entregue ? 'media_reply' : 'media_reply_failed' };
+  }
+
+  // 6. The code by which a lead says which account may keep a preview. Before the
+  // session and the routing on purpose: the lead may have no conversation, an old
+  // one or one with another restaurant, and this message must not change it. Four
+  // digits are never a keyword, so an opt-out is not affected. The saved answer
+  // carries no restaurant, so a repeated delivery replays it from any conversation.
+  if (VERIFYING_PROVIDERS.includes(providerName)) {
+    const kept = await confirmKeepOnReply(from, text);
+    if (kept) {
+      try {
+        const sent = await enviarComGuarda(adapter, from, inLanguage(KEEP_REPLY, kept.language),
+          'codigo_conta', receiverContext, sendAttempt);
+        return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
+          skipped: sent.entregue ? 'keep_confirmed' : 'keep_reply_failed' };
+      } catch (err) {
+        // The code is spent and the page already shows the confirmation. A retry
+        // would find no code and send the picker, so none is asked for.
+        logger.error(`[${providerName}] Keep answer could not be reserved:`, err.message);
+        return { handled: false, retryable: false, skipped: 'keep_reply_failed' };
+      }
+    }
   }
 
   // (Keyword handling moved below session mgmt — keywords like RELATORIO and
@@ -517,20 +541,16 @@ async function processMessage(adapter, msg, options = {}) {
   }
 
   // In a test restaurant, a phone becomes the visitor's only by sending the code
-  // the demo page shows. In a preview, a second code from that phone says which
-  // account may keep the restaurant. After the keyword step on purpose: an opt-out (STOP,
+  // the demo page shows. After the keyword step on purpose: an opt-out (STOP,
   // PARAR, UNSUBSCRIBE) returns above. Only real WhatsApp providers count.
   // Never throws; a failure is logged inside without the phone, and the message
   // then goes on as a normal one.
-  if (sendAttempt.restaurantId && VERIFYING_PROVIDERS.includes(providerName)) {
-    const verified = (await verifyTestPhoneOnReply(sendAttempt.restaurantId, from, text)) === 'verified';
-    if (verified || (await confirmKeepOnReply(sendAttempt.restaurantId, from, text)) === 'confirmed') {
-      const sent = await enviarComGuarda(adapter, from,
-        await codeReply(sendAttempt.restaurantId, verified ? TEST_PHONE_REPLY : KEEP_REPLY),
-        'codigo_teste', receiverContext, sendAttempt);
-      return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
-        skipped: !sent.entregue ? 'test_phone_reply_failed' : verified ? 'test_phone_verified' : 'keep_confirmed' };
-    }
+  if (sendAttempt.restaurantId && VERIFYING_PROVIDERS.includes(providerName) &&
+      (await verifyTestPhoneOnReply(sendAttempt.restaurantId, from, text)) === 'verified') {
+    const sent = await enviarComGuarda(adapter, from, await testPhoneReply(sendAttempt.restaurantId),
+      'codigo_teste', receiverContext, sendAttempt);
+    return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
+      skipped: sent.entregue ? 'test_phone_verified' : 'test_phone_reply_failed' };
   }
 
   // 8d. Feedback e pesquisa — DEPOIS do roteamento (bug #66).

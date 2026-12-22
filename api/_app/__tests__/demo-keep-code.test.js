@@ -45,7 +45,12 @@ jest.mock('../_lib/supabase', () => {
         if (name === 'rows' && hook) { mockDb.afterRead = null; await hook(); }
         return { data: data?.[0] ?? null, error };
       },
-      then: (resolve, reject) => Promise.resolve().then(run).then(resolve, reject),
+      then: (resolve, reject) => Promise.resolve().then(async () => {
+        const result = run();
+        const hook = mockDb.afterRead;
+        if (!values && hook) { mockDb.afterRead = null; await hook(); }
+        return result;
+      }).then(resolve, reject),
     };
     return chain;
   };
@@ -108,7 +113,7 @@ const check = async (owner) => (await ask(owner, { check: true })).body;
 const keep = (owner) => call(promote, owner, {
   restaurant_name: 'Cantina', phone_number: '+5511999990000', email: 'oi@cantina.com', city: 'São Paulo', country: 'Brazil',
 });
-const leadSends = (code, phone = LEAD, id = ID) => confirmKeepOnReply(id, phone, code);
+const leadSends = async (code, phone = LEAD) => ((await confirmKeepOnReply(phone, code)) ? 'confirmed' : 'not_a_code');
 const row = () => mockDb.rows[0];
 
 beforeEach(() => {
@@ -185,15 +190,16 @@ describe('the answer of the lead', () => {
   test('spaces around and between the digits, and a sender without the ninth digit, still count', async () => {
     expect(await leadSends(` ${code.slice(0, 2)} ${code.slice(2)} `, '551187654321')).toBe('confirmed');
   });
-  test.each(['quem é?', '', undefined, null, '12345'])('not four digits (%p): no database read', async (text) => {
+  test.each(['quem é?', 'STOP', 'PARAR', '', undefined, null, '12345', '20:30'])('not four digits (%p): no database read', async (text) => {
     mockDb.error = () => { throw new Error('read'); };
     await nothing(leadSends(text));
     expect(mockLogs).toEqual([]);
   });
   test('from another phone', () => nothing(leadSends(code, '5511911112222')));
-  test('from a session without this demo', async () => {
-    await nothing(leadSends(code, LEAD, null));
-    await nothing(leadSends(code, LEAD, EXISTING.id));
+  test('no sender', () => nothing(leadSends(code, null)));
+  test('the language of the restaurant comes back for the answer', async () => {
+    row().agent_language = 'es-ES';
+    expect(await confirmKeepOnReply(LEAD, code)).toEqual({ language: 'es-ES' });
   });
   test('four other digits', () => nothing(leadSends(code === '1111' ? '2222' : '1111')));
   test('the same code twice: the second time does nothing', async () => {
@@ -221,11 +227,16 @@ describe('the answer of the lead', () => {
     expect(await leadSends(code)).toBe('not_a_code');
     expect(row()).toMatchObject({ demo_keep_confirmed_at: change.demo_keep_confirmed_at ?? null });
   });
-  test('two previews with the same code do not mix', async () => {
-    const other = preview({ id: EXISTING.id, demo_token: 'x', demo_keep_owner: B, demo_keep_code: code });
-    mockDb.rows.push(other);
+  test('two previews with the same code and different phones: only the one of the sender', async () => {
+    const other = preview({ id: EXISTING.id, demo_token: 'x', demo_keep_owner: B, demo_keep_code: code, demo_test_phone: '5511911112222' });
+    mockDb.rows.unshift(other);
     expect(await leadSends(code)).toBe('confirmed');
     expect(other).toMatchObject({ demo_keep_code: code, demo_keep_confirmed_at: null });
+    expect(mockDb.rows[1].demo_keep_confirmed_at).toEqual(expect.any(String));
+  });
+  test('two previews with the same code and the same phone: nobody knows which, so nothing', async () => {
+    mockDb.rows.push(preview({ id: EXISTING.id, demo_token: 'x', demo_keep_owner: B, demo_keep_code: code, demo_test_phone: '551187654321' }));
+    await nothing(leadSends(code));
   });
   test('a database error, in the read or in the write: nothing, and no code in the log', async () => {
     mockDb.error = (name) => name === 'rows';

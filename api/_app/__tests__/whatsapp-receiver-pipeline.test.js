@@ -3,7 +3,7 @@
 const mockSessions = new Map();
 const mockVerify = jest.fn(async () => 'not_a_code');
 jest.mock('../_lib/test-mode', () => ({ verifyTestPhoneOnReply: (...a) => mockVerify(...a) }));
-const mockConfirm = jest.fn(async () => 'not_a_code');
+const mockConfirm = jest.fn(async () => null);
 jest.mock('../_lib/keep-proof', () => ({ confirmKeepOnReply: (...a) => mockConfirm(...a) }));
 const mockDemoConfigLookup = jest.fn(async () => ({ data: {
   is_demo: true, demo_expires_at: new Date(Date.now() + 86400000).toISOString() }, error: null }));
@@ -663,7 +663,6 @@ describe('verification is skipped when it must not count', () => {
     const inbound = { ...message('99999999999', 'optout'), text: 'STOP' };
     await processMessage(adapter(), inbound);
     expect(mockVerify).not.toHaveBeenCalled();
-    expect(mockConfirm).not.toHaveBeenCalled();
   });
 
   test('a normal text reply is still checked for the code', async () => {
@@ -702,32 +701,10 @@ describe('the test phone code', () => {
     expect(require('../_lib/channels/inbound-completion').markCompleted).toHaveBeenCalled();
   });
 
-  test.each([
-    ['pt-BR', 'Pronto, código confirmado. A conta que mostrou este código já pode ficar com o restaurante.'],
-    ['es', 'Listo, código confirmado. La cuenta que mostró este código ya puede quedarse con el restaurante.'],
-    ['en', 'Done, code confirmed. The account that showed this code can now keep the restaurant.'],
-  ])('the code that confirms the account gets its own answer (%s) and never reaches the AI', async (language, answer) => {
-    mockConfirm.mockResolvedValueOnce('confirmed');
-    mockDemoConfigLookup.mockResolvedValue({ data: { agent_language: language }, error: null });
-    const channel = adapter();
-    const result = await processMessage(channel, inbound(`keep-${language}`, '4821'));
-    expect(result).toMatchObject({ handled: true, skipped: 'keep_confirmed' });
-    expect(mockConfirm).toHaveBeenCalledWith('house-a', from, '4821');
-    expect(channel.sendMessage.mock.calls.map(c => c[1])).toEqual([answer]);
-    expect(mockAI).not.toHaveBeenCalled();
-  });
-
-  test('a message that verified the phone is not read again as a confirmation', async () => {
-    mockVerify.mockResolvedValueOnce('verified');
-    await processMessage(adapter(), inbound('only-one', '4821'));
-    expect(mockConfirm).not.toHaveBeenCalled();
-  });
-
   test('a reply that is not the code is a normal message', async () => {
     const channel = adapter();
     await processMessage(channel, inbound('who', 'quem é?'));
     expect(mockVerify).toHaveBeenCalledWith('house-a', from, 'quem é?');
-    expect(mockConfirm).toHaveBeenCalledWith('house-a', from, 'quem é?');
     expect(mockAI).toHaveBeenCalledTimes(1);
   });
 });

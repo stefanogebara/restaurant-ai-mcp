@@ -24,7 +24,7 @@ const { samePhone } = require('./test-mode');
 
 const logger = createSecureLogger('KeepProof');
 
-const KEEP_COLUMNS = 'id, scraped_data, email, demo_contact_email, demo_test_phone, demo_test_phone_verified_at, demo_test_code, demo_keep_owner, demo_keep_code, demo_keep_confirmed_at';
+const KEEP_COLUMNS = 'id, agent_language, scraped_data, email, demo_contact_email, demo_test_phone, demo_test_phone_verified_at, demo_test_code, demo_keep_owner, demo_keep_code, demo_keep_confirmed_at';
 const configTable = () => supabaseAdmin.schema('restaurant').from('restaurant_config');
 
 // `column` is 'demo_token' or 'id'. Only a test restaurant is found. Throws on a database error.
@@ -73,25 +73,32 @@ async function codeFor(row, owner) {
 }
 
 /**
- * The lead's message, in a session the message processor bound to THIS demo.
- * 'confirmed' once; anything else, an error too, is a normal message.
+ * The lead's message, found by its sender and never by the open conversation: the
+ * proof is the number a real provider reports, plus the code. Returns the language
+ * of the restaurant once, when the code confirms an account. Null for anything
+ * else, an error too: that is a normal message.
  */
-async function confirmKeepOnReply(restaurantId, sender, text) {
+async function confirmKeepOnReply(sender, text) {
   const code = typeof text === 'string' ? text.replace(/\s/g, '') : '';
-  if (!/^\d{4}$/.test(code) || !restaurantId || !sender) return 'not_a_code';
+  if (!/^\d{4}$/.test(code) || !sender) return null;
   try {
-    const row = await readKeepRow('id', restaurantId);
-    if (!row?.demo_keep_owner || row.demo_keep_code !== code || row.demo_keep_confirmed_at) return 'not_a_code';
-    // canKeep: the stored phone is verified and is the lead's. The sender must be that phone.
-    if (!samePhone(row.demo_test_phone, sender) || !(await canKeep(row)).allowed) return 'not_a_code';
+    const { data: rows, error: readError } = await configTable().select(KEEP_COLUMNS)
+      .eq('is_demo', true).eq('demo_keep_code', code).is('demo_keep_confirmed_at', null);
+    if (readError) throw new Error('keep code read failed');
+    const mine = (rows || []).filter((row) => samePhone(row.demo_test_phone, sender));
+    // Two previews of one phone with the same code: the message does not say which.
+    if (mine.length !== 1) return null;
+    const [row] = mine;
+    // canKeep: the stored phone, which is the sender's, is verified and is the lead's.
+    if (!row.demo_keep_owner || !(await canKeep(row)).allowed) return null;
     const { data, error } = await updateAsRead(row, {
       demo_keep_confirmed_at: new Date().toISOString(), demo_keep_code: null,
     }).is('demo_keep_confirmed_at', null).select('id');
     if (error) throw new Error('keep confirmation write failed');
-    return data?.length ? 'confirmed' : 'not_a_code';
+    return data?.length ? { language: row.agent_language || null } : null;
   } catch (err) {
     logger.warn('keep code could not be checked on reply');
-    return 'not_a_code';
+    return null;
   }
 }
 
