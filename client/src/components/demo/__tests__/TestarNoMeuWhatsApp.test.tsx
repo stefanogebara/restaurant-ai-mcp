@@ -199,6 +199,9 @@ describe('o código que prova que o telefone é do visitante', () => {
 
     const codigo = screen.getByText('4821');
     expect(codigo).toHaveClass('select-all');
+    // Gravação de sessão: PostHog bloqueia por classe, Sentry mascara por atributo.
+    expect(codigo).toHaveClass('ph-no-capture');
+    expect(codigo).toHaveAttribute('data-sentry-mask');
     expect(codigo.closest('p')?.textContent).toBe(frase);
   });
 
@@ -212,5 +215,55 @@ describe('o código que prova que o telefone é do visitante', () => {
     responder({ can_reply: false, verified: false, code: '4821' });
     await pedir('pt-BR');
     expect(screen.queryByText(/código/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('uma instrução de cada vez', () => {
+  const responder = (ok: boolean, body: Record<string, unknown>) =>
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      Promise.resolve({ ok, status: ok ? 200 : 429, json: () => Promise.resolve(body) } as Response));
+
+  const pedir = async (lang: string) => {
+    const view = render(<TestarNoMeuWhatsApp demoToken="tok-secreto" restaurantName="Casa" lang={lang} />);
+    await userEvent.type(screen.getByRole('textbox'), '5511999998888');
+    await userEvent.click(screen.getByRole('button'));
+    return view;
+  };
+
+  it.each([
+    ['pt-BR', /depois do código, escreva/i],
+    ['en', /after the code, write/i],
+    ['es', /después del código, escribe/i],
+  ])('%s: primeiro o código, depois o exemplo de reserva', async (lang, exemplo) => {
+    responder(true, { success: true, data: { can_reply: true, verified: false, code: '4821' } });
+    const { container } = await pedir(lang);
+
+    const depois = await screen.findByText(exemplo);
+    expect(screen.getByText('4821').compareDocumentPosition(depois) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.textContent).not.toContain('—');
+  });
+
+  it('telefone verificado vê só o exemplo', async () => {
+    responder(true, { success: true, data: { can_reply: true, verified: true } });
+    await pedir('pt-BR');
+    expect(await screen.findByText(/responda por lá/i)).toBeInTheDocument();
+    expect(screen.queryByText(/código/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['pt-BR', 'A mensagem já foi enviada. Responda a ela no WhatsApp com o código 4821'],
+    ['en', 'The message was already sent. Reply to it on WhatsApp with the code 4821'],
+    ['es', 'El mensaje ya se envió. Respóndelo en WhatsApp con el código 4821'],
+  ])('%s: número em espera com código mostra a mesma caixa', async (lang, frase) => {
+    responder(false, { success: false, code: 'PHONE_COOLDOWN', error: 'Aguarde.', retryAfter: 900, data: { code: '4821' } });
+    await pedir(lang);
+
+    const codigo = await screen.findByText('4821');
+    expect(codigo.closest('p')?.textContent).toBe(frase);
+    expect(codigo).toHaveClass('ph-no-capture');
+    expect(codigo).toHaveAttribute('data-sentry-mask');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    // Nada foi enviado agora: a frase de "encaminhada" seria falsa.
+    expect(screen.queryByText(/encaminhada|submitted|aceptada|Aguarde/i)).not.toBeInTheDocument();
   });
 });

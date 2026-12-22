@@ -46,6 +46,8 @@ const COPY = {
     requested: 'Mensagem encaminhada. Confira seu WhatsApp em alguns instantes.',
     canReply: 'Se ela chegar, responda por lá: "quero mesa pra 4 sexta" — a IA do seu restaurante atende com seus horários e mesas.',
     replyWithCode: 'Responda no WhatsApp com o código',
+    alreadySent: 'A mensagem já foi enviada. Responda a ela no WhatsApp com o código',
+    afterCode: 'Depois do código, escreva por exemplo "quero mesa pra 4 sexta": a IA do seu restaurante atende com seus horários e mesas.',
     cannotReply: 'Ela vem do número da plataforma. É assim que seu cliente receberá as mensagens.',
     oneMessage: 'Uma mensagem só, do número da plataforma.',
     sendFailed: 'Não conseguimos enviar agora.',
@@ -61,6 +63,8 @@ const COPY = {
     requested: 'Message submitted. Check your WhatsApp in a moment.',
     canReply: 'If it arrives, reply: "table for 4 on Friday" — your restaurant’s AI answers with your hours and tables.',
     replyWithCode: 'Reply on WhatsApp with the code',
+    alreadySent: 'The message was already sent. Reply to it on WhatsApp with the code',
+    afterCode: 'After the code, write for example "table for 4 on Friday": your restaurant’s AI answers with your hours and tables.',
     cannotReply: 'It comes from the platform number. This is how your guest will receive messages.',
     oneMessage: 'One message, from the platform number.',
     sendFailed: 'We could not send it right now.',
@@ -76,6 +80,8 @@ const COPY = {
     requested: 'Solicitud de envío aceptada. Revisa tu WhatsApp en unos instantes.',
     canReply: 'Si llega, responde: «mesa para 4 el viernes» — la IA de tu restaurante atenderá con tus horarios y mesas.',
     replyWithCode: 'Responde en WhatsApp con el código',
+    alreadySent: 'El mensaje ya se envió. Respóndelo en WhatsApp con el código',
+    afterCode: 'Después del código, escribe por ejemplo «mesa para 4 el viernes»: la IA de tu restaurante atenderá con tus horarios y mesas.',
     cannotReply: 'Llega desde el número de la plataforma. Así recibirán los mensajes tus clientes.',
     oneMessage: 'Un solo mensaje, desde el número de la plataforma.',
     sendFailed: 'No pudimos enviarlo ahora.',
@@ -119,6 +125,8 @@ export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restauran
   const [recado, setRecado] = useState<string | null>(null);
   const [podeResponder, setPodeResponder] = useState(false);
   const [codigo, setCodigo] = useState<string | null>(null);
+  /** Número em espera: nada foi enviado agora, só o código voltou. */
+  const [jaEnviado, setJaEnviado] = useState(false);
 
   const language = lang?.toLowerCase().startsWith('es') ? 'es' : lang?.toLowerCase().startsWith('en') ? 'en' : 'pt';
   const copy = COPY[language];
@@ -138,6 +146,16 @@ export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restauran
         body: JSON.stringify({ phone: digitos, token: demoToken, restaurant_id: restaurantId, restaurant_name: restaurantName }),
       });
       const j = await r.json().catch(() => null);
+
+      // Número em espera, neste mesmo demo: o servidor refez o vínculo e
+      // devolveu o código (a página foi recarregada, por exemplo).
+      if (j?.code === 'PHONE_COOLDOWN' && j.data?.code) {
+        setPodeResponder(true);
+        setCodigo(j.data.code);
+        setJaEnviado(true);
+        setEstado('enviado');
+        return;
+      }
 
       if (!r.ok || !j?.success) {
         // A mensagem do servidor é específica (cooldown, teto, provedor fora) e
@@ -164,17 +182,26 @@ export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restauran
   if (estado === 'enviado') {
     return (
       <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
-        <p className="text-sm font-medium text-emerald-900">
-          {copy.requested}
-        </p>
+        {!jaEnviado && (
+          <p className="text-sm font-medium text-emerald-900">
+            {copy.requested}
+          </p>
+        )}
         {podeResponder && codigo && (
           <p className="mt-2 text-sm text-emerald-900">
-            {copy.replyWithCode}{' '}
-            <span className="block select-all font-mono text-3xl font-semibold tracking-[0.25em]">{codigo}</span>
+            {jaEnviado ? copy.alreadySent : copy.replyWithCode}{' '}
+            {/* Fora das gravações de sessão e do autocapture: ph-no-capture
+                (PostHog), data-sentry-mask (Sentry). */}
+            <span
+              data-sentry-mask
+              className="ph-no-capture block select-all font-mono text-3xl font-semibold tracking-[0.25em]"
+            >
+              {codigo}
+            </span>
           </p>
         )}
         <p className="mt-1 text-xs text-emerald-800">
-          {podeResponder ? copy.canReply : copy.cannotReply}
+          {!podeResponder ? copy.cannotReply : codigo ? copy.afterCode : copy.canReply}
         </p>
       </div>
     );

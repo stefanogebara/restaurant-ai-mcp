@@ -24,13 +24,12 @@
  * envio só acontece DEPOIS de todos. Ordem deliberada: as checagens baratas
  * vêm antes da chamada paga.
  *
- * ── LIMITE HONESTO DO ESCOPO: isto ENVIA, mas não conversa. Se o dono
- * responder, a resposta cai no pipeline normal e NÃO encontra o restaurante do
- * demo — demos vivem em `restaurant_config.is_demo`, enquanto o roteamento usa
- * o `restaurant_registry` (outro projeto Supabase). Fazer o diálogo funcionar
- * exige roteamento de demo no message-processor, que é trabalho à parte. A
- * mensagem foi escrita para NÃO convidar resposta, justamente para não prometer
- * o que ainda não existe.
+ * ── A RESPOSTA É ATENDIDA: depois do envio, o telefone é ligado ao demo
+ * (`demo-whatsapp-link`), e a IA do demo conversa com quem responder. O vínculo
+ * é recusado para número de cliente real, e aí `can_reply` vem false. O telefone
+ * só vira o do visitante quando manda, de lá, o código de quatro dígitos que a
+ * página mostra. Com o número em espera, o mesmo demo recebe o código de volta
+ * e o vínculo é refeito (a sessão expira em 30 minutos), sem novo envio.
  */
 
 const crypto = require('crypto');
@@ -69,6 +68,35 @@ function mascarar(telefone) {
   return `${telefone.slice(0, 4)}****${telefone.slice(-2)}`;
 }
 
+/** Liga o telefone à IA do demo. Nunca lança: falhar aqui não desfaz o envio. */
+async function ligarAoDemo(demo, telefone, nome) {
+  const r = await vincularTelefoneAoDemo({
+    telefone,
+    demoId: demo.id,
+    nome,
+    idioma: demo.agent_language || 'pt-BR',
+  }).catch((err) => {
+    logger.error('Vínculo com o demo lançou — sem diálogo de volta', {
+      erro: err?.message || String(err),
+    });
+    return { vinculado: false, motivo: 'excecao' };
+  });
+  return r.vinculado;
+}
+
+/**
+ * Página recarregada com o número em espera: o código volta apenas quando este é
+ * o telefone, ainda não verificado, que ESTE demo já guarda, e o vínculo pôde
+ * ser refeito. Para qualquer outro número devolve null, e a resposta não diz se
+ * ele já foi usado em algum lugar.
+ */
+async function retomarTeste(demo, telefone) {
+  if (!demo.demo_test_code || demo.demo_test_phone_verified_at) return null;
+  if (!samePhone(demo.demo_test_phone, telefone)) return null;
+  const ligado = await ligarAoDemo(demo, telefone, demo.restaurant_name || 'seu restaurante');
+  return ligado ? demo.demo_test_code : null;
+}
+
 module.exports = async function handler(req, res) {
   setInternalCors(req, res);
   if (req.method === 'OPTIONS') return res.status(200).end();
@@ -104,7 +132,7 @@ module.exports = async function handler(req, res) {
     const { data, error } = await supabaseAdmin
       .schema('restaurant')
       .from('restaurant_config')
-      .select('id, restaurant_name, agent_language, demo_expires_at, demo_test_phone, demo_test_phone_verified_at')
+      .select('id, restaurant_name, agent_language, demo_expires_at, demo_test_phone, demo_test_phone_verified_at, demo_test_code')
       .eq('demo_token', token)
       .eq('is_demo', true)
       .maybeSingle();
@@ -125,11 +153,13 @@ module.exports = async function handler(req, res) {
   if (!porNumero.allowed) {
     // Não revela se o número já foi usado por OUTRA pessoa: isso transformaria
     // o endpoint num oráculo de "este telefone já testou o produto?".
+    const codigoGuardado = await retomarTeste(demo, telefone);
     return res.status(429).json({
       success: false,
       code: 'PHONE_COOLDOWN',
       error: porNumero.message,
       retryAfter: porNumero.resetSeconds,
+      ...(codigoGuardado ? { data: { code: codigoGuardado } } : {}),
     });
   }
 
@@ -296,18 +326,7 @@ module.exports = async function handler(req, res) {
   //      não terá diálogo de volta. Falhar aqui não pode desfazer o envio. ──
   let dialogo = false;
   if (restaurante_do_demo) {
-    const r = await vincularTelefoneAoDemo({
-      telefone,
-      demoId: restaurante_do_demo.id,
-      nome,
-      idioma,
-    }).catch((err) => {
-      logger.error('Vínculo com o demo lançou — teste enviado, mas sem diálogo de volta', {
-        erro: err?.message || String(err),
-      });
-      return { vinculado: false, motivo: 'excecao' };
-    });
-    dialogo = r.vinculado;
+    dialogo = await ligarAoDemo(restaurante_do_demo, telefone, nome);
   }
 
   return res.status(200).json({
@@ -321,8 +340,9 @@ module.exports = async function handler(req, res) {
       restaurant_name: nome,
       // A UI usa isto para decidir se CONVIDA o dono a responder. Prometer
       // conversa quando o vínculo falhou seria a pior decepção possível: ele
-      // responde animado e ninguém atende.
-      can_reply: dialogo,
+      // responde animado e ninguém atende. Sem telefone gravado (sem código e
+      // sem verificação) a resposta não prova nada: também não se convida.
+      can_reply: dialogo && (verificado || Boolean(codigo)),
     },
   });
 };

@@ -30,6 +30,11 @@ jest.mock('../_lib/whatsapp-meta-templates', () => ({
   isTemplateTranslationMissing: (r) => /132001/.test(String(r?.error || '')),
 }));
 
+jest.mock('../_lib/demo-whatsapp-link', () => ({
+  vincularTelefoneAoDemo: (...a) => mockVincular(...a),
+}));
+
+const mockVincular = jest.fn();
 const TOKEN = 'aaaaaaaa-1111-4111-8111-111111111111';
 const mockLogger = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const mockCheckRateLimit = jest.fn();
@@ -89,6 +94,7 @@ beforeEach(() => {
   mockFreshRow = null;
   mockReads = 0;
   mockQuery.data = [{ id: 'demo-1' }];
+  mockVincular.mockResolvedValue({ vinculado: true });
   mockDemoRow = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR' };
   mockCheckRateLimit.mockResolvedValue(LIBERADO);
   mockConfigurado.mockReturnValue(true);
@@ -351,6 +357,24 @@ describe('telefone do teste: só vale depois que responde', () => {
     expect(res.body.data).not.toHaveProperty('code');
   });
 
+  test('se o telefone não foi gravado, a página não promete conversa', async () => {
+    mockQuery.data = [];
+    const res = await enviar('5511999998888');
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.can_reply).toBe(false);
+  });
+
+  test('um código NOVO também não vai no log nem na mensagem', async () => {
+    const crypto = require('crypto');
+    const sorteio = jest.spyOn(crypto, 'randomInt').mockReturnValue(7319);
+    const res = await enviar('5511999998888');
+    sorteio.mockRestore();
+    expect(res.body.data.code).toBe('7319');
+    expect(res.body.data.can_reply).toBe(true);
+    expect(JSON.stringify(Object.values(mockLogger).map(f => f.mock.calls))).not.toContain('7319');
+    expect(JSON.stringify(mockSendTemplate.mock.calls)).not.toContain('7319');
+  });
+
   test('o código não vai no log nem na mensagem de WhatsApp', async () => {
     mockDemoRow = { ...mockDemoRow, demo_test_phone: '5511999998888', demo_test_phone_verified_at: null,
       demo_test_code: '7319' };
@@ -420,5 +444,51 @@ describe('o demo vem do token secreto', () => {
     await handler({ method: 'POST', body: { ...BODY, restaurant_id: 'demo-1', token: TOKEN } }, b);
     expect(b.statusCode).toBe(200);
     expect(mockSendTemplate).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('número em espera: o código volta só para quem já o tinha neste demo', () => {
+  const guardado = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR',
+    demo_test_phone: '5511999998888', demo_test_phone_verified_at: null, demo_test_code: '0042' };
+  const comoHoje = { success: false, code: 'PHONE_COOLDOWN', error: 'já enviamos', retryAfter: 3600 };
+  const pedir = async (phone = '5511999998888') => {
+    mockCheckRateLimit.mockResolvedValueOnce(BLOQUEADO('já enviamos'));
+    const res = fakeRes();
+    await handler({ method: 'POST', body: { phone, token: TOKEN } }, res);
+    expect(res.statusCode).toBe(429);
+    expect(mockSendTemplate).not.toHaveBeenCalled();
+    expect(mockUpdates).toHaveLength(0);
+    return res;
+  };
+
+  test('devolve o código guardado, liga a sessão de novo e não envia nada', async () => {
+    mockDemoRow = guardado;
+    const res = await pedir();
+    expect(res.body).toEqual({ ...comoHoje, data: { code: '0042' } });
+    expect(mockVincular).toHaveBeenCalledWith({ telefone: '5511999998888', demoId: 'demo-1',
+      nome: 'Mocotó', idioma: 'pt-BR' });
+    expect(JSON.stringify(Object.values(mockLogger).map(f => f.mock.calls))).not.toContain('0042');
+  });
+
+  test.each([
+    ['outro número', guardado, '5521988887777'],
+    ['demo sem telefone', { ...guardado, demo_test_phone: null }, undefined],
+    ['telefone já verificado', { ...guardado, demo_test_phone_verified_at: '2026-12-20T10:00:00Z' }, undefined],
+    ['sem código guardado', { ...guardado, demo_test_code: null }, undefined],
+  ])('%s: a resposta é a de hoje e nada é ligado', async (_r, linha, phone) => {
+    mockDemoRow = linha;
+    const res = await pedir(phone);
+    expect(res.body).toEqual(comoHoje);
+    expect(mockVincular).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['o vínculo é recusado (cliente real)', () => mockVincular.mockResolvedValue({ vinculado: false, motivo: 'telefone_de_cliente_ativo' })],
+    ['o vínculo falha', () => mockVincular.mockRejectedValue(new Error('boom'))],
+  ])('%s: nenhum código', async (_r, preparar) => {
+    mockDemoRow = guardado;
+    preparar();
+    const res = await pedir();
+    expect(res.body).toEqual(comoHoje);
   });
 });
