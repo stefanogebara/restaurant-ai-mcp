@@ -180,3 +180,18 @@ test.each([true, false])('confirmation and proof policy reaches the model with r
   expect(prompt).toMatch(/mutation_unavailable/);
   expect(prompt).toMatch(/complete confirmation code/i);
 });
+
+test('the prompt lists the next days, so the model never works out a weekday', async () => {
+  await run('A table for Friday, please.');
+  const sent = JSON.stringify(mockCreate.mock.calls[0][0]);
+  expect(sent).toContain('- Friday = 2026-11-13');
+  expect(sent).toContain('- Monday = 2026-11-23');
+});
+
+test('a booking refused for a wrong weekday is not tried again in the same turn, and the guest hears that nothing was booked', async () => {
+  mockCreate.mockResolvedValue(tools(call('create_reservation', { date: '2026-11-15', weekday: 'friday' })));
+  mockExecute.mockResolvedValue({ success: false, reason: 'WEEKDAY_MISMATCH', error: 'x' });
+  const response = await run('Yes, book it.');
+  expect(mockExecute).toHaveBeenCalledTimes(1);
+  expect(response).toMatch(/have not booked or changed anything\. Which date/);
+});

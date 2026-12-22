@@ -12,6 +12,7 @@ const {
 const { sendTemplateMessage, sendInteractiveButtonMessage } = require('./message-sender');
 const { sendReservationConfirmationEmail } = require('../../_lib/email');
 const { guestSendAllowed, guestEmailDecision } = require('../../_lib/test-mode');
+const { WEEKDAYS, weekdayName, weekdayMismatch } = require('../../_lib/booking-weekday');
 const { writeInTest, TEST_ENDED } = require('../../_lib/booking-guard');
 const { addCustomerToQueue, checkQueuePosition } = require('./waitlist-handler');
 const handoff = require('./handoff');
@@ -93,6 +94,11 @@ const RESERVATION_TOOLS = [
             type: 'string',
             description: 'Date in YYYY-MM-DD format'
           },
+          weekday: {
+            type: 'string',
+            enum: WEEKDAYS,
+            description: 'The weekday the guest asked for or agreed to. If the guest gave only a date, the weekday of that date in the CALENDAR list.'
+          },
           time: {
             type: 'string',
             description: 'Time in HH:MM format (24-hour)'
@@ -102,7 +108,7 @@ const RESERVATION_TOOLS = [
             description: 'Number of guests'
           }
         },
-        required: ['date', 'time', 'party_size']
+        required: ['date', 'weekday', 'time', 'party_size']
       }
     }
   },
@@ -117,6 +123,11 @@ const RESERVATION_TOOLS = [
           date: {
             type: 'string',
             description: 'Date in YYYY-MM-DD format'
+          },
+          weekday: {
+            type: 'string',
+            enum: WEEKDAYS,
+            description: 'The weekday the guest asked for or agreed to. If the guest gave only a date, the weekday of that date in the CALENDAR list.'
           },
           time: {
             type: 'string',
@@ -143,7 +154,7 @@ const RESERVATION_TOOLS = [
             description: 'Any special requests or notes'
           }
         },
-        required: ['date', 'time', 'party_size', 'customer_name', 'customer_phone']
+        required: ['date', 'weekday', 'time', 'party_size', 'customer_name', 'customer_phone']
       }
     }
   },
@@ -224,6 +235,11 @@ const RESERVATION_TOOLS = [
           new_date: {
             type: 'string',
             description: 'New date in YYYY-MM-DD format (optional)'
+          },
+          new_weekday: {
+            type: 'string',
+            enum: WEEKDAYS,
+            description: 'Send it with new_date: the weekday the guest asked for or agreed to. If the guest gave only a date, the weekday of that date in the CALENDAR list.'
           },
           new_time: {
             type: 'string',
@@ -357,7 +373,7 @@ async function resolveSessionRestaurant(session) {
 /**
  * Execute a tool call
  */
-async function executeTool(toolName, toolInput, session, inboundContext = {}) {
+async function runTool(toolName, toolInput, session, inboundContext = {}) {
   logger.info(` Executing tool: ${toolName}`, toolInput);
 
   // Normalize session: if JOIN returned null but FK is set, resolve from registry
@@ -855,6 +871,7 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
           reservation_id: r.reservation_id,
           customer_name: r.customer_name,
           date: r.date,
+          weekday: weekdayName(r.date, inboundContext.language || session.restaurant.language || 'pt'),
           time: r.time,
           party_size: r.party_size,
           status: r.status
@@ -1176,6 +1193,26 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
     default:
       return { error: `Unknown tool: ${toolName}` };
   }
+}
+
+/**
+ * The one entry for the chat AI. A date whose weekday is wrong is refused before
+ * any tool runs, and every answer about a date says its true weekday.
+ */
+async function executeTool(toolName, toolInput, session, inboundContext = {}) {
+  const changes = toolName === 'modify_reservation';
+  if (!changes && toolName !== 'check_availability' && toolName !== 'create_reservation') {
+    return runTool(toolName, toolInput, session, inboundContext);
+  }
+  const date = changes ? toolInput?.new_date : toolInput?.date;
+  const mismatch = weekdayMismatch(date, changes ? toolInput?.new_weekday : toolInput?.weekday);
+  if (mismatch) {
+    logger.warn(`[TOOL] ${toolName}: weekday does not match the date`);
+    return { success: false, reason: 'WEEKDAY_MISMATCH', error: mismatch };
+  }
+  const result = await runTool(toolName, toolInput, session, inboundContext);
+  const weekday = result?.success && weekdayName(date, inboundContext.language || session?.restaurant?.language || 'pt');
+  return weekday ? { ...result, weekday } : result;
 }
 
 module.exports = {

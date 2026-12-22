@@ -9,6 +9,7 @@ const {
   getSessionByPhone,
 } = require('../../_lib/whatsapp-sessions');
 const { RESERVATION_TOOLS, executeTool, getCurrentDateTime } = require('./reservation-tools');
+const { upcomingDaysPrompt } = require('../../_lib/booking-weekday');
 const { HANDOFF_TOOL, isHandoffEnabled } = require('./handoff');
 
 // AI provider: OpenRouter (or direct Anthropic fallback)
@@ -92,6 +93,12 @@ function mutationFallback(language, mutation) {
     en: 'I could not complete this request. Please contact the restaurant team to check its result before trying again.',
     es: 'No pude completar esta solicitud. Contacta al restaurante para comprobar el resultado antes de intentarlo de nuevo.',
     pt: 'Não consegui concluir este pedido. Fale com a equipe do restaurante para conferir o resultado antes de tentar novamente.',
+  }[lang];
+  // Refused before any write (booking-weekday.js), so nothing is uncertain here.
+  if (mutation.result?.reason === 'WEEKDAY_MISMATCH') return {
+    en: 'The weekday and the date do not match, so I have not booked or changed anything. Which date would you like?',
+    es: 'El día de la semana y la fecha no coinciden, así que no reservé ni cambié nada. ¿Qué fecha prefieres?',
+    pt: 'O dia da semana e a data não batem, então não reservei nem alterei nada. Qual data você prefere?',
   }[lang];
   if (mutation?.result?.success === true && BOOKING_MUTATIONS.has(mutation.name)) {
     const confirmations = {
@@ -380,6 +387,7 @@ ANTI-HALLUCINATION (CRITICAL):
   if (timezone) {
     prompt += `\nCurrent date/time (${timezone}): ${currentDateTime.formatted}\n`;
     prompt += `Today is ${currentDateTime.dayOfWeek}, ${currentDateTime.date}\n`;
+    prompt += upcomingDaysPrompt(currentDateTime.date, lang);
   } else {
     prompt += '\nRestaurant timezone unavailable. Do not infer dates from "today" or "tomorrow"; ask for an explicit date.\n';
   }
@@ -530,6 +538,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
     if (timezone) {
       systemPrompt += `\nCurrent date/time (${timezone}): ${currentDateTime.formatted}\n`;
       systemPrompt += `Today is ${currentDateTime.dayOfWeek}, ${currentDateTime.date}\n`;
+      systemPrompt += upcomingDaysPrompt(currentDateTime.date, language);
     } else {
       systemPrompt += '\nRestaurant timezone unavailable. Do not infer dates from "today" or "tomorrow"; ask for an explicit date.\n';
     }
