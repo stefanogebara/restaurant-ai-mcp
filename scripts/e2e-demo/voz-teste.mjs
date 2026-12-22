@@ -3,7 +3,7 @@
  *
  *   TOKENS=<token do demo A>,<token do demo B> node scripts/e2e-demo/voz-teste.mjs
  *
- * Faz, para cada demo, a MESMA chamada que o botão `?ligar=1` faz no navegador
+ * Faz, para cada demo, a MESMA chamada que o botão de ligar do demo faz no navegador
  * (URL assinada de /api/demo/voice-session, ajustes por chamada e a variável
  * secreta com o token), mas em texto: ninguém fala e nada de áudio é cobrado.
  * Depois tenta uma chamada SEM a variável secreta, que não pode funcionar.

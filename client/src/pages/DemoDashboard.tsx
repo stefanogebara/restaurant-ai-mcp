@@ -8,7 +8,7 @@ import DemoTablesGrid from '../components/demo/DemoTablesGrid';
 import DemoWhatsAppSim, { type DemoChatBooking } from '../components/demo/DemoWhatsAppSim';
 import ConversaPrimeiro from '../components/demo/ConversaPrimeiro';
 import CapturaPosAha from '../components/demo/CapturaPosAha';
-import DemoCallButton from '../components/demo/DemoCallButton';
+import TesteAgora from '../components/demo/TesteAgora';
 import TestarNoMeuWhatsApp from '../components/demo/TestarNoMeuWhatsApp';
 import DemoAnalyticsPanel from '../components/demo/DemoAnalyticsPanel';
 import DemoRestaurantInfoCard from '../components/demo/DemoRestaurantInfoCard';
@@ -172,7 +172,14 @@ export default function DemoDashboard() {
   }, [conversaKey, isEmbed, tokenSession?.restaurant?.id, presetKey]);
 
   const handleConversaDone = (booking: DemoChatBooking | null) => {
-    try { if (conversaKey) sessionStorage.setItem(conversaKey, '1'); } catch { /* private mode */ }
+    // The chat door reopens the conversation: the panel is only "revealed" once.
+    let reopened = false;
+    try {
+      if (conversaKey) {
+        reopened = sessionStorage.getItem(conversaKey) === '1';
+        sessionStorage.setItem(conversaKey, '1');
+      }
+    } catch { /* private mode */ }
     setShowConversa(false);
     if (booking) {
       // O payoff: a reserva que a IA acabou de fechar entra no estado local
@@ -186,7 +193,7 @@ export default function DemoDashboard() {
       setChatBooking(booking);
       trackDemoFunnel({ step: 'demo_chat_booking_confirmed', preset: presetKey });
     }
-    trackDemoFunnel({ step: 'demo_dashboard_revealed', preset: presetKey });
+    if (!reopened) trackDemoFunnel({ step: 'demo_dashboard_revealed', preset: presetKey });
   };
 
   // Walk-in form state
@@ -372,8 +379,17 @@ export default function DemoDashboard() {
 
       {/* Page content */}
       <div className={`max-w-7xl mx-auto px-4 sm:px-8 py-8 pb-24 sm:pb-8 space-y-8 ${sidebarCollapsed ? 'lg:ml-24' : 'lg:ml-[276px]'} transition-all duration-300 ${demoToken && tokenLoading ? 'hidden' : ''}`}>
-        {/* Voice call with the shared test agent: only with ?ligar=1 */}
-        <DemoCallButton demoToken={demoToken} enabled={searchParams.get('ligar') === '1'} lang={lang} />
+        {/* The three doors of the test. Outside the views, so a call survives a change of view. */}
+        {tokenSession?.restaurant?.id && (
+          <TesteAgora
+            demoToken={demoToken}
+            restaurantId={tokenSession.restaurant.id}
+            restaurantName={restaurantName}
+            lang={lang}
+            closed={false}
+            onOpenChat={() => setShowConversa(true)}
+          />
+        )}
 
         {/* View: Tables Grid */}
         {activeView === 'tables' && (

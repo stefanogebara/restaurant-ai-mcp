@@ -36,13 +36,13 @@ vi.mock('../../components/demo/DemoAIInsightsBar', () => ({
   default: () => <div data-testid="ai-insights-bar" />,
 }));
 
-function renderDemoDashboard() {
+function renderDemoDashboard(entry = '/demo') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/demo']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/demo" element={<DemoDashboard />} />
         </Routes>
@@ -112,6 +112,28 @@ describe('DemoDashboard', () => {
     fireEvent.click(addButton);
 
     expect(screen.getByRole('dialog', { name: /cliente sem reserva/i })).toBeInTheDocument();
+  });
+
+  it('shows no test door on a demo without a token', () => {
+    renderDemoDashboard();
+
+    expect(screen.queryByText('Teste agora')).not.toBeInTheDocument();
+  });
+
+  it('a token demo has the doors, and the chat door reopens the conversation', async () => {
+    sessionStorage.setItem('seatable-conversa-vista:tok', '1');
+    Element.prototype.scrollTo = vi.fn(); // jsdom has none; the chat scrolls its own list
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ success: true, restaurant: { id: 'r-1', restaurant_name: 'Mocotó' }, daysLeft: 7 }),
+    })));
+    renderDemoDashboard('/demo?token=tok');
+
+    fireEvent.click(await screen.findByRole('button', { name: /Conversar por escrito/ }));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ligar para ela' })).toBeInTheDocument();
+    vi.unstubAllGlobals();
   });
 
   it('renders AI Insights Bar inline', () => {

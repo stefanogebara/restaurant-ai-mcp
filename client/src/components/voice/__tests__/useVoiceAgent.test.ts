@@ -38,6 +38,18 @@ describe('useVoiceAgent sessionSource', () => {
     await act(async () => { await result.current.start(); });
     expect(startSession).not.toHaveBeenCalled();
     expect(result.current.error).toBe('503');
+    expect(result.current.errorCode).toBeNull();
     expect(result.current.agentState).toBe('idle');
+  });
+
+  it.each([
+    [Object.assign(new Error('nope'), { code: 'DEMO_LIMIT' }), 'DEMO_LIMIT'],
+    [new DOMException('Permission denied', 'NotAllowedError'), 'MIC_DENIED'],
+  ])('exposes the code of the failure', async (failure, code) => {
+    const sessionSource = vi.fn(async () => { throw failure; });
+    const { result } = renderHook(() =>
+      useVoiceAgent({ agentId: 'ignored', requireConfirmation: false, sessionSource }));
+    await act(async () => { await result.current.start(); });
+    expect(result.current.errorCode).toBe(code);
   });
 });

@@ -31,6 +31,8 @@ interface UseVoiceAgentOptions {
 export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmation = true, sessionSource }: UseVoiceAgentOptions) {
   const [agentState, setAgentState] = useState<AgentState>('idle');
   const [error, setError] = useState<string | null>(null);
+  // Why it failed, when known: the session source's own `code`, or MIC_DENIED.
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<Array<{ role: 'user' | 'agent'; text: string }>>([]);
 
   // Volume refs for animation frame reads (avoid re-renders)
@@ -59,6 +61,7 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
 
     setAgentState('connecting');
     setError(null);
+    setErrorCode(null);
     setTranscript([]);
 
     try {
@@ -124,6 +127,8 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
       console.error('[VoiceAgent] Connection failed:', err);
       const msg = err instanceof Error ? err.message : 'Failed to start voice agent';
       setError(msg);
+      const { code, name } = (err ?? {}) as { code?: unknown; name?: unknown };
+      setErrorCode(typeof code === 'string' ? code : name === 'NotAllowedError' ? 'MIC_DENIED' : null);
       setAgentState('idle');
     }
   }, [conversation, agentId, useSignedUrl, sessionSource]);
@@ -169,6 +174,7 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
   return {
     agentState,
     error,
+    errorCode,
     transcript,
     toggle,
     start,
