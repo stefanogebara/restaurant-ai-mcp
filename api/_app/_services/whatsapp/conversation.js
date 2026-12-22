@@ -56,6 +56,7 @@ const BOOKING_CLAIM = new RegExp([
   String.raw`\byou(?:'re| are) (?:all )?(?:booked|confirmed)\b`,
 ].join('|'), 'i');
 const CONFIRMATION_CODE = /\bRES-\d{8}-/;
+const FULL_CODES = /RES-\d{8}-[A-Za-z0-9_-]{1,12}/g; // secure-id.js: 12 random characters
 const NOT_A_CLAIM = /\b(não|nao|ainda|ser|seja|será|sera|for|antes|no|not|yet|to be|will be|once|before|todavía|aún|aun)\b/i;
 
 const CLAIM_CORRECTION = '[SYSTEM_CHECK — not written by the guest] Your last message told the guest the reservation is confirmed, '
@@ -72,16 +73,22 @@ const CLAIM_FALLBACK = {
 // True when the reply announces a booking that this turn cannot account for.
 // Left alone on purpose: a turn that booked, modified or looked a reservation
 // up; the reminder's confirm button (no tool needed); and a conversation that
-// already holds a confirmation code, where "confirmada" refers to it.
-function isUnbackedBookingClaim(reply, { userMessage, turnTouchedReservation, historyText }) {
+// already holds a confirmation code, where "confirmada" refers to it. That last
+// one ends when the reply shows a code nobody has seen: on 22/12/2026 the model
+// announced a second booking with an invented code. After a corrective round the
+// old code excuses nothing either.
+function isUnbackedBookingClaim(reply, { userMessage, turnTouchedReservation, historyText, claimCorrected }) {
   if (typeof reply !== 'string') return false;
+  const seen = `${historyText || ''}\n${userMessage || ''}`;
+  const invented = (reply.match(FULL_CODES) || []).some(code => !/X{4}/.test(code) && !seen.includes(code));
+  if (invented && !turnTouchedReservation) return true;
   const claim = reply.match(BOOKING_CLAIM);
   if (!claim) return false;
   // "ainda não foi confirmada", "para a reserva ser confirmada" announce nothing.
   if (NOT_A_CLAIM.test(claim[0])) return false;
   if (turnTouchedReservation) return false;
   if (String(userMessage || '').includes('[BUTTON_ACTION:')) return false;
-  if (CONFIRMATION_CODE.test(historyText || '')) return false;
+  if (!claimCorrected && CONFIRMATION_CODE.test(historyText || '')) return false;
   return true;
 }
 
@@ -668,7 +675,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
       }
 
       const unbacked = isUnbackedBookingClaim(choice?.message?.content, {
-        userMessage, historyText, turnTouchedReservation: bookingMutationAttempted || reservationLookedUp,
+        userMessage, historyText, turnTouchedReservation: bookingMutationAttempted || reservationLookedUp, claimCorrected,
       });
       if (!unbacked) break;
       if (claimCorrected) {

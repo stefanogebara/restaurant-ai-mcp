@@ -101,6 +101,45 @@ test.each([
   expect(mockCreate).toHaveBeenCalledTimes(tool ? 2 : 1);
 });
 
+// Seen in production on 22/12/2026: one real booking earlier in the chat switched
+// the guard off, and the second one was announced with an invented code.
+describe('a second booking in a chat that already holds a real code', () => {
+  const history = [{ role: 'user', content: 'sim' }, { role: 'assistant', content: `Sua reserva está confirmada. Código ${CODE}` }];
+  const INVENTADA = 'Excelente! Sua reserva está confirmada! 🎉 **Confirmação:** RES-20261222-7mK9nBqLpXvW';
+
+  test('an invented code gets the corrective round, and the booking is really made', async () => {
+    const real = 'RES-20261222-Hc1TmRZBacdN';
+    mockCreate
+      .mockResolvedValueOnce(text(INVENTADA))
+      .mockResolvedValueOnce(tools(call('create_reservation')))
+      .mockResolvedValueOnce(text(`Sua reserva está confirmada! Código ${real}`));
+    const reply = await run('Sim, pode confirmar', history);
+    expect(mockExecute).toHaveBeenCalledTimes(1);
+    expect(reply).toContain(real);
+  });
+
+  test.each([INVENTADA, 'Sua reserva está confirmada!'])('a claim that survives the corrective round never reaches the guest: %s', async second => {
+    mockCreate.mockResolvedValueOnce(text(INVENTADA)).mockResolvedValue(text(second));
+    const reply = await run('Sim, pode confirmar', history);
+    expect(reply).not.toMatch(CLAIM);
+    expect(reply).toMatch(/ainda não/i);
+  });
+
+  test('an invented code is caught without the word "confirmada" too', async () => {
+    mockCreate.mockResolvedValueOnce(text('Prontinho! Código RES-20261222-7mK9nBqLpXvW')).mockResolvedValue(text('Qual é o nome completo?'));
+    expect(await run('Sim', history)).toBe('Qual é o nome completo?');
+  });
+
+  test.each([
+    ['the real code again', 'Qual o código?', `Seu código é **${CODE}**.`],
+    ['an example of the format', 'Quero cancelar', 'Me manda o código? Ele é assim: RES-20261220-XXXX'],
+  ])('%s is left alone', async (_n, message, final) => {
+    mockCreate.mockResolvedValueOnce(text(final));
+    expect(await run(message, history)).toBe(final);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+});
+
 test.each([
   'Tudo certo? Posso confirmar a reserva? ✅',
   'Qual é o seu nome completo?',
