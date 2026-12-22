@@ -74,15 +74,12 @@ BEGIN
 
   -- guest_feedback points to the booking and blocks its delete.
   DELETE FROM public.guest_feedback WHERE restaurant_id = v_id;
-  -- The code writes ml_interventions with the booking and no restaurant. One
-  -- reader takes the booking code, another the booking id, so both match.
-  -- to_jsonb reads restaurant_id too, where the table has that column.
-  DELETE FROM public.ml_interventions AS m
-    WHERE to_jsonb(m)->>'restaurant_id' = v_id::text
-       OR m.reservation_id::text IN (
-         SELECT unnest(ARRAY[r.reservation_id::text, r.id::text])
-           FROM public.reservations AS r WHERE r.restaurant_id = v_id
-       );
+  -- The code writes ml_interventions with the booking and no restaurant_id.
+  -- This goes before the bookings: their delete would set reservation_id to
+  -- NULL and leave the row with no link to the restaurant.
+  DELETE FROM public.ml_interventions
+    WHERE restaurant_id = v_id
+       OR reservation_id IN (SELECT r.id FROM public.reservations AS r WHERE r.restaurant_id = v_id);
   DELETE FROM public.reservation_whatsapp_messages WHERE restaurant_id = v_id;
   DELETE FROM public.customer_push_subscriptions WHERE restaurant_id = v_id;
   DELETE FROM public.upsell_messages_log WHERE restaurant_id = v_id;

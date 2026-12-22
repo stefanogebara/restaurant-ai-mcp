@@ -7,7 +7,8 @@
 --
 -- Part 1 is an APPROXIMATION: tables that production has and no migration in
 -- this repository creates. Columns come from scripts/schema-snapshot.json, or
--- from what the code writes. Part 2 loads the real migration files.
+-- from what the code writes. The foreign keys of the DELETE list and the types
+-- of its keys were read in production on 22/12/2026. Part 2 loads the real migration files.
 \set ON_ERROR_STOP on
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
@@ -66,7 +67,6 @@ CREATE TABLE public.reservations (
 );
 CREATE TABLE public.guest_feedback (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), restaurant_id uuid NOT NULL,
-  -- "it blocks the delete of bookings" (the plan, from production).
   reservation_id uuid REFERENCES public.reservations(id),
   customer_phone text NOT NULL, customer_name text, rating integer, comment text, channel text, status text NOT NULL DEFAULT 'pending',
   sent_at timestamptz, whatsapp_message_id text, created_at timestamptz DEFAULT now()
@@ -84,9 +84,10 @@ CREATE TABLE public.guest_memories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(), restaurant_id uuid NOT NULL, guest_phone text NOT NULL, memory_type text NOT NULL,
   content text NOT NULL, importance integer NOT NULL DEFAULT 5, source_type text, source_id text, embedding vector(1536), created_at timestamptz DEFAULT now()
 );
--- No restaurant_id: neither the code that writes it nor the clean-up job knows one.
 CREATE TABLE public.ml_interventions (
-  intervention_id uuid PRIMARY KEY DEFAULT gen_random_uuid(), reservation_id text NOT NULL, ml_risk_score numeric, ml_risk_level text,
+  intervention_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  restaurant_id uuid REFERENCES restaurant.restaurant_config(id) ON DELETE CASCADE,
+  reservation_id uuid REFERENCES public.reservations(id) ON DELETE SET NULL, notes text, ml_risk_score numeric, ml_risk_level text,
   intervention_type text, action_taken boolean DEFAULT false, actual_outcome text, created_at timestamptz DEFAULT now()
 );
 CREATE TABLE public.customer_consent (
@@ -98,7 +99,7 @@ CREATE TABLE restaurant.retention_campaigns (
   message text, channel text, status text, created_at timestamptz DEFAULT now()
 );
 CREATE TABLE public.campaign_recipients (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), campaign_id uuid NOT NULL REFERENCES restaurant.retention_campaigns(id) ON DELETE CASCADE,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), campaign_id uuid NOT NULL REFERENCES restaurant.retention_campaigns(id),
   restaurant_id uuid NOT NULL, customer_phone text NOT NULL, customer_name text, status text NOT NULL DEFAULT 'pending'
 );
 CREATE TABLE public.revenue_records (
@@ -110,7 +111,7 @@ CREATE TABLE public.agent_conversations (
   caller_phone text, called_phone text, transcript jsonb, summary text, outcome text, started_at timestamptz DEFAULT now(), ended_at timestamptz
 );
 CREATE TABLE public.conversation_flags (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id uuid NOT NULL REFERENCES public.agent_conversations(id),
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id uuid NOT NULL REFERENCES public.agent_conversations(id) ON DELETE CASCADE,
   flag_type text NOT NULL, severity text, details jsonb
 );
 CREATE TABLE public.subscriptions (
@@ -132,6 +133,10 @@ CREATE TABLE restaurant.instagram_video_jobs (id uuid PRIMARY KEY DEFAULT gen_ra
 CREATE TABLE restaurant.restaurant_members (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), restaurant_id uuid NOT NULL);
 CREATE TABLE restaurant.voice_ab_tests (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), restaurant_id uuid NOT NULL);
 CREATE TABLE restaurant.stripe_connect_accounts (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), restaurant_id uuid NOT NULL);
+-- They exist in production with no restaurant key, so they are in neither list.
+CREATE TABLE public.pricing_rules (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
+CREATE TABLE restaurant.service_records (id uuid PRIMARY KEY DEFAULT gen_random_uuid());
+CREATE TABLE restaurant.ml_interventions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), reservation_id varchar);
 CREATE TABLE public.pos_menu_items (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), restaurant_id uuid NOT NULL);
 -- No migration shows a grant on these two. The API reads and writes them.
 GRANT SELECT, INSERT, UPDATE, DELETE ON restaurant.restaurant_config, restaurant.customer_ltv, restaurant.retention_campaigns TO service_role;
@@ -184,3 +189,5 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON restaurant.restaurant_config, restaurant
 
 -- No migration grants this one, and the API deletes notes from it.
 GRANT SELECT, INSERT, UPDATE, DELETE ON restaurant.customer_notes TO service_role;
+-- As in production: service_role may not delete from these two (both are kept).
+REVOKE DELETE ON restaurant.voice_ab_tests, restaurant.voice_experiments FROM service_role;
