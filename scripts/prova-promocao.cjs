@@ -5,6 +5,9 @@
 //
 //   PGHOST=… node scripts/prova-promocao.cjs         run the proof
 //   node scripts/prova-promocao.cjs --sql            print the single-connection proof
+//   node scripts/prova-promocao.cjs --schema         print one read-only query that
+//                                                    needs no function: run it BEFORE
+//                                                    the migration
 //
 // The proof is ONE `DO` block. It makes its own two test restaurants, touches
 // no other row, and ALWAYS ends in an error, also when every check passes
@@ -20,7 +23,7 @@ const { randomBytes, randomUUID } = require('node:crypto');
 // ── The two lists. A table with a restaurant key must be in one of them. ─────
 //
 // `row` is a row of the test restaurant and `mine` finds it again. $R is the
-// restaurant id, $B/$C the booking's id and code, $K a campaign, $V a voice log.
+// restaurant id, $B/$C the booking's id and code, $K a campaign, $V a voice log, $M what ml_interventions holds.
 // Both restaurants use the same guest phone, so a delete by phone would show.
 // Columns that the database requires and `row` omits get a value by type.
 const PHONE = '+5511999002121';
@@ -39,8 +42,9 @@ const DELETE = [
   ['public.briefings_log', { restaurant_id: '$R', briefing_type: 'morning' }],
   ['public.manager_whatsapp_messages', { restaurant_id: '$R', kind: 'briefing', body: 'Prova' }, byRestaurant, { optional: true }],
   ['public.reservation_whatsapp_messages', { restaurant_id: '$R', reservation_id: '$B', recipient_phone: PHONE, sender_id: 'prova' }],
-  // The code writes no restaurant_id here; the booking code is the link.
-  ['public.ml_interventions', { reservation_id: '$C', intervention_type: 'confirmation_call', ml_risk_level: 'high', ml_risk_score: 80 }, "reservation_id::text = '$C'"],
+  // The code writes no restaurant_id here. ml-outcomes.js links it by booking
+  // code, cleanup-expired-demos.js by booking id: the column type decides $M.
+  ['public.ml_interventions', { reservation_id: '$M', intervention_type: 'confirmation_call', ml_risk_level: 'high', ml_risk_score: 80 }, "reservation_id::text IN ('$B', '$C')"],
   ['public.customer_push_subscriptions', { restaurant_id: '$R', reservation_id: '$B', subscription: {} }],
   ['public.whatsapp_test_messages', { restaurant_id: '$R', recipient_phone: PHONE }],
   ['public.whatsapp_inbound_replies', { restaurant_id: '$R', reply_text: 'Prova', purpose: 'feedback' }],
@@ -162,7 +166,7 @@ BEGIN
   EXECUTE $f$ ${seedFunction('pg_temp')} $f$;
   -- Troca os marcadores de um restaurante.
   EXECUTE $f$ CREATE FUNCTION pg_temp.trocar(p_text text, p_ids jsonb) RETURNS text LANGUAGE sql AS $t$
-    SELECT replace(replace(replace(replace(replace(p_text, '$R', p_ids->>'R'), '$B', p_ids->>'B'), '$C', p_ids->>'C'),
+    SELECT replace(replace(replace(replace(replace(replace(p_text, '$M', p_ids->>'M'), '$R', p_ids->>'R'), '$B', p_ids->>'B'), '$C', p_ids->>'C'),
       '$K', p_ids->>'K'), '$V', p_ids->>'V') $t$ $f$;
   -- As linhas de um restaurante, tabela por tabela: {"tabela": [linhas]}.
   EXECUTE $f$ CREATE FUNCTION pg_temp.foto(p_ids jsonb) RETURNS jsonb LANGUAGE plpgsql AS $t$
@@ -191,6 +195,10 @@ BEGIN
     'K', gen_random_uuid(), 'V', gen_random_uuid()) INTO v_a;
   SELECT jsonb_build_object('R', gen_random_uuid(), 'B', gen_random_uuid(), 'C', 'PROVA-' || gen_random_uuid(),
     'K', gen_random_uuid(), 'V', gen_random_uuid()) INTO v_b;
+  v_key := CASE WHEN (SELECT atttypid FROM pg_attribute WHERE attrelid = 'public.ml_interventions'::regclass
+    AND attname = 'reservation_id') = 'uuid'::regtype THEN 'B' ELSE 'C' END;
+  v_a := v_a || jsonb_build_object('M', v_a->>v_key);
+  v_b := v_b || jsonb_build_object('M', v_b->>v_key);
   PERFORM pg_temp.semear('restaurant.restaurant_config', ${json(restaurantRow())} || jsonb_build_object(
     'id', v_a->>'R', 'user_id', gen_random_uuid(), 'demo_token', v_token_a, 'demo_expires_at', now() + interval '5 days',
     'slug', 'prova-' || (v_a->>'R'), 'email', 'prova+' || left(v_a->>'R', 8) || '@example.test'));
@@ -364,6 +372,61 @@ $prova$;
 `;
 }
 
+// What the function assumes about the schema, as one SELECT on the catalog.
+// Every row with ok = false needs a decision before the migration is applied.
+function schemaSql() {
+  const deletes = list([...new Set(DELETE.map(item => item.table))]);
+  const columns = json([...DELETE.map(({ table }) => [table, 'restaurant_id'])
+    .filter(([table]) => !/(restaurant_registry|ml_interventions|agent_conversations|conversation_flags)$/.test(table)),
+  ['public.restaurant_registry', 'id'], ['public.agent_conversations', 'restaurant_info_id'], ['public.agent_conversations', 'id'],
+  ['public.tables', 'restaurant_id'], ['restaurant.restaurant_config', 'id'], ['restaurant.restaurant_config', 'user_id'],
+  ['restaurant.restaurant_config', 'demo_token']]);
+  return `-- Só leitura (scripts/prova-promocao.cjs --schema). Toda linha com ok = false pede uma decisão.
+WITH apaga AS (SELECT unnest(${deletes}) AS nome),
+colunas AS (SELECT DISTINCT c->>0 AS nome, c->>1 AS coluna FROM jsonb_array_elements(${columns}) c),
+tipos AS (
+  SELECT n.nspname || '.' || r.relname AS nome, a.attname AS coluna, format_type(a.atttypid, NULL) AS tipo
+    FROM pg_attribute a JOIN pg_class r ON r.oid = a.attrelid JOIN pg_namespace n ON n.oid = r.relnamespace
+   WHERE a.attnum > 0 AND NOT a.attisdropped AND r.relkind IN ('r', 'p') AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+)
+SELECT * FROM (
+  SELECT 'tabela e direito de DELETE' AS o_que, nome AS onde,
+         CASE WHEN to_regclass(nome) IS NULL THEN 'a tabela não existe'
+              WHEN NOT (has_table_privilege('service_role', to_regclass(nome), 'SELECT') AND has_table_privilege('service_role', to_regclass(nome), 'DELETE')) THEN 'falta direito' ELSE 'existe' END AS achado,
+         CASE WHEN to_regclass(nome) IS NULL THEN nome = 'public.manager_whatsapp_messages'
+              ELSE has_table_privilege('service_role', to_regclass(nome), 'SELECT') AND has_table_privilege('service_role', to_regclass(nome), 'DELETE') END AS ok
+    FROM apaga
+  UNION ALL
+  SELECT 'coluna uuid', c.nome || '.' || c.coluna, coalesce(t.tipo, 'não existe'),
+         coalesce(t.tipo = 'uuid', c.nome = 'public.manager_whatsapp_messages' AND to_regclass(c.nome) IS NULL)
+    FROM colunas c LEFT JOIN tipos t USING (nome, coluna)
+  UNION ALL
+  SELECT 'ligação com o registro de voz', 'public.conversation_flags.conversation_id', coalesce(max(tipo), 'não existe'),
+         coalesce(max(tipo) = (SELECT tipo FROM tipos WHERE nome = 'public.agent_conversations' AND coluna = 'id'), false)
+    FROM tipos WHERE nome = 'public.conversation_flags' AND coluna = 'conversation_id'
+  UNION ALL
+  SELECT 'colunas de ml_interventions', 'public.ml_interventions', string_agg(coluna || ' ' || tipo, ', ' ORDER BY coluna),
+         coalesce(bool_or(coluna = 'reservation_id'), false)
+    FROM tipos WHERE nome = 'public.ml_interventions'
+  UNION ALL
+  SELECT 'chave de restaurante sem lista', nome, string_agg(coluna, ', '), false
+    FROM tipos WHERE coluna IN ('restaurant_id', 'restaurant_info_id', 'restaurant_config_id')
+     AND nome <> ALL (${deletes} || ${list(KEEP)}) GROUP BY nome
+  UNION ALL
+  SELECT 'chave estrangeira para tabela apagada', f.conrelid::regclass::text, pg_get_constraintdef(f.oid),
+         n.nspname || '.' || r.relname IN (SELECT nome FROM apaga)
+    FROM pg_constraint f JOIN pg_class r ON r.oid = f.conrelid JOIN pg_namespace n ON n.oid = r.relnamespace
+    JOIN pg_class g ON g.oid = f.confrelid JOIN pg_namespace m ON m.oid = g.relnamespace
+   WHERE f.contype = 'f' AND (m.nspname || '.' || g.relname IN (SELECT nome FROM apaga) OR f.confrelid = to_regclass('public.tables'))
+  UNION ALL
+  SELECT 'gatilho', t.tgrelid::regclass::text, pg_get_triggerdef(t.oid), true
+    FROM pg_trigger t JOIN pg_class r ON r.oid = t.tgrelid JOIN pg_namespace n ON n.oid = r.relnamespace
+   WHERE NOT t.tgisinternal AND (n.nspname || '.' || r.relname IN (SELECT nome FROM apaga)
+      OR n.nspname || '.' || r.relname IN ('public.tables', 'public.onboarding_setup_steps', 'restaurant.restaurant_config'))
+) x ORDER BY ok, o_que, onde;
+`;
+}
+
 // Runs the block and prints its message. The block must fail; success would
 // mean that something stayed in the database.
 async function runProof(db, title) {
@@ -377,6 +440,7 @@ const isLocal = () => /^(localhost|127\.0\.0\.1|::1|\/.*)$/.test(process.env.PGH
 
 async function main() {
   if (process.argv.includes('--sql')) { process.stdout.write(proofSql()); return; }
+  if (process.argv.includes('--schema')) { process.stdout.write(schemaSql()); return; }
   if (!process.env.PGHOST) throw new Error('Set PGHOST (and the other PG* variables)');
   const { Client } = require('pg');
   const connect = async (extra = {}) => {
