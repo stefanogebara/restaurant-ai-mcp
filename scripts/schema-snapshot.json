@@ -110,11 +110,6 @@
     "first_time_visitor",
     "id",
     "internal_notes",
-    "intervention_by",
-    "intervention_notes",
-    "intervention_taken",
-    "intervention_timestamp",
-    "intervention_type",
     "is_seed",
     "is_test",
     "language_preference",
@@ -376,5 +371,18 @@
     "search_data",
     "updated_at",
     "website_extraction_data"
+  ],
+  "ml_interventions": [
+    "action_taken",
+    "created_at",
+    "customer_phone",
+    "id",
+    "intervention_type",
+    "outcome",
+    "reservation_id",
+    "resolved_at",
+    "restaurant_id",
+    "revenue_impact",
+    "trigger_score"
   ]
 }

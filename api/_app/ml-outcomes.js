@@ -10,6 +10,7 @@ const { createSecureLogger } = require('./_lib/secure-logger');
 const { verifyAuth } = require('./_lib/auth');
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
+const { recordAction, recordOutcome, listInterventions } = require('./_services/noShowInterventions');
 const logger = createSecureLogger('MLOutcomes');
 
 module.exports = async (req, res) => {
@@ -123,7 +124,7 @@ async function handleRecordOutcome(req, res) {
 
     const { data: reservation, error: fetchError } = await supabaseAdmin
       .from('reservations')
-      .select('id, reservation_id, customer_name, customer_phone, party_size, date, time, status, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, ml_prediction_timestamp, intervention_taken, intervention_type')
+      .select('id, reservation_id, customer_name, customer_phone, party_size, date, time, status, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, ml_prediction_timestamp')
       .eq('reservation_id', reservation_id)
       .eq('restaurant_id', restaurantId)
       .single();
@@ -189,26 +190,16 @@ async function handleRecordOutcome(req, res) {
     logger.info(`💵 Intervention Cost: R$${intervention_cost}`);
     logger.info(`📈 ROI: ${roi_multiplier.toFixed(0)}%`);
 
-    // 3. Create ml_interventions record
-    const interventionRecord = {
-      reservation_id,
-      ml_risk_score: reservation.ml_risk_score,
-      ml_risk_level: reservation.ml_risk_level,
-      intervention_type,
-      action_taken: intervention_taken,
-      action_timestamp: intervention_taken ? new Date().toISOString() : null,
-      actual_outcome,
-      outcome_timestamp: new Date().toISOString(),
-      cost_of_intervention: intervention_cost,
-      value_saved,
-      notes
-    };
-
-    const { data: interventionData, error: interventionError } = await supabaseAdmin
-      .from('ml_interventions')
-      .insert(interventionRecord)
-      .select()
-      .single();
+    // 3. Save the outcome on the booking's intervention
+    const { data: interventionData, error: interventionError } = await recordOutcome({
+      restaurantId,
+      reservation,
+      outcome: actual_outcome,
+      type: intervention_type,
+      actionTaken: intervention_taken,
+      notes,
+      valueSaved: value_saved
+    });
 
     if (interventionError) {
       logger.error('Error creating intervention record:', interventionError);
@@ -219,7 +210,7 @@ async function handleRecordOutcome(req, res) {
       });
     }
 
-    logger.info(`✅ Created intervention record: ${interventionData.intervention_id}`);
+    logger.info(`✅ Created intervention record: ${interventionData.id}`);
 
     // 4. Update customer_history
     await updateCustomerHistory(
@@ -232,7 +223,7 @@ async function handleRecordOutcome(req, res) {
     return res.json({
       success: true,
       data: {
-        intervention_id: interventionData.intervention_id,
+        intervention_id: interventionData.id,
         reservation_id,
         actual_outcome,
         value_saved,
@@ -264,36 +255,7 @@ async function handleROISummary(req, res) {
       return res.status(403).json({ success: false, error: 'Restaurant context required' });
     }
 
-    // Pre-fetch this restaurant's reservation IDs for cross-table filtering
-    const { data: resIds } = await supabaseAdmin
-      .from('reservations')
-      .select('reservation_id')
-      .eq('restaurant_id', restaurantId);
-    const reservationIds = (resIds || []).map(r => r.reservation_id);
-
-    if (reservationIds.length === 0) {
-      return res.json({
-        success: true,
-        data: {
-          summary: { total_interventions: 0, total_cost: '0.00', total_value_saved: '0.00', total_roi: '0%', target_roi: '300-500%', meets_target: false },
-          outcomes: { showed_up: 0, no_show: 0, cancelled: 0 },
-          risk_levels: { 'very-high': 0, high: 0, medium: 0, low: 0 },
-          intervention_effectiveness: { interventions_with_action: 0, successful_interventions: 0, success_rate: '0.0%' },
-          recent_interventions: []
-        }
-      });
-    }
-
-    // Fetch intervention records scoped to this restaurant's reservations
-    const { data: interventions, error } = await supabaseAdmin
-      .from('ml_interventions')
-      .select('intervention_id, reservation_id, ml_risk_level, ml_risk_score, intervention_type, action_taken, actual_outcome, cost_of_intervention, value_saved, created_at, action_timestamp')
-      .in('reservation_id', reservationIds)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      throw error;
-    }
+    const interventions = await listInterventions(restaurantId);
 
     // Calculate aggregate metrics
     const totalInterventions = interventions.length;
@@ -436,7 +398,7 @@ async function handleMarkActionTaken(req, res) {
 
     const { data: reservation, error: fetchError } = await supabaseAdmin
       .from('reservations')
-      .select('id, reservation_id, ml_risk_score, ml_risk_level, ml_confidence')
+      .select('id, reservation_id, customer_phone, ml_risk_score, ml_risk_level')
       .eq('reservation_id', reservation_id)
       .eq('restaurant_id', restaurantId)
       .single();
@@ -451,47 +413,17 @@ async function handleMarkActionTaken(req, res) {
 
     const timestamp = new Date().toISOString();
 
-    // Update reservation to mark that intervention was taken
-    const { error: updateError } = await supabaseAdmin
-      .from('reservations')
-      .update({
-        intervention_taken: true,
-        intervention_type: normalizedType,
-        intervention_notes: notes,
-        intervention_timestamp: timestamp,
-        intervention_by: staff_name || null
-      })
-      .eq('reservation_id', reservation_id);
+    const { error: saveError } = await recordAction({
+      restaurantId, reservation, type: normalizedType, by: staff_name, notes
+    });
 
-    if (updateError) {
-      logger.error('Error updating reservation:', updateError);
+    if (saveError) {
+      logger.error('Error saving the action taken:', saveError);
       return res.status(500).json({
         success: false,
-        error: 'Failed to update reservation',
+        error: 'Failed to save the action',
         details: 'Database operation failed'
       });
-    }
-
-    // Also update ml_interventions table if there's a matching record
-    const { data: existingIntervention } = await supabaseAdmin
-      .from('ml_interventions')
-      .select('intervention_id')
-      .eq('reservation_id', reservation_id)
-      .eq('action_taken', false)
-      .single();
-
-    if (existingIntervention) {
-      await supabaseAdmin
-        .from('ml_interventions')
-        .update({
-          action_taken: true,
-          action_timestamp: timestamp,
-          intervention_type: normalizedType,
-          notes: notes
-        })
-        .eq('intervention_id', existingIntervention.intervention_id);
-
-      logger.info(`✅ Updated ml_intervention ${existingIntervention.intervention_id}`);
     }
 
     logger.info(`✅ Marked action taken for ${reservation_id}`);
