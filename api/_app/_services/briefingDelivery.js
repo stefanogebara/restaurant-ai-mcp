@@ -13,6 +13,7 @@ const { createSecureLogger } = require('../_lib/secure-logger');
 
 const logger = createSecureLogger('BriefingDelivery');
 const CALLBACK = /^briefing:([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i;
+const DIAS_DE_TEXTO = 7;
 // Só uma linha ainda sem resultado pode mudar para "failed": é o que impede
 // dois avisos iguais de mandarem dois e-mails.
 const EM_ABERTO = ['sending', 'accepted'];
@@ -30,11 +31,23 @@ async function beginBriefingDelivery(restaurantId, briefingType, text) {
       .select('id')
       .maybeSingle();
     if (error) throw new Error(error.message);
+    await clearOldBodies(restaurantId);
     return data ? { id: data.id, callbackData: `briefing:${data.id}` } : null;
   } catch (err) {
     logger.warn('Briefing sai sem registro de entrega', { restaurantId, error: err.message });
     return null;
   }
+}
+
+/** Briefing sem recibo nenhum não guarda nome de cliente para sempre. */
+async function clearOldBodies(restaurantId) {
+  const limite = new Date(Date.now() - DIAS_DE_TEXTO * 24 * 60 * 60 * 1000).toISOString();
+  const { error } = await supabaseAdmin
+    .from('briefings_log')
+    .update({ body: null })
+    .eq('restaurant_id', restaurantId)
+    .lt('created_at', limite);
+  if (error) logger.warn('Falha ao limpar textos antigos de briefing', { error: error.message });
 }
 
 async function markBriefingAccepted(delivery, messageId) {
@@ -97,14 +110,29 @@ async function failBriefingDelivery(id, { code = null, message = null } = {}) {
   return true;
 }
 
+/** Sem o id de volta no recibo, procura pelo id da mensagem. Erro aqui não derruba os outros recibos. */
+async function findByMessageId(messageId) {
+  const { data, error } = await supabaseAdmin
+    .from('briefings_log')
+    .select('id')
+    .eq('message_id', messageId)
+    .maybeSingle();
+  if (error) logger.warn('Busca do briefing pelo id da mensagem falhou', { error: error.message });
+  return data?.id || null;
+}
+
 /** Recibo do webhook da Meta. Lança em erro de banco, para a Meta reenviar. */
 async function applyBriefingReceipt(statusUpdate) {
-  const id = CALLBACK.exec(String(statusUpdate?.biz_opaque_callback_data || ''))?.[1];
+  if (!['delivered', 'read', 'failed'].includes(statusUpdate?.status)) return;
+  const callback = statusUpdate.biz_opaque_callback_data;
+  const id = callback
+    ? CALLBACK.exec(String(callback))?.[1]
+    : statusUpdate.id && await findByMessageId(statusUpdate.id);
   if (!id) return;
   if (statusUpdate.status === 'failed') {
     const e = statusUpdate.errors?.[0];
     await failBriefingDelivery(id, { code: e?.code ?? null, message: e?.title || e?.message || null });
-  } else if (statusUpdate.status === 'delivered' || statusUpdate.status === 'read') {
+  } else {
     const { error } = await supabaseAdmin
       .from('briefings_log')
       .update({ delivery_status: statusUpdate.status, body: null })

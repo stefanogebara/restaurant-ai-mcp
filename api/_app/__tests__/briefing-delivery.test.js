@@ -18,6 +18,7 @@ function mockTabela() {
     update: (p) => { patch = p; return q; },
     select: () => q,
     eq: (c, v) => { filtros.push((l) => l[c] === v); return q; },
+    lt: (c, v) => { filtros.push((l) => l[c] < v); return q; },
     in: (c, vs) => { filtros.push((l) => vs.includes(l[c])); return q; },
     executar: () => {
       if (mockErroBanco) return { data: null, error: mockErroBanco };
@@ -145,6 +146,25 @@ it('banco fora do ar não impede o envio', async () => {
   mockErroBanco = { message: 'column does not exist' };
   await enviar();
   expect(mockAudio).toHaveBeenCalledWith('+34600000000', 'https://x/a.mp3');
+});
+
+it('acha o briefing pelo id da mensagem quando a Meta não devolve o nosso id', async () => {
+  await enviar();
+  await applyBriefingReceipt({ id: 'wamid.1', status: 'failed', errors: [{ code: 131047 }] });
+  expect(mockEmail).toHaveBeenCalledTimes(1);
+  expect(mockLinhas[0].delivery_status).toBe('failed');
+});
+
+it('recibo sem o nosso id não derruba o webhook quando o banco falha', async () => {
+  mockErroBanco = { message: 'column does not exist' };
+  await expect(applyBriefingReceipt({ id: 'wamid.9', status: 'delivered' })).resolves.toBeUndefined();
+});
+
+it('apaga o texto de briefings com mais de 7 dias', async () => {
+  mockLinhas.push({ id: 'velho', restaurant_id: 'r1', briefing_type: 'morning', sent_date: '2026-01-01', created_at: '2026-01-01T08:00:00Z', body: 'nome de cliente' });
+  await enviar();
+  expect(mockLinhas[1].body).toBeNull();
+  expect(mockLinhas[0].body).toBe('Noite boa.');
 });
 
 it('ignora recibos que não são de briefing', async () => {
