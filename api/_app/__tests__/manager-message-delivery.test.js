@@ -22,6 +22,8 @@ function mockTable() {
     insert: (row) => { inserted = { id: `00000000-0000-4000-8000-00000000000${mockRows.length + 1}`, status: 'requested', email_status: 'none', error_code: null, ...row }; return q; },
     update: (p) => { patch = p; return q; },
     eq: (c, v) => { filters.push(r => r[c] === v); return q; },
+    lt: (c, v) => { filters.push(r => r[c] != null && r[c] < v); return q; },
+    not: (c, _op, v) => { filters.push(r => r[c] !== v); return q; },
     in: (c, vs) => { filters.push(r => vs.includes(r[c])); return q; },
     select: () => q,
     single: async () => run(),
@@ -112,6 +114,26 @@ test('a Google login is used when no address was chosen', async () => {
   mockUser = { identities: [{ provider: 'google', identity_data: { email: 'dona@gmail.com' } }] };
   await deliver(async () => ({ success: false, error: 'x' }));
   expect(mockEmail).toHaveBeenCalledWith(expect.objectContaining({ to: 'dona@gmail.com' }));
+});
+
+test('a text that got no receipt is erased after 7 days, and a newer one stays', async () => {
+  const daysAgo = n => new Date(Date.now() - n * 86400000).toISOString();
+  mockRows.push(
+    { id: 'old', restaurant_id: 'r2', status: 'accepted', email_status: 'none', body: 'Maria, mesa 4', created_at: daysAgo(8) },
+    { id: 'new', restaurant_id: 'r2', status: 'accepted', email_status: 'none', body: 'Ana, mesa 2', created_at: daysAgo(6) },
+  );
+  await deliver();
+  expect(mockRows[0].body).toBeNull();
+  expect(mockRows[1].body).toBe('Ana, mesa 2');
+  expect(mockRows[2]).toMatchObject({ status: 'accepted', body: 'Resumo' });
+});
+
+test('a failure that arrives after the text was erased sends no empty e-mail', async () => {
+  await deliver();
+  mockRows[0].body = null;
+  await applyManagerReceipt(windowClosed());
+  expect(mockEmail).not.toHaveBeenCalled();
+  expect(mockRows[0]).toMatchObject({ status: 'failed', email_status: 'failed' });
 });
 
 test('no tracking table: the message still goes out', async () => {
