@@ -31,7 +31,8 @@ interface UseVoiceAgentOptions {
 export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmation = true, sessionSource }: UseVoiceAgentOptions) {
   const [agentState, setAgentState] = useState<AgentState>('idle');
   const [error, setError] = useState<string | null>(null);
-  // Why it failed, when known: the session source's own `code`, or MIC_DENIED.
+  // Why it failed, when known: the session source's own `code`, MIC_DENIED
+  // or CALL_FAILED (the provider refused or broke the call).
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<Array<{ role: 'user' | 'agent'; text: string }>>([]);
 
@@ -40,6 +41,18 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
   const outputVolumeRef = useRef(0);
 
   const conversation = useConversation();
+
+  // The attempt whose events count. Hanging up or an error retires it, so its
+  // late events (the SDK still connects before it sees a cancel) change nothing.
+  const attemptRef = useRef(0);
+  const endCall = useCallback(async () => {
+    attemptRef.current += 1;
+    try {
+      await conversation.endSession();
+    } catch (e) {
+      console.error('[VoiceAgent] End session error:', e);
+    }
+  }, [conversation]);
 
   // Poll volumes in rAF for smooth animation
   useEffect(() => {
@@ -59,6 +72,9 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
   const connect = useCallback(async () => {
     if (conversation.status === 'connected') return;
 
+    const attempt = ++attemptRef.current;
+    const isCurrent = () => attemptRef.current === attempt;
+
     setAgentState('connecting');
     setError(null);
     setErrorCode(null);
@@ -68,28 +84,37 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
       // Let the SDK handle mic access internally
       const sessionOpts: Record<string, unknown> = {
         onConnect: () => {
+          if (!isCurrent()) return;
           setAgentState('listening');
           setError(null);
         },
         onDisconnect: () => {
+          if (!isCurrent()) return;
           setAgentState('idle');
         },
         onModeChange: ({ mode }: { mode: string }) => {
+          if (!isCurrent()) return;
           setAgentState(mode === 'speaking' ? 'talking' : 'listening');
         },
         onMessage: (message: { message: string; role?: string; source?: string }) => {
+          if (!isCurrent()) return;
           const role = message.role === 'assistant' || message.source === 'ai' ? 'agent' : 'user';
           setTranscript((prev) => [...prev, { role, text: message.message }]);
         },
         onError: (errorMsg: string, context?: unknown) => {
           console.error('[VoiceAgent] Error:', errorMsg, context);
+          if (!isCurrent()) return;
           setError(typeof errorMsg === 'string' ? errorMsg : 'Voice connection failed');
+          setErrorCode('CALL_FAILED');
           setAgentState('idle');
+          // The SDK keeps the socket and the microphone open after an error.
+          void endCall();
         },
       };
 
       if (sessionSource) {
         const session = await sessionSource();
+        if (!isCurrent()) return;
         await conversation.startSession({
           signedUrl: session.signed_url,
           connectionType: 'websocket',
@@ -108,6 +133,7 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
         const res = await authFetch(`/api/elevenlabs-signed-url?agent_id=${encodeURIComponent(agentId)}`);
         if (!res.ok) throw new Error('Failed to get signed URL');
         const data = await res.json();
+        if (!isCurrent()) return;
         await conversation.startSession({
           signedUrl: data.signed_url,
           // A signed URL is a wss:// link: the SDK pairs it with websocket.
@@ -125,13 +151,16 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
       }
     } catch (err: unknown) {
       console.error('[VoiceAgent] Connection failed:', err);
+      if (!isCurrent()) return;
       const msg = err instanceof Error ? err.message : 'Failed to start voice agent';
       setError(msg);
       const { code, name } = (err ?? {}) as { code?: unknown; name?: unknown };
-      setErrorCode(typeof code === 'string' ? code : name === 'NotAllowedError' ? 'MIC_DENIED' : null);
+      setErrorCode(typeof code === 'string' ? code
+        : name === 'NotAllowedError' ? 'MIC_DENIED'
+          : name === 'SessionConnectionError' ? 'CALL_FAILED' : null);
       setAgentState('idle');
     }
-  }, [conversation, agentId, useSignedUrl, sessionSource]);
+  }, [conversation, agentId, useSignedUrl, sessionSource, endCall]);
 
   /** Show pre-flight confirmation, or connect directly if confirmation disabled */
   const start = useCallback(async () => {
@@ -153,13 +182,9 @@ export function useVoiceAgent({ agentId, useSignedUrl = false, requireConfirmati
   }, []);
 
   const stop = useCallback(async () => {
-    try {
-      await conversation.endSession();
-    } catch (e) {
-      console.error('[VoiceAgent] End session error:', e);
-    }
+    await endCall();
     setAgentState('idle');
-  }, [conversation]);
+  }, [endCall]);
 
   const toggle = useCallback(async () => {
     if (agentState === 'idle') {

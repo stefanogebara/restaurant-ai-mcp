@@ -9,9 +9,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 type SessionOpts = { onConnect: () => void; onDisconnect: () => void };
 const startSession = vi.fn<(o: SessionOpts) => Promise<string>>();
+const endSession = vi.fn(async () => {});
 vi.mock('@elevenlabs/react', () => ({
   useConversation: () => ({
-    status: 'disconnected', startSession, endSession: vi.fn(), isSpeaking: false,
+    status: 'disconnected', startSession, endSession: () => endSession(), isSpeaking: false,
     getInputVolume: () => 0, getOutputVolume: () => 0,
   }),
 }));
@@ -25,6 +26,7 @@ let queryClient: QueryClient;
 let consoleError: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   startSession.mockReset().mockResolvedValue('conv');
+  endSession.mockReset().mockResolvedValue(undefined);
   fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ signed_url: 'wss://x' }) });
   vi.stubGlobal('fetch', fetchMock);
   stopTrack.mockReset();
@@ -84,6 +86,7 @@ describe('TesteAgora', () => {
 
   it.each([
     ['DEMO_LIMIT', 429, /limite de hoje/i],
+    ['IP_LIMIT', 429, /esta conexão chegou ao limite de hoje/i],
     ['RATE_LIMIT', 429, /um minuto/i],
     ['GLOBAL_LIMIT', 503, /mais tarde/i],
     ['DEMO_NOT_FOUND', 404, /venceu/i],
@@ -172,6 +175,31 @@ describe('TesteAgora', () => {
     expect(startSession).not.toHaveBeenCalled();
   });
 
+  it('hanging up while the SDK connects says nothing and is not an ended call', async () => {
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    let reject!: (e: Error) => void;
+    startSession.mockReturnValue(new Promise<string>((_, no) => { reject = no; }));
+    endSession.mockImplementation(async () => {
+      startSession.mock.calls[0][0].onConnect();
+      reject(new Error('Session cancelled during connection'));
+    });
+    renderDoors();
+    await call();
+    await hangUp();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(chatDoor()).toBeEnabled();
+    failureWasLogged();
+  });
+
+  it('a connection the provider refuses does not blame the microphone', async () => {
+    startSession.mockRejectedValue(Object.assign(new Error('limit'), { name: 'SessionConnectionError' }));
+    renderDoors();
+    await call();
+    expect(screen.getByRole('alert')).toHaveTextContent('A ligação não está disponível agora.');
+    failureWasLogged();
+  });
+
   it('a second press after hanging up starts exactly one call', async () => {
     const first = deferred<unknown>();
     const second = deferred<unknown>();
@@ -205,6 +233,15 @@ describe('TesteAgora', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/límite de hoy/i);
     failureWasLogged();
   });
+
+  it.each([['en', 'Call her', /this connection reached today/i], ['es', 'Llamarla', /esta conexión llegó al límite de hoy/i]])(
+    'says the limit of the connection in %s', async (lang, button, reason) => {
+      fetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({ code: 'IP_LIMIT' }) });
+      renderDoors({ lang });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: button })); });
+      expect(screen.getByRole('alert')).toHaveTextContent(reason);
+      failureWasLogged();
+    });
 
   it('refreshes the demo after a call that connected and ended', async () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
