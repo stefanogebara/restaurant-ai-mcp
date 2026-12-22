@@ -23,7 +23,7 @@ jest.mock('../_lib/secure-logger', () => ({
 
 const {
   isTestRestaurant, peekTestRestaurant, noteTestRestaurant, samePhone, guestSendAllowed, guestEmailAllowed, guestEmailDecision,
-  placeholderPhone, _resetCache,
+  placeholderPhone, forgetTestRestaurant, _resetCache,
 } = require('../_lib/test-mode');
 
 const REAL = { data: { is_demo: false }, error: null };
@@ -178,10 +178,10 @@ describe('noteTestRestaurant', () => {
     expect(mockSelect).not.toHaveBeenCalled();
   });
 
-  test('the entry expires after the normal 60 s', () => {
+  test('the entry expires after the 5 s of a test answer', () => {
     jest.useFakeTimers();
     noteTestRestaurant('x');
-    jest.advanceTimersByTime(59 * 1000);
+    jest.advanceTimersByTime(4 * 1000);
     expect(peekTestRestaurant('x')).toBe(true);
     jest.advanceTimersByTime(2 * 1000);
     expect(peekTestRestaurant('x')).toBeUndefined();
@@ -201,4 +201,45 @@ describe('noteTestRestaurant', () => {
 test('a phone verified before the codes existed still receives: verification does not depend on a code', async () => {
   mockResult = row('5511999002121', '2026-12-20T10:00:00Z'); // no demo_test_code on the row
   expect(await guestSendAllowed('r1', '+55 11 99900-2121')).toEqual({ allowed: true });
+});
+
+describe('how long an answer is trusted', () => {
+  let now;
+  beforeEach(() => { now = 1_000_000; jest.spyOn(Date, 'now').mockImplementation(() => now); });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('a cached "is a test" answer lives 5 seconds, "is real" 60 seconds', async () => {
+    for (const [data, life] of [[row(null, null), 5000], [REAL, 60000]]) {
+      _resetCache();
+      mockResult = data;
+      const answer = await isTestRestaurant('r1');
+      mockSelect.mockClear();
+      now += life - 1;
+      expect(await isTestRestaurant('r1')).toBe(answer);
+      expect(peekTestRestaurant('r1')).toBe(answer);
+      expect(mockSelect).not.toHaveBeenCalled();
+      now += 1;
+      expect(peekTestRestaurant('r1')).toBeUndefined();
+      await isTestRestaurant('r1');
+      expect(mockSelect).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  test('{ fresh: true } skips the cache, renews it, and throws when the database cannot answer', async () => {
+    noteTestRestaurant('r1');
+    mockResult = REAL;
+    expect(await isTestRestaurant('r1')).toBe(true);
+    expect(await isTestRestaurant('r1', { fresh: true })).toBe(false);
+    expect(peekTestRestaurant('r1')).toBe(false);
+    mockResult = { data: null, error: { message: 'down' } };
+    await expect(isTestRestaurant('r1', { fresh: true })).rejects.toThrow();
+  });
+
+  test('forgetTestRestaurant clears one restaurant only', () => {
+    noteTestRestaurant('r1');
+    noteTestRestaurant('r2');
+    forgetTestRestaurant('r1');
+    expect(peekTestRestaurant('r1')).toBeUndefined();
+    expect(peekTestRestaurant('r2')).toBe(true);
+  });
 });

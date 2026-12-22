@@ -17,6 +17,7 @@ const {
   parseOnboardingInput,
   buildTables,
   voiceMessages,
+  voiceLocale,
   isVoiceLanguage,
   generateUniqueSlug,
   setupProgress,
@@ -108,6 +109,25 @@ describe('voiceMessages', () => {
     expect(isVoiceLanguage('xx')).toBe(false);
     expect(isVoiceLanguage('toString')).toBe(false);
     expect(isVoiceLanguage(undefined)).toBe(false);
+  });
+});
+
+describe('voiceLocale', () => {
+  test.each([
+    ['pt', 'BR', '+351912345678', 'pt-BR'],
+    ['pt', 'PT', '+5511999999999', 'pt-BR'],
+    ['pt', 'PT', '+351912345678', 'pt-PT'],
+    ['es', 'BR', '+5511999999999', 'es-ES'],
+  ])('%s, %s, %s → %s', (language, country, phone, locale) => {
+    expect(voiceLocale(language, country, phone)).toBe(locale);
+  });
+
+  test('outside Brazil it is the locale of the voice messages, for every language', () => {
+    const languages = [...new Set(Object.values(require('../_lib/country-locale').COUNTRY_LANGUAGE_MAP))];
+    for (const language of languages) {
+      expect(isVoiceLanguage(language)).toBe(true);
+      expect(voiceLocale(language, 'PT', '+351912345678')).toBe(voiceMessages('X', language).locale);
+    }
   });
 });
 

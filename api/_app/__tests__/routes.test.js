@@ -54,6 +54,7 @@ describe('addresses that the old per-file rewrites served', () => {
     ['/api/onboarding/complete', 'onboarding/complete', {}],
     ['/api/demo/create', 'demo/index', { action: 'create' }],
     ['/api/demo', 'demo/index', {}],
+    ['/api/demo/promote', 'demo-promote', {}],
     ['/api/square/callback?code=1', 'square', { route: 'callback' }],
     ['/api/square/webhook', 'square-webhook', {}],
     ['/api/subscription/status', 'subscription-status', {}],

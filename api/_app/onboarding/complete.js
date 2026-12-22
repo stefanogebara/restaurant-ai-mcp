@@ -22,7 +22,7 @@ const logger = createSecureLogger('Onboarding');
 
 const { findOwnerRestaurant } = require('../_services/onboardingRecovery');
 const {
-  parseOnboardingInput, buildTables, voiceMessages, isVoiceLanguage,
+  parseOnboardingInput, buildTables, voiceMessages, voiceLocale, isVoiceLanguage,
   generateUniqueSlug, setupProgress, runSetupSteps,
 } = require('../_lib/onboarding-input');
 
@@ -127,6 +127,9 @@ module.exports = async (req, res) => {
       businessHours: validatedBusinessHours,
       restaurantType: validatedRestaurantType,
     } = parsed.input;
+
+    logger.info(' Starting onboarding for:', customer_email);
+    logger.info(' Restaurant:', restaurant_name);
 
     // Country has already been validated before any persistence or provisioning.
     const resolvedLanguage = COUNTRY_LANGUAGE_MAP[resolvedCountryIso];
@@ -464,10 +467,7 @@ module.exports = async (req, res) => {
     const finalVoiceLanguage = chosenVoiceLanguage || restaurantConfigData.agent_language || 'en';
     const finalMessages = voiceMessages(restaurant_name, finalVoiceLanguage);
     restaurantConfigData.agent_language = finalVoiceLanguage;
-    restaurantConfigData.ai_config.language = finalVoiceLanguage === 'pt'
-      && (resolvedCountryIso === 'BR' || /^\+55/.test(phone_number))
-      ? 'pt-BR'
-      : finalMessages.locale;
+    restaurantConfigData.ai_config.language = voiceLocale(finalVoiceLanguage, resolvedCountryIso, phone_number);
     restaurantConfigData.ai_config.greeting_message = finalMessages.greeting;
     restaurantConfigData.ai_config.farewell_message = finalMessages.farewell;
 

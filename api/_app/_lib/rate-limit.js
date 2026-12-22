@@ -66,6 +66,13 @@ const RATE_LIMITS = {
     message: 'Too many demo creation attempts. Please try again in 15 minutes.',
   },
 
+  // "Ficar com ela": the test restaurant becomes the signed-in owner's real one
+  demo_promote: {
+    windowMs: 60 * 60 * 1000, // 1 hour
+    maxRequests: 10,
+    message: 'Too many attempts. Please try again in one hour.',
+  },
+
   // Chat web de um restaurante de teste, no motor real do WhatsApp (mesmo limite de 'chat')
   'demo-web-chat': {
     windowMs: 60 * 1000,

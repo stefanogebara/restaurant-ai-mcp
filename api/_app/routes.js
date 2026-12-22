@@ -36,6 +36,7 @@ module.exports = {
   'data-deletion': () => require('./data-deletion'),
   'demo-chat': () => require('./demo-chat'),
   'demo-conversation': () => require('./demo-conversation'),
+  'demo-promote': () => require('./demo-promote'),
   'demo-send-whatsapp': () => require('./demo-send-whatsapp'),
   'demo-voice-session': () => require('./demo-voice-session'),
   'demo-web-chat': () => require('./demo-web-chat'),

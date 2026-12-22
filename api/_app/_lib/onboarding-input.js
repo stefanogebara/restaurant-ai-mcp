@@ -73,9 +73,6 @@ function parseOnboardingInput(body) {
 
   if (fieldErrors.length > 0) return { errors: fieldErrors };
 
-  logger.info(' Starting onboarding for:', trimmedCustomerEmail);
-  logger.info(' Restaurant:', trimmedRestaurantName);
-
   // Validate and sanitize business_hours
   const HH_MM_REGEX = /^\d{2}:\d{2}$/;
   let validatedBusinessHours = Array.isArray(business_hours) ? business_hours : [];
@@ -121,7 +118,7 @@ function parseOnboardingInput(body) {
     : null;  // Set to null if invalid value provided
 
   if (restaurant_type && !validatedRestaurantType) {
-    logger.warn(` Invalid restaurant_type "${restaurant_type}". Must be one of: ${ALLOWED_RESTAURANT_TYPES.join(', ')}. Setting to null.`);
+    logger.warn(` Invalid restaurant_type. Must be one of: ${ALLOWED_RESTAURANT_TYPES.join(', ')}. Setting to null.`);
   }
 
   return {
@@ -326,6 +323,14 @@ function voiceMessages(restaurant_name, language) {
   };
 }
 
+// The locale of the agent: Brazilian Portuguese for a restaurant in Brazil or
+// with a Brazilian phone, otherwise the default locale of the language.
+function voiceLocale(language, countryIso, phone) {
+  return language === 'pt' && (countryIso === 'BR' || /^\+55/.test(phone))
+    ? 'pt-BR'
+    : languageToLocale[language] || 'en-US';
+}
+
 // Live setup progress (2026-11-16). A client that sends
 // `Accept: text/event-stream` gets one event per setup result as soon as that
 // result is known, so the onboarding screen shows what really happened instead
@@ -400,6 +405,7 @@ module.exports = {
   parseOnboardingInput,
   buildTables,
   voiceMessages,
+  voiceLocale,
   isVoiceLanguage,
   generateUniqueSlug,
   setupProgress,

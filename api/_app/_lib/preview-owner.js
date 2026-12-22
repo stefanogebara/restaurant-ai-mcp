@@ -35,14 +35,18 @@ const isMobile = (phone) => BR_MOBILE.test(String(phone || '').replace(/\D/g, ''
 
 const isPlainObject = (value) => Object.prototype.toString.call(value) === '[object Object]';
 
+// Made by us for a prospecting lead. Either mark is enough.
+function isPreview(row) {
+  return Boolean(row.scraped_data?.prospect_lead_id) || [row.email, row.demo_contact_email].some(isPreviewEmail);
+}
+
 async function canKeep(row) {
   if (!row || COLUMNS.some((column) => row[column] === undefined)) return refused();
   // The lead mark lives in it: a shape that cannot be read is not "no mark".
   if (row.scraped_data !== null && !isPlainObject(row.scraped_data)) return refused();
 
+  if (!isPreview(row)) return { allowed: true };
   const leadId = row.scraped_data?.prospect_lead_id;
-  const emailMark = [row.email, row.demo_contact_email].some(isPreviewEmail);
-  if (!leadId && !emailMark) return { allowed: true };
   // Marked by e-mail only: there is no lead to compare a phone with.
   if (!leadId) return refused('lead_without_mobile');
 
@@ -66,4 +70,4 @@ async function canKeep(row) {
   }
 }
 
-module.exports = { canKeep, isPreviewEmail, isPlainObject };
+module.exports = { canKeep, isPreview, isPreviewEmail, isPlainObject };

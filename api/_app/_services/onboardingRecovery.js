@@ -10,6 +10,9 @@ const STEP_COLUMNS = 'step,state,attempt_id,lease_until,create_started,resource_
 const LEASE_MS = 90_000;
 const PROVIDER_BASE = 'https://api.elevenlabs.io/v1/convai';
 const DEFINITIVE_REJECTIONS = new Set([400, 401, 403, 404, 422, 429]);
+// 'default' is what sign-up writes; the other is the column's own default, which a
+// restaurant born as a test keeps. Neither is an ElevenLabs voice.
+const NO_VOICE_CHOSEN = ['default', 'default_cartesia_voice'];
 const DEFAULT_VOICE = '21m00Tcm4TlvDq8ikWAM';
 
 async function checked(query) {
@@ -192,7 +195,7 @@ async function syncVoice(config, attempt, save, signal) {
   }
   if (!id) {
     const language = config.agent_language || 'en';
-    const voice = config.voice_id && config.voice_id !== 'default' ? config.voice_id
+    const voice = config.voice_id && !NO_VOICE_CHOSEN.includes(config.voice_id) ? config.voice_id
       : process.env['ELEVENLABS_VOICE_ID_' + language.toUpperCase()]
         || process.env.ELEVENLABS_DEFAULT_VOICE_ID || DEFAULT_VOICE;
     const result = await createAgent({
