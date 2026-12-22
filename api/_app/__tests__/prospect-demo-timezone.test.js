@@ -5,19 +5,23 @@
 // 3 hours off for a São Paulo restaurant. Since 2026-11-12 the column has no
 // default: every creation path must send the zone explicitly.
 
-jest.mock('../_lib/secure-logger', () => ({
-  createSecureLogger: jest.fn(() => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() })),
-}));
+const mockLogs = [];
+jest.mock('../_lib/secure-logger', () => {
+  const log = (...args) => { mockLogs.push(args); };
+  return { createSecureLogger: () => ({ info: log, warn: log, error: log, debug: log }) };
+});
 
 let mockLead;
-const mockInsert = jest.fn(async () => ({ error: null }));
+const mockInsert = jest.fn(async () => ({ data: { id: 'previa-1' }, error: null }));
+const mockTables = jest.fn(async () => ({ error: null }));
 jest.mock('../_lib/supabase', () => ({
   supabaseAdmin: {
-    from: jest.fn(() => {
+    from: jest.fn((name) => {
+      if (name === 'tables') return { insert: (...a) => mockTables(...a) };
       const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: mockLead, error: null }) };
       return chain;
     }),
-    schema: jest.fn(() => ({ from: () => ({ insert: (...a) => mockInsert(...a) }) })),
+    schema: jest.fn(() => ({ from: () => ({ insert: (...a) => ({ select: () => ({ single: () => mockInsert(...a) }) }) }) })),
   },
 }));
 
@@ -28,6 +32,8 @@ afterAll(() => {
 });
 beforeEach(() => {
   mockInsert.mockClear();
+  mockTables.mockClear();
+  mockLogs.length = 0;
   global.fetch = jest.fn(async () => ({ ok: false, status: 404, json: async () => ({}) }));
 });
 afterEach(() => { delete global.fetch; });
@@ -45,4 +51,28 @@ test.each([
   expect(mockInsert).toHaveBeenCalledTimes(1);
   expect(mockInsert.mock.calls[0][0].timezone).toBe(zone);
   expect(mockInsert.mock.calls[0][0].agent_language).toBe('pt');
+});
+
+describe('what else a preview needs', () => {
+  beforeEach(() => { mockLead = { id: 'lead-1', name: 'Bar do Teste', city: 'São Paulo', sector: 'bar', phone: '+5511987654321' }; });
+
+  test('the same tables as a self-made test, so a booking finds room', async () => {
+    expect((await criarPreviaDemo('lead-1')).ok).toBe(true);
+    expect(mockTables.mock.calls).toEqual([[require('../_lib/demo-seeds').buildFakeTables('previa-1')]]);
+  });
+
+  test.each([['refused', async () => ({ error: { message: 'down' } })], ['thrown', async () => { throw new Error('down'); }]])(
+    'the tables are not saved (%s): the link still works, and the log says so', async (_name, insert) => {
+      mockTables.mockImplementationOnce(insert);
+      expect(await criarPreviaDemo('lead-1')).toMatchObject({ ok: true, url: expect.stringContaining('/previa/') });
+      expect(JSON.stringify(mockLogs)).toMatch(/mesas/);
+    });
+
+  test('the token opens the test: neither it nor the phone goes to the log', async () => {
+    const { token } = await criarPreviaDemo('lead-1');
+    expect(mockLogs.length).toBeGreaterThan(0);
+    expect(JSON.stringify(mockLogs)).not.toContain(token);
+    expect(JSON.stringify(mockLogs)).not.toContain(token.slice(0, 8));
+    expect(JSON.stringify(mockLogs)).not.toContain('87654321');
+  });
 });

@@ -302,6 +302,38 @@ describe('an expired test does not answer guests on WhatsApp', () => {
     expect(answers(channel)).toEqual([OVER]);
   });
 
+  test.each(['STOP', ' parar ', 'Unsubscribe'])('the row cannot be read: %s still opts out, once, with its answer', async (word) => {
+    mockDb.whatsapp_sessions = [session(DEMO)];
+    mockDb.fail = sessionCheck;
+    const channel = adapter();
+    expect(await processMessage(channel, message(word))).toMatchObject({ handled: true });
+    expect(require('../_services/campaignService').handleOptOut.mock.calls).toEqual([[DEMO, expect.stringContaining(LEAD)]]);
+    expect(answers(channel)).toHaveLength(1);
+    expect(mockAI).not.toHaveBeenCalled();
+    expect(mockDb.whatsapp_sessions[0].restaurant_id).toBe(DEMO);
+  });
+
+  test.each([['refused', async () => false], ['thrown', async () => { throw new Error('down'); }]])(
+    'the row cannot be read and the opt-out cannot be saved (%s): no false answer, the next delivery saves it', async (_name, optOut) => {
+      const { handleOptOut } = require('../_services/campaignService');
+      mockDb.whatsapp_sessions = [session(DEMO)];
+      mockDb.fail = sessionCheck;
+      handleOptOut.mockImplementationOnce(optOut);
+      const channel = adapter();
+      expect(await processMessage(channel, message('STOP'))).toMatchObject({ handled: false, retryable: true });
+      expect(answers(channel)).toEqual([]);
+      expect(await processMessage(channel, message('STOP'))).toMatchObject({ handled: true });
+      expect(handleOptOut).toHaveBeenCalledTimes(2);
+    });
+
+  test.each(['HELP', 'RELATORIO', 'CANCELAR'])('the row cannot be read: the other keywords wait, as before (%s)', async (word) => {
+    mockDb.whatsapp_sessions = [session(DEMO)];
+    mockDb.fail = sessionCheck;
+    const channel = adapter();
+    expect(await processMessage(channel, message(word))).toMatchObject({ handled: false, retryable: true, skipped: 'restaurant_lookup_failed' });
+    expect(answers(channel)).toEqual([]);
+  });
+
   test('a guest of a real restaurant in the registry is answered even when that read fails', async () => {
     mockDb.whatsapp_sessions = [session('house-a', { demo: false })];
     const channel = adapter();

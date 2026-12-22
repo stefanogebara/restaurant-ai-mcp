@@ -9,9 +9,9 @@
  *
  * It reuses the Google data the discovery step already scraped onto the lead
  * (name, rating, reviews_count, address) — NO second Places call — and inserts
- * a minimal demo restaurant_config row that /previa/:token renders. Tables and
- * reservations are NOT seeded: the prévia shows the 2-act narrative, not the
- * full dashboard.
+ * a minimal demo restaurant_config row that /previa/:token renders, with the
+ * example tables of any demo, so a booking test finds room. Reservations are NOT
+ * seeded: the prévia shows the 2-act narrative, not the full dashboard.
  *
  * The link is built HERE (never by the LLM — R4: the model must never write a
  * URL the system didn't paste). The responder appends what this returns.
@@ -20,6 +20,7 @@
 const crypto = require('crypto');
 const { supabaseAdmin } = require('../supabase');
 const { createSecureLogger } = require('../secure-logger');
+const { buildFakeTables } = require('../demo-seeds');
 const { getProfile } = require('./prospect-product');
 const { signPreviaToken, verifyPreviaToken } = require('./previa-token');
 
@@ -290,13 +291,24 @@ async function criarPreviaDemo(leadId) {
     };
     if (lead.website) payload.website = lead.website;
 
-    const { error: insErr } = await supabaseAdmin
+    const { data: created, error: insErr } = await supabaseAdmin
       .schema('restaurant')
       .from('restaurant_config')
-      .insert(payload);
+      .insert(payload)
+      .select('id')
+      .single();
     if (insErr) return { ok: false, error: `insert: ${insErr.message}` };
 
-    logger.info(`prévia criada lead=${leadId} token=${token}`);
+    // Best effort, like the demo creation: the link must not fail over the tables.
+    try {
+      const { error: tablesErr } = await supabaseAdmin.from('tables').insert(buildFakeTables(created.id));
+      if (tablesErr) throw new Error(tablesErr.message);
+    } catch (err) {
+      logger.warn(`prévia sem mesas lead=${leadId}:`, err.message);
+    }
+
+    // Never the token: whoever has it opens the test.
+    logger.info(`prévia criada lead=${leadId}`);
     return { ok: true, token, url: previaUrl(token) };
   } catch (err) {
     return { ok: false, error: err.message };

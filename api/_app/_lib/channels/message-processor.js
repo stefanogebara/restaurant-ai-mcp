@@ -20,7 +20,7 @@ const { getOrCreateSession, getSessionByPhone, setSessionRestaurant,
 const { getAllActiveRestaurants } = require('../restaurant-registry');
 const { getWhatsAppProvider } = require('../whatsapp-sender');
 const { processWithAI, cleanHistoryForStorage } = require('../../_services/whatsapp/conversation');
-const { handleKeyword } = require('../../_services/whatsapp/keyword-handler');
+const { handleKeyword, isOptOut } = require('../../_services/whatsapp/keyword-handler');
 const { isRateLimited } = require('../../_services/whatsapp/rate-limiter');
 const { findPendingFeedbackForPhone, processFeedbackReply } = require('../../_services/feedbackService');
 const { handleSurveyReply } = require('../../_services/surveyReplyHandler');
@@ -81,6 +81,7 @@ const DEMO_OVER_REPLY = {
   en: 'The test of this restaurant is over. To go on with her, open the page of your test and keep the restaurant.',
 };
 const inLanguage = (reply, language) => reply[String(language || 'pt').toLowerCase().slice(0, 2)] || reply.pt;
+const keepReply = (language) => inLanguage(KEEP_REPLY, language);
 
 /**
  * The fixed answer to the first code of the demo page, in the test restaurant's language. A demo is
@@ -291,7 +292,7 @@ async function processMessage(adapter, msg, options = {}) {
     const kept = await confirmKeepOnReply(from, text);
     if (kept) {
       try {
-        const sent = await enviarComGuarda(adapter, from, inLanguage(KEEP_REPLY, kept.language),
+        const sent = await enviarComGuarda(adapter, from, keepReply(kept.language),
           'codigo_conta', receiverContext, sendAttempt);
         return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
           skipped: sent.entregue ? 'keep_confirmed' : 'keep_reply_failed' };
@@ -459,6 +460,7 @@ async function processMessage(adapter, msg, options = {}) {
   //     For returning sessions (session already has restaurant_id from a prior message), the
   //     routing block is skipped, leaving session.restaurant null and the AI without context.
   let expiredDemo = null;
+  let restaurantUnknown = false;
   if (session.restaurant_id && !session.restaurant) {
     try {
       const allRestaurants = await getAllActiveRestaurants();
@@ -500,11 +502,18 @@ async function processMessage(adapter, msg, options = {}) {
           // message waits for the next delivery. A restaurant in the active
           // registry never gets here.
           logger.warn(`[${providerName}] Não foi possível checar se o restaurante ainda existe:`, e.message);
-          return { handled: false, retryable: true, skipped: 'restaurant_lookup_failed' };
+          // An opt-out needs only the id, and the provider may not deliver it again:
+          // the keyword step below handles it and returns.
+          if (typeof text !== 'string' || !isOptOut(text.trim().toUpperCase())) {
+            return { handled: false, retryable: true, skipped: 'restaurant_lookup_failed' };
+          }
+          restaurantUnknown = true;
         }
 
         if (config?.is_demo === true && isDemoOver(config)) expiredDemo = config;
-        if (existe) {
+        if (restaurantUnknown) {
+          // The session stays as it is until a message whose restaurant can be read.
+        } else if (existe) {
           // Caso legítimo: demo vinculado (inativo no registry, vivo no config).
           logger.info(`[${providerName}] restaurant_id fora do registry ativo, mas existe no config — segue (demo)`);
         } else {
@@ -537,6 +546,7 @@ async function processMessage(adapter, msg, options = {}) {
     try {
       const handled = await handleKeyword(normalizedText, from, session, {
         ...receiverContext,
+        optOutMustBeSaved: restaurantUnknown,
         beforeReportSend: () => reserveSendAttempt(identity, messageId),
         releaseRejectedReport: () => releaseRejectedSend(identity, messageId),
         sendText: (body, purpose = 'keyword') =>
@@ -900,4 +910,4 @@ async function sendRestaurantPicker(adapter, from, restaurants, receiverContext,
   return { ...delivery, definitiveFailure: result?.definitiveFailure === true };
 }
 
-module.exports = { processMessage };
+module.exports = { processMessage, keepReply };
