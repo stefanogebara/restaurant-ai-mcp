@@ -197,3 +197,8 @@ describe('noteTestRestaurant', () => {
     expect(peekTestRestaurant('')).toBeUndefined();
   });
 });
+
+test('a phone verified before the codes existed still receives: verification does not depend on a code', async () => {
+  mockResult = row('5511999002121', '2026-12-20T10:00:00Z'); // no demo_test_code on the row
+  expect(await guestSendAllowed('r1', '+55 11 99900-2121')).toEqual({ allowed: true });
+});

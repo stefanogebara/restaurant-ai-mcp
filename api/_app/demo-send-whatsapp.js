@@ -33,6 +33,7 @@
  * o que ainda não existe.
  */
 
+const crypto = require('crypto');
 const { supabaseAdmin } = require('./_lib/supabase');
 const { checkRateLimit, getClientId } = require('./_lib/rate-limit');
 const { createSecureLogger } = require('./_lib/secure-logger');
@@ -232,36 +233,59 @@ module.exports = async function handler(req, res) {
   });
 
   // ── 5b. Guarda o telefone digitado como NÃO verificado, ANTES do vínculo da
-  //      sessão: a resposta só chega depois dele, e ela precisa achar o telefone. Só uma resposta dele
-  //      no WhatsApp o verifica (message-processor). Um número DIFERENTE do
-  //      guardado limpa a verificação antiga; reenviar o teste ao MESMO número
-  //      mantém o que já estava verificado. ──
+  //      sessão: a resposta só chega depois dele, e ela precisa achar o telefone.
+  //      Só o código de quatro dígitos, mandado desse telefone, o verifica
+  //      (message-processor). O código vai apenas nesta resposta HTTP: nunca no
+  //      log nem na mensagem. Um número DIFERENTE do guardado limpa a verificação
+  //      antiga e ganha código novo; o mesmo número mantém o que já tinha. ──
   let verificado = false;
+  let codigo = null;
   if (restaurante_do_demo) {
     const mesmoTelefone = samePhone(restaurante_do_demo.demo_test_phone, telefone);
     const tabela = () => supabaseAdmin.schema('restaurant').from('restaurant_config');
+    const novoCodigo = () => String(crypto.randomInt(10000)).padStart(4, '0');
     try {
       if (!mesmoTelefone) {
-        // O telefone e a verificação mudam JUNTOS, num só update: nunca o
-        // telefone sozinho ao lado de uma verificação de outro número.
-        const { error } = await tabela()
-          .update({ demo_test_phone: telefone, demo_test_phone_verified_at: null })
+        // O telefone, a verificação e o código mudam JUNTOS, num só update: nunca
+        // o telefone sozinho ao lado de uma verificação de outro número.
+        const code = novoCodigo();
+        const { data: rows, error } = await tabela()
+          .update({ demo_test_phone: telefone, demo_test_phone_verified_at: null, demo_test_code: code })
           .eq('id', restaurante_do_demo.id)
-          .eq('is_demo', true);
+          .eq('is_demo', true)
+          .select('id');
         if (error) throw new Error('update failed');
+        if (rows?.length) codigo = code;
       } else {
-        // Mesmo telefone: não grava nada. Relê a linha agora (a leitura do
-        // início é antiga) e informa `verified` só pelo que está gravado.
+        // Mesmo telefone: relê a linha agora (a leitura do início é antiga) e
+        // informa `verified` e o código só pelo que está gravado.
         const { data, error } = await tabela()
-          .select('demo_test_phone, demo_test_phone_verified_at')
+          .select('demo_test_phone, demo_test_phone_verified_at, demo_test_code')
           .eq('id', restaurante_do_demo.id)
           .maybeSingle();
         if (error) throw new Error('read failed');
-        verificado = samePhone(data?.demo_test_phone, telefone) &&
-          Boolean(data?.demo_test_phone_verified_at);
+        if (samePhone(data?.demo_test_phone, telefone)) {
+          verificado = Boolean(data.demo_test_phone_verified_at);
+          if (!verificado) codigo = data.demo_test_code || null;
+          if (!verificado && !codigo) {
+            // Telefone guardado sem código. Só grava se a linha ainda for esta.
+            const code = novoCodigo();
+            const { data: rows, error: writeError } = await tabela()
+              .update({ demo_test_code: code })
+              .eq('id', restaurante_do_demo.id)
+              .eq('is_demo', true)
+              .eq('demo_test_phone', data.demo_test_phone)
+              .is('demo_test_phone_verified_at', null)
+              .is('demo_test_code', null)
+              .select('id');
+            if (writeError) throw new Error('update failed');
+            if (rows?.length) codigo = code;
+          }
+        }
       }
     } catch (err) {
       verificado = false;
+      codigo = null;
       logger.warn('Não foi possível guardar o telefone do teste', { demoId: restaurante_do_demo.id });
     }
   }
@@ -290,6 +314,7 @@ module.exports = async function handler(req, res) {
     success: true,
     data: {
       verified: verificado,
+      ...(codigo ? { code: codigo } : {}),
       sent_to: mascarar(telefone),
       // O cliente não recebe o messageId: é identificador interno da Meta e
       // não serve para nada na UI.

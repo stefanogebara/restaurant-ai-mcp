@@ -47,6 +47,8 @@ const mockQuery = {
   from: () => mockQuery, select: () => mockQuery,
   eq: (k, v) => { mockQuery._filters.push([k, v]); mockAllFilters.push([k, v]); return mockQuery; },
   _filters: [],
+  is: (k, v) => { mockQuery._filters.push([k, v]); return mockQuery; },
+  data: null, // rows a conditional write returns
   update: (campos) => {
     mockUpdates.push(campos);
     mockQuery._filters = [];
@@ -86,6 +88,7 @@ beforeEach(() => {
   mockUpdateFilters.length = 0;
   mockFreshRow = null;
   mockReads = 0;
+  mockQuery.data = [{ id: 'demo-1' }];
   mockDemoRow = { id: 'demo-1', restaurant_name: 'Mocotó', agent_language: 'pt-BR' };
   mockCheckRateLimit.mockResolvedValue(LIBERADO);
   mockConfigurado.mockReturnValue(true);
@@ -273,7 +276,9 @@ describe('telefone do teste: só vale depois que responde', () => {
     const res = await enviar('+55 11 99999-8888');
     expect(res.statusCode).toBe(200);
     expect(res.body.data.verified).toBe(false);
-    expect(mockUpdates).toEqual([{ demo_test_phone: '5511999998888', demo_test_phone_verified_at: null }]);
+    expect(res.body.data.code).toMatch(/^\d{4}$/);
+    expect(mockUpdates).toEqual([{ demo_test_phone: '5511999998888', demo_test_phone_verified_at: null,
+      demo_test_code: res.body.data.code }]);
     expect(mockUpdateFilters[0]).toEqual([['id', 'demo-1'], ['is_demo', true]]);
   });
 
@@ -282,7 +287,8 @@ describe('telefone do teste: só vale depois que responde', () => {
       demo_test_phone_verified_at: '2026-12-20T10:00:00Z' };
     const res = await enviar('5521988887777');
     expect(res.body.data.verified).toBe(false);
-    expect(mockUpdates).toEqual([{ demo_test_phone: '5521988887777', demo_test_phone_verified_at: null }]);
+    expect(mockUpdates).toEqual([{ demo_test_phone: '5521988887777', demo_test_phone_verified_at: null,
+      demo_test_code: res.body.data.code }]);
   });
 
   test('reenviar ao MESMO número verificado mantém a verificação e não grava nada', async () => {
@@ -291,6 +297,7 @@ describe('telefone do teste: só vale depois que responde', () => {
     mockFreshRow = mockDemoRow;
     const res = await enviar('5511999998888');
     expect(res.body.data.verified).toBe(true);
+    expect(res.body.data).not.toHaveProperty('code');
     expect(mockUpdates).toHaveLength(0);
   });
 
@@ -309,7 +316,48 @@ describe('telefone do teste: só vale depois que responde', () => {
       demo_test_phone_verified_at: '2026-12-20T10:05:00Z' };
     const res = await enviar('5511999998888');
     expect(res.body.data.verified).toBe(false);
+    expect(res.body.data).not.toHaveProperty('code'); // nem o código do outro
     expect(mockUpdates).toHaveLength(0); // nenhuma escrita do telefone sozinho
+  });
+
+  test('o mesmo telefone ainda não verificado mantém o código', async () => {
+    mockDemoRow = { ...mockDemoRow, demo_test_phone: '5511999998888', demo_test_phone_verified_at: null,
+      demo_test_code: '0042' };
+    const res = await enviar('5511999998888');
+    expect(res.body.data.code).toBe('0042');
+    expect(mockUpdates).toHaveLength(0);
+  });
+
+  test('telefone guardado antes dos códigos ganha um, sem pisar em outro pedido', async () => {
+    mockDemoRow = { ...mockDemoRow, demo_test_phone: '5511999998888', demo_test_phone_verified_at: null,
+      demo_test_code: null };
+    const res = await enviar('5511999998888');
+    expect(mockUpdates).toEqual([{ demo_test_code: res.body.data.code }]);
+    expect(res.body.data.code).toMatch(/^\d{4}$/);
+    expect(mockUpdateFilters[0]).toEqual([['id', 'demo-1'], ['is_demo', true],
+      ['demo_test_phone', '5511999998888'], ['demo_test_phone_verified_at', null], ['demo_test_code', null]]);
+  });
+
+  test('se a linha mudou antes da escrita, nenhum código é mostrado', async () => {
+    mockDemoRow = { ...mockDemoRow, demo_test_phone: '5511999998888', demo_test_phone_verified_at: null };
+    mockQuery.data = [];
+    const res = await enviar('5511999998888');
+    expect(res.body.data).not.toHaveProperty('code');
+  });
+
+  test('número novo: se a escrita não pegou nenhuma linha, nenhum código é mostrado', async () => {
+    mockQuery.data = [];
+    const res = await enviar('5511999998888');
+    expect(res.body.data).not.toHaveProperty('code');
+  });
+
+  test('o código não vai no log nem na mensagem de WhatsApp', async () => {
+    mockDemoRow = { ...mockDemoRow, demo_test_phone: '5511999998888', demo_test_phone_verified_at: null,
+      demo_test_code: '7319' };
+    const res = await enviar('5511999998888');
+    expect(res.body.data.code).toBe('7319');
+    expect(JSON.stringify(Object.values(mockLogger).map(f => f.mock.calls))).not.toContain('7319');
+    expect(JSON.stringify(mockSendTemplate.mock.calls)).not.toContain('7319');
   });
 });
 

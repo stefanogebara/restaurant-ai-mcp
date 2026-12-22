@@ -447,9 +447,11 @@ describe('GET ?action=session', () => {
       demo_expires_at: new Date(Date.now() + 5 * 86400000).toISOString(),
       demo_test_phone_verified_at: '2026-12-20T10:00:00Z',
     };
+
     const gtSingle = jest.fn().mockResolvedValue({ data: config, error: null });
-    mockFrom.mockReturnValue({ select: jest.fn().mockReturnValue({
-      eq: jest.fn().mockReturnValue({ gt: jest.fn().mockReturnValue({ single: gtSingle }) }) }) });
+    const select = jest.fn().mockReturnValue({
+      eq: jest.fn().mockReturnValue({ gt: jest.fn().mockReturnValue({ single: gtSingle }) }) });
+    mockFrom.mockReturnValue({ select });
     mockSchema.mockReturnValue({ from: mockFrom });
     getAllTables.mockResolvedValue({ success: true, tables: [] });
     getUpcomingReservations.mockResolvedValue({ success: true, reservations: [] });
@@ -457,7 +459,9 @@ describe('GET ?action=session', () => {
     await handler({ method: 'GET', query: { action: 'session', token: 'valid-token-abc' }, headers: {} }, res);
     const body = res.json.mock.calls[0][0];
     expect(body.test_phone_verified).toBe(true);
-    expect(JSON.stringify(body)).not.toMatch(/demo_test_phone/);
+    expect(JSON.stringify(body)).not.toMatch(/demo_test_phone|demo_test_code/);
+    // The code is never read for the session, so it cannot leak through it.
+    expect(select.mock.calls.flat().join()).not.toMatch(/demo_test_code/);
   });
 
   // Regressão 25/ago (#79): a sessão chamava getUpcomingReservations SEM o

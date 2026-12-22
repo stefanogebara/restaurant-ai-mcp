@@ -177,3 +177,40 @@ describe('TestarNoMeuWhatsApp', () => {
     await waitFor(() => expect(screen.getByText(/demo link expired/i)).toBeInTheDocument());
   });
 });
+
+describe('o código que prova que o telefone é do visitante', () => {
+  const responder = (data: Record<string, unknown>) => vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+    Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true, data }) } as Response));
+
+  const pedir = async (lang: string) => {
+    render(<TestarNoMeuWhatsApp demoToken="tok-secreto" restaurantName="Casa" lang={lang} />);
+    await userEvent.type(screen.getByRole('textbox'), '5511999998888');
+    await userEvent.click(screen.getByRole('button'));
+    await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
+  };
+
+  it.each([
+    ['pt-BR', 'Responda no WhatsApp com o código 4821'],
+    ['en', 'Reply on WhatsApp with the code 4821'],
+    ['es', 'Responde en WhatsApp con el código 4821'],
+  ])('%s: pede o código, fácil de ler e de selecionar', async (lang, frase) => {
+    responder({ can_reply: true, verified: false, code: '4821' });
+    await pedir(lang);
+
+    const codigo = screen.getByText('4821');
+    expect(codigo).toHaveClass('select-all');
+    expect(codigo.closest('p')?.textContent).toBe(frase);
+  });
+
+  it('telefone já verificado não pede código', async () => {
+    responder({ can_reply: true, verified: true });
+    await pedir('pt-BR');
+    expect(screen.queryByText(/código/i)).not.toBeInTheDocument();
+  });
+
+  it('sem vínculo a resposta não chega ao teste: não pede código', async () => {
+    responder({ can_reply: false, verified: false, code: '4821' });
+    await pedir('pt-BR');
+    expect(screen.queryByText(/código/i)).not.toBeInTheDocument();
+  });
+});

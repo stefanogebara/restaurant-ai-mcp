@@ -60,6 +60,25 @@ function ratingReplyText(purpose, result, language) {
 }
 
 /**
+ * The fixed answer to the test code, in the test restaurant's language. A demo is
+ * not in the active registry, so the language comes from its own row.
+ */
+async function testPhoneReply(restaurantId) {
+  let language = 'pt';
+  try {
+    const { supabaseAdmin } = require('../supabase');
+    const { data } = await supabaseAdmin.schema('restaurant').from('restaurant_config')
+      .select('agent_language').eq('id', restaurantId).maybeSingle();
+    if (data?.agent_language) language = data.agent_language.toLowerCase();
+  } catch {
+    logger.warn('test restaurant language unavailable; answering in Portuguese');
+  }
+  if (language.startsWith('es')) return 'Listo, este es tu número de prueba. Haz una reserva por aquí.';
+  if (language.startsWith('en')) return 'Done, this is your test number. Make a booking right here.';
+  return 'Pronto, este é o seu número de teste. Faça uma reserva por aqui.';
+}
+
+/**
  * Envia e OLHA o resultado.
  *
  * Os adapters não lançam quando o envio falha — devolvem `{ success: false }`.
@@ -485,12 +504,17 @@ async function processMessage(adapter, msg, options = {}) {
     }
   }
 
-  // In a test restaurant, a phone becomes the visitor's only by replying here.
-  // After the keyword step on purpose: an opt-out (STOP, PARAR, UNSUBSCRIBE) returns
-  // above and never verifies. Only real WhatsApp providers count.
-  // Never throws; a failure is logged inside without the phone.
-  if (sendAttempt.restaurantId && VERIFYING_PROVIDERS.includes(providerName)) {
-    await verifyTestPhoneOnReply(sendAttempt.restaurantId, from);
+  // In a test restaurant, a phone becomes the visitor's only by sending the code
+  // the demo page shows. After the keyword step on purpose: an opt-out (STOP,
+  // PARAR, UNSUBSCRIBE) returns above. Only real WhatsApp providers count.
+  // Never throws; a failure is logged inside without the phone, and the message
+  // then goes on as a normal one.
+  if (sendAttempt.restaurantId && VERIFYING_PROVIDERS.includes(providerName) &&
+      (await verifyTestPhoneOnReply(sendAttempt.restaurantId, from, text)) === 'verified') {
+    const sent = await enviarComGuarda(adapter, from, await testPhoneReply(sendAttempt.restaurantId),
+      'codigo_teste', receiverContext, sendAttempt);
+    return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
+      skipped: sent.entregue ? 'test_phone_verified' : 'test_phone_reply_failed' };
   }
 
   // 8d. Feedback e pesquisa — DEPOIS do roteamento (bug #66).

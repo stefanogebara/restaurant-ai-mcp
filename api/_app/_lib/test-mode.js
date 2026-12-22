@@ -5,7 +5,7 @@
  *
  * A guest-facing sender asks guestSendAllowed / guestEmailAllowed before it
  * sends. A test restaurant sends only to the phone its visitor typed AND
- * verified (replied from). Everything else stays silent.
+ * verified (sent the page's code from). Everything else stays silent.
  */
 
 const crypto = require('crypto');
@@ -52,35 +52,39 @@ async function verifiedTestPhone(restaurantId) {
   return data.demo_test_phone;
 }
 
-// The only way a phone becomes the visitor's: an inbound message that the message
-// processor resolved to a session bound to THIS test restaurant, from the phone
-// stored in demo_test_phone. Typing a number never verifies it. The write is
-// conditional (still a demo, still the same phone, still unverified), so it
-// happens once and cannot verify a phone that was replaced in the meantime.
-// A failure never breaks message processing.
-async function verifyTestPhoneOnReply(restaurantId, sender) {
+// The only way a phone becomes the visitor's: the four digits the demo page shows,
+// sent from the phone stored in demo_test_phone, in a session the message
+// processor bound to THIS test restaurant. Typing a number never verifies it, and
+// neither does any other reply: the person who owns a typed number may only be
+// asking who we are. The write is conditional (still a demo, same phone, same
+// code, still unverified), so it happens once and cannot verify a phone that was
+// replaced in the meantime. A failure never breaks message processing.
+async function verifyTestPhoneOnReply(restaurantId, sender, text) {
   try {
-    if (!restaurantId || typeof restaurantId !== 'string' || !sender) return false;
-    if (!(await isTestRestaurant(restaurantId))) return false;
+    const code = typeof text === 'string' ? text.replace(/\s/g, '') : '';
+    if (!/^\d{4}$/.test(code)) return 'not_a_code';
+    if (!restaurantId || typeof restaurantId !== 'string' || !sender) return 'not_a_code';
+    if (!(await isTestRestaurant(restaurantId))) return 'not_a_code';
     const { data, error } = await configTable()
-      .select('is_demo, demo_test_phone, demo_test_phone_verified_at')
+      .select('is_demo, demo_test_phone, demo_test_phone_verified_at, demo_test_code')
       .eq('id', restaurantId)
       .maybeSingle();
     if (error) throw new Error('read failed');
-    if (data?.is_demo !== true || !data.demo_test_phone || data.demo_test_phone_verified_at) return false;
-    if (!samePhone(data.demo_test_phone, sender)) return false;
+    if (data?.is_demo !== true || !data.demo_test_phone || data.demo_test_phone_verified_at) return 'not_a_code';
+    if (data.demo_test_code !== code || !samePhone(data.demo_test_phone, sender)) return 'not_a_code';
     const { data: rows, error: updateError } = await configTable()
-      .update({ demo_test_phone_verified_at: new Date().toISOString() })
+      .update({ demo_test_phone_verified_at: new Date().toISOString(), demo_test_code: null })
       .eq('id', restaurantId)
       .eq('is_demo', true)
       .eq('demo_test_phone', data.demo_test_phone)
+      .eq('demo_test_code', code)
       .is('demo_test_phone_verified_at', null)
       .select('id');
     if (updateError) throw new Error('update failed');
-    return Array.isArray(rows) && rows.length > 0;
+    return Array.isArray(rows) && rows.length > 0 ? 'verified' : 'not_a_code';
   } catch (err) {
     logger.warn('test phone could not be verified on reply');
-    return false;
+    return 'not_a_code';
   }
 }
 
