@@ -130,6 +130,34 @@ describe('a second booking in a chat that already holds a real code', () => {
     expect(await run('Sim', history)).toBe('Qual é o nome completo?');
   });
 
+  // Same day, live: after the readback of a new booking the model answered with
+  // the code of the earlier one. The code is real, the booking is not.
+  const READBACK = 'Ótimo! Temos mesa disponível. Confirma os detalhes?\n- **Data:** sábado, 26 de dezembro\n- **Horário:** 20h\n- **Pessoas:** 2';
+  const comReadback = [...history, { role: 'user', content: 'Outra reserva, sábado 20h' }, { role: 'assistant', content: READBACK }];
+
+  test.each([`Perfeito! Sua reserva está confirmada! Confirmação: ${CODE}`, 'Perfeito! Sua reserva está confirmada!'])(
+    'a yes to a new readback is never answered with the older booking: %s', async falsa => {
+      mockCreate.mockResolvedValue(text(falsa));
+      const reply = await run('Sim, pode confirmar', comReadback);
+      expect(mockCreate).toHaveBeenCalledTimes(2);
+      expect(reply).not.toMatch(CLAIM);
+      expect(reply).toMatch(/ainda não/i);
+    });
+
+  test('the correction also covers a change, so it never turns into a second booking', async () => {
+    mockCreate.mockResolvedValue(text('Sua reserva está confirmada!'));
+    await run('Sim', comReadback);
+    expect(JSON.stringify(mockCreate.mock.calls[1][0])).toMatch(/modify_reservation/);
+  });
+
+  test('thanks after "anything else?" may still get "confirmada"', async () => {
+    const final = 'Imagina! Sua reserva está confirmada para as 20h.';
+    mockCreate.mockResolvedValueOnce(text(final));
+    expect(await run('Não, obrigada!', [...history, { role: 'user', content: 'ok' },
+      { role: 'assistant', content: 'Te esperamos às 20h! Posso ajudar em algo mais?' }])).toBe(final);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
+
   test.each([
     ['the real code again', 'Qual o código?', `Seu código é **${CODE}**.`],
     ['an example of the format', 'Quero cancelar', 'Me manda o código? Ele é assim: RES-20261220-XXXX'],

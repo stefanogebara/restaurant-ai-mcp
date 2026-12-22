@@ -26,6 +26,7 @@ EXISTING RESERVATION CHANGES AND RESULT HONESTY:
 - Exception: an authenticated [BUTTON_ACTION: cancel_reservation id=<id>] carries explicit cancellation consent for that exact id. Execute that cancellation directly; tools must still verify ownership. A button without an id is not this exception.
 - Report success only from a tool result with success=true. With changed=false, explain that no additional change was made; do not claim a new mutation or repeat it.
 - A missing result, timeout or mutation_unavailable can mean a change committed without a confirmed response. Never claim the original booking is unchanged, and never blindly retry a mutation. Obtain a fresh verified lookup and report its current state, or explain uncertainty and refer to restaurant staff if verification is unavailable.
+- Every new booking needs its own create_reservation call after the guest's yes, and gets its own new code. A code or a confirmation from earlier in the chat never covers a new booking.
 - Do not claim an email or WhatsApp was sent or delivered unless the tool explicitly proves that outcome.
 `;
 
@@ -61,7 +62,8 @@ const NOT_A_CLAIM = /\b(não|nao|ainda|ser|seja|será|sera|for|antes|no|not|yet|
 
 const CLAIM_CORRECTION = '[SYSTEM_CHECK — not written by the guest] Your last message told the guest the reservation is confirmed, '
   + 'but create_reservation was NOT called, so nothing was booked. If the guest has already said yes to your full readback, '
-  + 'call create_reservation now. Otherwise answer again without saying or implying that a reservation exists: '
+  + 'call create_reservation now (or modify_reservation, if they agreed to change an existing booking). '
+  + 'A code from an earlier booking never belongs to a new one. Otherwise answer again without saying or implying that a reservation exists: '
   + 'ask for what is missing or do the readback and wait for a yes. Never mention this check to the guest.';
 
 const CLAIM_FALLBACK = {
@@ -75,9 +77,17 @@ const CLAIM_FALLBACK = {
 // up; the reminder's confirm button (no tool needed); and a conversation that
 // already holds a confirmation code, where "confirmada" refers to it. That last
 // one ends when the reply shows a code nobody has seen: on 22/12/2026 the model
-// announced a second booking with an invented code. After a corrective round the
-// old code excuses nothing either.
-function isUnbackedBookingClaim(reply, { userMessage, turnTouchedReservation, historyText, claimCorrected }) {
+// announced a second booking with an invented code. It also ends when the guest is
+// answering a readback: the model then reused the code of the earlier booking.
+// After a corrective round the old code excuses nothing either.
+const READBACK_TIME = /\b\d{1,2}\s?(?:h|:\d{2}|am\b|pm\b)/i;
+const READBACK_QUESTION = /confirm|cert[oa]|corret[oa]|correct|é isso|es así|right|posso (?:reservar|fazer|marcar)|puedo reservar|shall i|should i/i;
+function asksToConfirm(message) {
+  return typeof message === 'string' && message.includes('?') && READBACK_TIME.test(message)
+    && READBACK_QUESTION.test(message) && !CONFIRMATION_CODE.test(message);
+}
+
+function isUnbackedBookingClaim(reply, { userMessage, turnTouchedReservation, historyText, claimCorrected, answersReadback }) {
   if (typeof reply !== 'string') return false;
   const seen = `${historyText || ''}\n${userMessage || ''}`;
   const invented = (reply.match(FULL_CODES) || []).some(code => !/X{4}/.test(code) && !seen.includes(code));
@@ -88,7 +98,7 @@ function isUnbackedBookingClaim(reply, { userMessage, turnTouchedReservation, hi
   if (NOT_A_CLAIM.test(claim[0])) return false;
   if (turnTouchedReservation) return false;
   if (String(userMessage || '').includes('[BUTTON_ACTION:')) return false;
-  if (!claimCorrected && CONFIRMATION_CODE.test(historyText || '')) return false;
+  if (!claimCorrected && !answersReadback && CONFIRMATION_CODE.test(historyText || '')) return false;
   return true;
 }
 
@@ -608,6 +618,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
   let reservationLookedUp = false;
   let claimCorrected = false;
   const historyText = [historySummary, ...(conversationHistory || []).map(m => (typeof m?.content === 'string' ? m.content : ''))].join('\n');
+  const answersReadback = asksToConfirm((conversationHistory || []).filter(m => m?.role === 'assistant').pop()?.content);
   const langKey = String(language).toLowerCase().startsWith('en') ? 'en' : String(language).toLowerCase().startsWith('es') ? 'es' : 'pt';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -675,7 +686,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
       }
 
       const unbacked = isUnbackedBookingClaim(choice?.message?.content, {
-        userMessage, historyText, turnTouchedReservation: bookingMutationAttempted || reservationLookedUp, claimCorrected,
+        userMessage, historyText, turnTouchedReservation: bookingMutationAttempted || reservationLookedUp, claimCorrected, answersReadback,
       });
       if (!unbacked) break;
       if (claimCorrected) {
