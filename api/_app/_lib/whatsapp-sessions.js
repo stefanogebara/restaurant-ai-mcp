@@ -287,6 +287,18 @@ async function resetSessionRestaurant(sessionId) {
 }
 
 /**
+ * Undo a demo link: the session goes back to "no restaurant", only while it still
+ * carries that demo conversation. Throws on a database error.
+ */
+async function unbindDemoSession(sessionId, conversationId) {
+  const { error } = await centralSupabase.from('whatsapp_sessions')
+    .update({ restaurant_id: null, restaurant_confirmed: false,
+      conversation_history: [], conversation_id: null, handoff_paused_until: null })
+    .eq('id', sessionId).eq('conversation_id', conversationId);
+  if (error) throw new Error('Demo session unbind failed');
+}
+
+/**
  * Get session by phone number
  * @param {string} senderPhone - Customer's phone number
  * @returns {Promise<object|null>} Active session or null
@@ -589,6 +601,7 @@ module.exports = {
   resetSessionRestaurant,
   getSessionByPhone,
   getSessionByConversationId,
+  unbindDemoSession,
   clearSession,
   clearSessionsByPhone,
   cleanupExpiredSessions,

@@ -17,14 +17,15 @@
 'use strict';
 
 const { createSecureLogger } = require('./_lib/secure-logger');
-const { rejectOversizedBody } = require('./_lib/rate-limit');
+const { rejectOversizedBody, isMessageDuplicate } = require('./_lib/rate-limit');
 const { setWebhookCors } = require('./_lib/cors');
 const { updateDeliveryStatus } = require('./_services/campaignService');
 const { updateWhatsAppTestMessageStatus } = require('./_services/whatsappTestMessageService');
 const { applyConfirmationReceipt } = require('./_services/reservationWhatsAppDelivery');
 const { applyManagerReceipt } = require('./_services/managerMessageDelivery');
 const { MetaAdapter } = require('./_lib/channels/meta-adapter');
-const { processMessage } = require('./_lib/channels/message-processor');
+const { processMessage, keepReply } = require('./_lib/channels/message-processor');
+const { confirmKeepOnReply } = require('./_lib/keep-proof');
 
 const logger = createSecureLogger('WhatsApp');
 const adapter = new MetaAdapter();
@@ -49,6 +50,30 @@ function handleVerification(req, res) {
 
   logger.error('Verification failed');
   return res.status(403).json({ error: 'Verification failed' });
+}
+
+/**
+ * A lead may send the code that says who keeps a preview to the prospecting number,
+ * the one Olímpia writes from. True when the message was that code. Any other
+ * message costs no read here (confirmKeepOnReply looks at the text first) and is
+ * not claimed, so the prospecting handler treats it as always.
+ */
+async function answerLeadCode(message, phoneNumberId) {
+  if (message?.type !== 'text') return false;
+  const kept = await confirmKeepOnReply(message.from, message.text?.body);
+  if (!kept) return false;
+  // The code confirms once. Claim the message, so that a repeated delivery is a
+  // duplicate for the prospecting handler and Olímpia does not reply to the digits.
+  // No retry from here on: the page already shows the confirmation.
+  try {
+    await isMessageDuplicate(message.id, 86400);
+    const sent = await adapter.sendMessage(message.from, keepReply(kept.language),
+      { provider: 'meta', receiver: String(phoneNumberId) });
+    if (!sent?.success) logger.error('Keep answer was not sent through the prospecting number');
+  } catch {
+    logger.error('Keep answer failed on the prospecting number');
+  }
+  return true;
 }
 
 /**
@@ -116,7 +141,9 @@ async function handlePost(req, res) {
     // into a restaurant AI conversation or the restaurant picker). Route it to
     // the isolated prospecting handler BEFORE restaurant routing.
     const { isProspectingNumber, phoneNumberIdFromBody } = require('./_lib/prospecting/routing');
-    if (isProspectingNumber(phoneNumberIdFromBody(req.body))) {
+    const phoneNumberId = phoneNumberIdFromBody(req.body);
+    if (isProspectingNumber(phoneNumberId)) {
+      if (await answerLeadCode(value?.messages?.[0], phoneNumberId)) return;
       const { handleProspectInbound } = require('./_lib/prospecting/prospect-inbound');
       await handleProspectInbound(adapter, req)
         .catch(err => logger.error('Prospect inbound error:', err.message));

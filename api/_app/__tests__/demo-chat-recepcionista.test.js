@@ -31,6 +31,7 @@ const LINHA_DEMO = {
   id: 'rest-demo-1',
   restaurant_name: 'Mocotó Bar e Restaurante',
   timezone: 'America/Sao_Paulo',
+  demo_expires_at: '2099-01-01T00:00:00Z',
   scraped_data: {
     hours_text: ['segunda-feira: 12:00 – 22:00', 'terça-feira: 12:00 – 22:00'],
     address: 'Av. Nossa Sra. do Loreto, 1100 - São Paulo',
@@ -93,6 +94,23 @@ describe('persona recepcionista — fala com o CLIENTE, com os dados do restaura
     expect(sys).toContain('GUEST');
     expect(sys).not.toContain('manager assistant');
   });
+
+  // The written test closes on day 7, like the call and the WhatsApp ones.
+  test.each([['expired', '2026-01-01T00:00:00Z'], ['without an expiry date', null]])(
+    'a demo %s: 404 and no AI call', async (_name, demo_expires_at) => {
+      global.__linhaDemo = { ...LINHA_DEMO, demo_expires_at };
+      const r = res();
+      await handler(req(corpo), r);
+      expect(r.statusCode).toBe(404);
+      expect(r.body).toMatchObject({ code: 'demo_expired' });
+      expect(mockCreate).not.toHaveBeenCalled();
+      // The manager's chat closes with it.
+      const gerente = res();
+      await handler(req({ ...corpo, persona: undefined }), gerente);
+      expect(gerente.statusCode).toBe(404);
+      expect(gerente.body).toMatchObject({ code: 'demo_expired' });
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
 
   test('horários e pratos REAIS do banco entram no prompt', async () => {
     await handler(req(corpo), res());
@@ -319,6 +337,7 @@ describe('demo manual (restaurante novo, F4) — a recepcionista responde com o 
   test('business_hours JSONB vira bloco de horários quando não há hours_text do Google', async () => {
     global.__linhaDemo = {
       id: 'rest-demo-1',
+      demo_expires_at: '2099-01-01T00:00:00Z',
       restaurant_name: 'Cantinho da Vó Zilda',
       scraped_data: {
         manual: true,
@@ -342,6 +361,7 @@ describe('demo manual (restaurante novo, F4) — a recepcionista responde com o 
   test('hours_text do Google continua vencendo quando existe', async () => {
     global.__linhaDemo = {
       id: 'rest-demo-1',
+      demo_expires_at: '2099-01-01T00:00:00Z',
       restaurant_name: 'Mocotó',
       scraped_data: {
         hours_text: ['segunda-feira: 12:00 – 22:00'],

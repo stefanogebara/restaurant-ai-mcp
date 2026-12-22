@@ -364,6 +364,13 @@ describe('POST ?action=create', () => {
 // ---------------------------------------------------------------------------
 // GET ?action=session
 // ---------------------------------------------------------------------------
+// The query of the session: .select().eq().eq().maybeSingle(), and what it filtered on.
+function sessionSelect(answer) {
+  const filters = [];
+  const query = { eq: (...filter) => { filters.push(filter); return query; }, maybeSingle: async () => answer };
+  return Object.assign(jest.fn(() => query), { filters });
+}
+
 describe('GET ?action=session', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -384,11 +391,7 @@ describe('GET ?action=session', () => {
   });
 
   test('unknown token returns 404', async () => {
-    const gtSingle = jest.fn().mockResolvedValue({ data: null, error: { code: 'PGRST116' } });
-    const eqGt = jest.fn().mockReturnValue({ single: gtSingle });
-    const selectEq = jest.fn().mockReturnValue({ gt: eqGt });
-    const fromSelect = jest.fn().mockReturnValue({ eq: selectEq });
-    mockFrom.mockReturnValue({ select: fromSelect });
+    mockFrom.mockReturnValue({ select: sessionSelect({ data: null, error: null }) });
     mockSchema.mockReturnValue({ from: mockFrom });
 
     const req = {
@@ -411,11 +414,7 @@ describe('GET ?action=session', () => {
       demo_expires_at: futureDate,
     };
 
-    const gtSingle = jest.fn().mockResolvedValue({ data: mockConfig, error: null });
-    const eqGt = jest.fn().mockReturnValue({ single: gtSingle });
-    const selectEq = jest.fn().mockReturnValue({ gt: eqGt });
-    const fromSelect = jest.fn().mockReturnValue({ eq: selectEq });
-    mockFrom.mockReturnValue({ select: fromSelect });
+    mockFrom.mockReturnValue({ select: sessionSelect({ data: mockConfig, error: null }) });
     mockSchema.mockReturnValue({ from: mockFrom });
 
     getAllTables.mockResolvedValue({ success: true, tables: [{ id: 't1', capacity: 4 }] });
@@ -447,9 +446,9 @@ describe('GET ?action=session', () => {
       demo_expires_at: new Date(Date.now() + 5 * 86400000).toISOString(),
       demo_test_phone_verified_at: '2026-12-20T10:00:00Z',
     };
-    const gtSingle = jest.fn().mockResolvedValue({ data: config, error: null });
-    mockFrom.mockReturnValue({ select: jest.fn().mockReturnValue({
-      eq: jest.fn().mockReturnValue({ gt: jest.fn().mockReturnValue({ single: gtSingle }) }) }) });
+
+    const select = sessionSelect({ data: config, error: null });
+    mockFrom.mockReturnValue({ select });
     mockSchema.mockReturnValue({ from: mockFrom });
     getAllTables.mockResolvedValue({ success: true, tables: [] });
     getUpcomingReservations.mockResolvedValue({ success: true, reservations: [] });
@@ -457,7 +456,83 @@ describe('GET ?action=session', () => {
     await handler({ method: 'GET', query: { action: 'session', token: 'valid-token-abc' }, headers: {} }, res);
     const body = res.json.mock.calls[0][0];
     expect(body.test_phone_verified).toBe(true);
-    expect(JSON.stringify(body)).not.toMatch(/demo_test_phone/);
+    expect(JSON.stringify(body)).not.toMatch(/demo_test_phone|demo_test_code/);
+    // The code is never read for the session, so it cannot leak through it.
+    expect(select.mock.calls.flat().join()).not.toMatch(/demo_test_code/);
+  });
+
+  // "Who may keep a preview": the answer carries `keep`, decided on the server,
+  // and nothing that identifies the lead or the test phone.
+  function sessionWith(config, lead) {
+    const select = sessionSelect({ data: config, error: null });
+    const leadSelect = jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({
+      maybeSingle: jest.fn().mockResolvedValue({ data: lead, error: null }) }) });
+    mockFrom.mockImplementation((table) => (table === 'prospect_leads' ? { select: leadSelect } : { select }));
+    mockSchema.mockReturnValue({ from: mockFrom });
+    getAllTables.mockResolvedValue({ success: true, tables: [] });
+    getUpcomingReservations.mockResolvedValue({ success: true, reservations: [] });
+    return { select };
+  }
+  const sessionRow = (extra) => ({
+    id: 'demo-rest-1', restaurant_name: 'Mocotó', demo_token: 'valid-token-abc',
+    demo_expires_at: new Date(Date.now() + 5 * 86400000).toISOString(),
+    email: 'demo-abc@demo.seatable.one', demo_contact_email: null,
+    scraped_data: { name: 'Mocotó' }, demo_test_phone: null, demo_test_phone_verified_at: null,
+    ...extra,
+  });
+  const askSession = async () => {
+    const res = makeRes();
+    await handler({ method: 'GET', query: { action: 'session', token: 'valid-token-abc' }, headers: {} }, res);
+    return res.json.mock.calls[0][0];
+  };
+
+  test('self-made demo: keep is allowed and no lead is read', async () => {
+    const { select } = sessionWith(sessionRow(), null);
+    const body = await askSession();
+    expect(body.keep).toEqual({ allowed: true });
+    expect(mockFrom).not.toHaveBeenCalledWith('prospect_leads');
+    // canKeep refuses a row read without one of these.
+    expect(select.mock.calls[0][0].split(',').map((column) => column.trim())).toEqual(expect.arrayContaining(
+      ['scraped_data', 'email', 'demo_contact_email', 'demo_test_phone', 'demo_test_phone_verified_at']));
+    mockFrom.mockReset();
+  });
+
+  // The row as criarPreviaDemo writes it: both previa+ e-mails carry the first 8
+  // characters of the lead id. The restaurant's public Google number stays in the
+  // answer: onboarding uses it, and verifying needs a message sent from it.
+  test('preview: the lead id, its e-mail mark and the test phone stay on the server; the public restaurant phone goes', async () => {
+    const config = sessionRow({
+      email: 'previa+9f3c1a7b@seatable.one',
+      demo_contact_email: 'previa+9f3c1a7b@seatable.one',
+      phone: '(11) 3333-4444',
+      scraped_data: {
+        name: 'Mocotó', phone: '(11) 3333-4444', source: 'prospect_previa',
+        prospect_lead_id: '9f3c1a7b-0000-4000-8000-000000000000',
+      },
+      demo_test_phone: '+5511911112222', demo_test_phone_verified_at: '2026-12-20T10:00:00Z',
+    });
+    sessionWith(config, { whatsapp_phone: '+5511987654321' });
+    const body = await askSession();
+    expect(body.keep).toEqual({ allowed: false, reason: 'lead_phone_required' });
+    expect(body.restaurant.email).toBeNull();
+    expect(body.restaurant.demo_contact_email).toBeNull();
+    expect(body.restaurant.phone).toBe('(11) 3333-4444');
+    expect(body.restaurant.scraped_data).toEqual({ name: 'Mocotó', phone: '(11) 3333-4444', source: 'prospect_previa' });
+    expect(body.test_phone_verified).toBe(true);
+    expect(JSON.stringify(body)).not.toMatch(
+      /9f3c1a7b|previa\+|prospect_lead_id|11911112222|11987654321|demo_test_phone|whatsapp_phone|2026-12-20T10/);
+    // The row read from the database is not changed by hiding the id.
+    expect(config.scraped_data.prospect_lead_id).toBe('9f3c1a7b-0000-4000-8000-000000000000');
+    mockFrom.mockReset();
+  });
+
+  test('scraped_data that is not an object: 200, refused, and not echoed', async () => {
+    sessionWith(sessionRow({ scraped_data: 'prospect_lead_id 9f3c1a7b' }), null);
+    const body = await askSession();
+    expect(body.success).toBe(true);
+    expect(body.keep).toEqual({ allowed: false, reason: 'lead_phone_required' });
+    expect(body.restaurant.scraped_data).toBeNull();
+    mockFrom.mockReset();
   });
 
   // Regressão 25/ago (#79): a sessão chamava getUpcomingReservations SEM o
@@ -476,9 +551,7 @@ describe('GET ?action=session', () => {
       demo_expires_at: futureDate,
     };
 
-    const gtSingle = jest.fn().mockResolvedValue({ data: mockConfig, error: null });
-    mockFrom.mockReturnValue({ select: jest.fn().mockReturnValue({
-      eq: jest.fn().mockReturnValue({ gt: jest.fn().mockReturnValue({ single: gtSingle }) }) }) });
+    mockFrom.mockReturnValue({ select: sessionSelect({ data: mockConfig, error: null }) });
     mockSchema.mockReturnValue({ from: mockFrom });
 
     getAllTables.mockResolvedValue({ success: true, tables: [] });
@@ -487,7 +560,51 @@ describe('GET ?action=session', () => {
     const res = makeRes();
     await handler({ method: 'GET', query: { action: 'session', token: 'valid-token-abc' }, headers: {} }, res);
 
-    expect(getUpcomingReservations).toHaveBeenCalledWith('demo-rest-1', 'America/Sao_Paulo');
+    expect(getUpcomingReservations).toHaveBeenCalledWith('demo-rest-1', 'America/Sao_Paulo', { includePast: false });
+  });
+
+  // After day 7 the page still loads, with the visitor's bookings, until the
+  // cleanup removes the row: the visitor may come back and keep the restaurant.
+  test('an expired demo loads with its bookings, past ones too, and expired: true', async () => {
+    sessionWith(sessionRow({ timezone: 'America/Sao_Paulo', demo_expires_at: new Date(Date.now() - 3 * 86400000).toISOString() }), null);
+    getUpcomingReservations.mockResolvedValue({ success: true, reservations: [{ reservation_id: 'r1', is_test: true }] });
+    const body = await askSession();
+    expect(body).toMatchObject({ success: true, expired: true, daysLeft: 0, keep: { allowed: true } });
+    expect(body.reservations).toEqual([{ reservation_id: 'r1', is_test: true }]);
+    expect(getUpcomingReservations).toHaveBeenLastCalledWith('demo-rest-1', 'America/Sao_Paulo', { includePast: true });
+    mockFrom.mockReset();
+  });
+
+  test('a live demo says expired: false; a demo with no expiry date counts as expired, as in the test doors', async () => {
+    sessionWith(sessionRow(), null);
+    expect(await askSession()).toMatchObject({ expired: false, daysLeft: 5 });
+    sessionWith(sessionRow({ demo_expires_at: null }), null);
+    expect(await askSession()).toMatchObject({ expired: true, daysLeft: 0 });
+    mockFrom.mockReset();
+  });
+
+  test('the token of a real restaurant gives 404: the query asks for a test, not for a date', async () => {
+    const select = sessionSelect({ data: null, error: null });
+    mockFrom.mockReturnValue({ select });
+    mockSchema.mockReturnValue({ from: mockFrom });
+    const res = makeRes();
+    await handler({ method: 'GET', query: { action: 'session', token: 'valid-token-abc' }, headers: {} }, res);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Demo not found', code: 'demo_not_found' });
+    expect(select.filters).toEqual([['demo_token', 'valid-token-abc'], ['is_demo', true]]);
+    mockFrom.mockReset();
+  });
+
+  // The page reads 404 as "this test is gone". A database error must not say that.
+  test('a database error gives 500, never 404; a token that is no uuid gives 404', async () => {
+    for (const [error, status] of [[{ code: '57014', message: 'timeout' }, 500], [{ code: '22P02', message: 'invalid uuid' }, 404]]) {
+      mockFrom.mockReturnValue({ select: sessionSelect({ data: null, error }) });
+      mockSchema.mockReturnValue({ from: mockFrom });
+      const res = makeRes();
+      await handler({ method: 'GET', query: { action: 'session', token: 'valid-token-abc' }, headers: {} }, res);
+      expect(res.status).toHaveBeenCalledWith(status);
+    }
+    mockFrom.mockReset();
   });
 });
 
@@ -542,7 +659,8 @@ describe('POST ?action=convert', () => {
     const eq2 = jest.fn().mockReturnValue({ single });
     const eq1 = jest.fn().mockReturnValue({ eq: eq2 });
     const select = jest.fn().mockReturnValue({ eq: eq1 });
-    const updateEq = jest.fn().mockResolvedValue({ error: null });
+    const updateEq2 = jest.fn().mockResolvedValue({ error: null });
+    const updateEq = jest.fn().mockReturnValue({ eq: updateEq2 });
     const update = jest.fn().mockReturnValue({ eq: updateEq });
     mockFrom.mockReturnValue({ select, update });
     mockSchema.mockReturnValue({ from: mockFrom });
@@ -559,6 +677,7 @@ describe('POST ?action=convert', () => {
     expect(res.json.mock.calls[0][0].success).toBe(true);
     expect(update).toHaveBeenCalledTimes(1);
     expect(update.mock.calls[0][0]).toEqual({ demo_converted_at: expect.any(String) });
+    expect(updateEq2).toHaveBeenCalledWith('is_demo', true);
   });
 
   test('já convertido é idempotente — não reescreve o carimbo', async () => {
@@ -592,11 +711,12 @@ describe('POST ?action=attach-contact', () => {
     const eq2 = jest.fn().mockReturnValue({ gt });
     const eq1 = jest.fn().mockReturnValue({ eq: eq2 });
     const select = jest.fn().mockReturnValue({ eq: eq1 });
-    const updateEq = jest.fn().mockResolvedValue({ error: null });
+    const updateSelect = jest.fn().mockResolvedValue({ data: [{ id: 'demo-rest-1' }], error: null });
+    const updateEq = jest.fn(() => ({ eq: updateEq, select: updateSelect }));
     const update = jest.fn().mockReturnValue({ eq: updateEq });
     mockFrom.mockReturnValue({ select, update });
     mockSchema.mockReturnValue({ from: mockFrom });
-    return { update, updateEq };
+    return { update, updateEq, updateSelect };
   }
 
   beforeEach(() => {
@@ -667,6 +787,19 @@ describe('POST ?action=attach-contact', () => {
       demo_contact_name: 'Dona Zilda',
       email: 'dona@cantina.br',
     });
+  });
+
+  test('promoted between the read and the write: nothing is written, 404 as an unknown demo', async () => {
+    const { updateEq, updateSelect } = mockDemoLookup({
+      data: { id: 'demo-rest-1', restaurant_name: 'Cantina', demo_token: 'tok-1', demo_contact_email: null }, error: null,
+    });
+    updateSelect.mockResolvedValue({ data: [], error: null });
+    const res = makeRes();
+    await handler({ method: 'POST', query: { action: 'attach-contact' }, headers: {},
+      body: { demo_token: 'tok-1', contact_email: 'dona@cantina.br' } }, res);
+    expect(updateEq.mock.calls).toEqual([['id', 'demo-rest-1'], ['is_demo', true]]);
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Demo not found or expired' });
   });
 
   test('sem contact_name o nome fica NULL — nunca o local-part do e-mail', async () => {

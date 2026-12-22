@@ -17,7 +17,7 @@ export interface OnboardingStatus {
 const STATUS_URL = '/api/onboarding/status';
 
 async function readStatus(response: Response): Promise<OnboardingStatus> {
-  if (!response.ok) throw new Error('Setup status unavailable');
+  if (!response.ok) throw Object.assign(new Error('Setup status unavailable'), { status: response.status });
   const status = await response.json();
   if (!status || typeof status.needs_recovery !== 'boolean' || !status.steps
       || (status.restaurant !== null && typeof status.restaurant?.restaurant_id !== 'string')) {

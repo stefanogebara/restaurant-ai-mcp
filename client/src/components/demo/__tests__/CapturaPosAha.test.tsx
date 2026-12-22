@@ -22,11 +22,13 @@ const t = {
   captureEmailSend: 'Enviar link',
   captureEmailDone: 'Enviado! Confira sua caixa de entrada.',
   captureEmailError: 'Não conseguimos salvar agora — tente de novo.',
+  captureGoToDoor: 'Testar no seu WhatsApp',
 } as unknown as DemoStrings;
 
-function renderCard() {
+function renderCard(onGoToDoor?: () => void) {
   render(
     <CapturaPosAha
+      onGoToDoor={onGoToDoor}
       demoToken="tok-123"
       restaurantId="rest-1"
       restaurantName="Cantina da Praça"
@@ -51,6 +53,15 @@ describe('CapturaPosAha', () => {
 
     fireEvent.click(screen.getByRole('button', { name: t.captureEmailToggle }));
     expect(document.querySelector('input[type="email"]')).not.toBeNull();
+  });
+
+  it('com a porta na página, não repete o campo de telefone: aponta para ela', () => {
+    const onGoToDoor = vi.fn();
+    renderCard(onGoToDoor);
+    expect(document.querySelector('input[type="tel"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: t.captureGoToDoor }));
+    expect(onGoToDoor).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: t.captureEmailToggle })).toBeInTheDocument();
   });
 
   it('envia o e-mail para attach-contact com o token do demo', async () => {

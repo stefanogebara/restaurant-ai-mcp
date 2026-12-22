@@ -8,7 +8,9 @@ import DemoTablesGrid from '../components/demo/DemoTablesGrid';
 import DemoWhatsAppSim, { type DemoChatBooking } from '../components/demo/DemoWhatsAppSim';
 import ConversaPrimeiro from '../components/demo/ConversaPrimeiro';
 import CapturaPosAha from '../components/demo/CapturaPosAha';
-import DemoCallButton from '../components/demo/DemoCallButton';
+import TesteAgora from '../components/demo/TesteAgora';
+import QuemFicaComEla from '../components/demo/QuemFicaComEla';
+import TesteTerminou, { ParteFechada } from '../components/demo/TesteTerminou';
 import TestarNoMeuWhatsApp from '../components/demo/TestarNoMeuWhatsApp';
 import DemoAnalyticsPanel from '../components/demo/DemoAnalyticsPanel';
 import DemoRestaurantInfoCard from '../components/demo/DemoRestaurantInfoCard';
@@ -27,6 +29,7 @@ import { useDemoSession } from '../hooks/useDemoSession';
 import { useExitIntent } from '../hooks/useExitIntent';
 import { DEMO_PRESETS } from '../data/demoPresets';
 import { trackDemoFunnel } from '../lib/analytics';
+import { WHATSAPP_DOOR_ID } from '../lib/testWhatsApp';
 import { LS_PENDING_DEMO_TOKEN } from '../config/localStorageKeys';
 import type { UpcomingReservation, ActiveParty } from '../types/host.types';
 
@@ -89,11 +92,11 @@ export default function DemoDashboard() {
   };
 
   // Fetch personalized demo from API when token is present
-  const { data: tokenSession, isLoading: tokenLoading, isError: tokenError } = useDemoSession(demoToken);
+  const { data: tokenSession, isLoading: tokenLoading, isError: tokenError } = useDemoSession(demoToken, { watchTestPhone: true });
   const queryClient = useQueryClient();
   // O chat gravou uma reserva (ou o demo venceu): busca a sessão de novo. A lista
   // mostra a linha gravada, com a etiqueta "teste", sem recarregar a página; um
-  // demo vencido cai no aviso de link expirado.
+  // demo que venceu mostra as portas fechadas e "Ficar com ela".
   const refreshDemo = () => {
     void queryClient.invalidateQueries({ queryKey: ['demo-session', demoToken] });
   };
@@ -145,6 +148,8 @@ export default function DemoDashboard() {
     : t.cuisine;
   const neighborhoodLabel = tokenSession?.restaurant?.city || t.neighborhood;
 
+  const expired = tokenSession?.expired === true;
+  const refused = tokenSession?.keep?.allowed === false;
   const hasTrackedInteraction = useRef(false);
 
   const [showWalkInModal, setShowWalkInModal] = useState(false);
@@ -159,20 +164,30 @@ export default function DemoDashboard() {
   // do banco) e nunca no embed da landing.
   const conversaKey = demoToken ? `seatable-conversa-vista:${demoToken}` : null;
   const [showConversa, setShowConversa] = useState(false);
+  const [callActive, setCallActive] = useState(false);
   const [chatBooking, setChatBooking] = useState<DemoChatBooking | null>(null);
 
+  // From the sign-up, a lead comes to confirm the phone: no chat over that door.
+  const [toWhatsAppDoor] = useState(location.hash === `#${WHATSAPP_DOOR_ID}`);
   useEffect(() => {
-    if (!conversaKey || isEmbed || !tokenSession?.restaurant?.id) return;
+    if (toWhatsAppDoor || !conversaKey || isEmbed || expired || !tokenSession?.restaurant?.id) return;
     let vista: string | null = null;
     try { vista = sessionStorage.getItem(conversaKey); } catch { /* private mode */ }
     if (!vista) {
       setShowConversa(true);
       trackDemoFunnel({ step: 'demo_chat_opened', preset: presetKey });
     }
-  }, [conversaKey, isEmbed, tokenSession?.restaurant?.id, presetKey]);
+  }, [toWhatsAppDoor, conversaKey, isEmbed, expired, tokenSession?.restaurant?.id, presetKey]);
 
   const handleConversaDone = (booking: DemoChatBooking | null) => {
-    try { if (conversaKey) sessionStorage.setItem(conversaKey, '1'); } catch { /* private mode */ }
+    // The chat door reopens the conversation: the panel is only "revealed" once.
+    let reopened = false;
+    try {
+      if (conversaKey) {
+        reopened = sessionStorage.getItem(conversaKey) === '1';
+        sessionStorage.setItem(conversaKey, '1');
+      }
+    } catch { /* private mode */ }
     setShowConversa(false);
     if (booking) {
       // O payoff: a reserva que a IA acabou de fechar entra no estado local
@@ -186,8 +201,20 @@ export default function DemoDashboard() {
       setChatBooking(booking);
       trackDemoFunnel({ step: 'demo_chat_booking_confirmed', preset: presetKey });
     }
-    trackDemoFunnel({ step: 'demo_dashboard_revealed', preset: presetKey });
+    if (!reopened) trackDemoFunnel({ step: 'demo_dashboard_revealed', preset: presetKey });
   };
+
+  // The booking card points to the WhatsApp door instead of repeating its form.
+  const goToWhatsAppDoor = () => {
+    const door = document.getElementById(WHATSAPP_DOOR_ID);
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    door?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    // The phone field; once a message was sent, "Usar outro número" is there instead.
+    door?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (toWhatsAppDoor && tokenSession?.restaurant?.id) goToWhatsAppDoor();
+  }, [toWhatsAppDoor, tokenSession?.restaurant?.id]);
 
   // Walk-in form state
   const [walkInForm, setWalkInForm] = useState({
@@ -311,10 +338,15 @@ export default function DemoDashboard() {
                     code. O CTA carrega o token (prefill do onboarding). */}
                 {typeof tokenSession?.daysLeft === 'number' && tokenSession.daysLeft > 0 && (
                   <span className="block sm:inline text-white/80">
-                    <span className="hidden sm:inline">{' · '}</span>{tokenSession.daysLeft} {t.daysLeftSuffix}{' · '}
-                    <Link to={conversionHref} onClick={stashDemoToken} className="underline underline-offset-2 hover:text-white">
-                      {t.keepData}
-                    </Link>
+                    <span className="hidden sm:inline">{' · '}</span>{tokenSession.daysLeft} {t.daysLeftSuffix}
+                    {!refused && (
+                      <>
+                        {' · '}
+                        <Link to={conversionHref} onClick={stashDemoToken} className="underline underline-offset-2 hover:text-white">
+                          {t.keepData}
+                        </Link>
+                      </>
+                    )}
                   </span>
                 )}
               </p>
@@ -350,10 +382,10 @@ export default function DemoDashboard() {
         </div>
       )}
 
-      {/* Invalid/expired demo token — the previous version silently fell back
+      {/* Unknown demo token (an expired one loads) — the previous version silently fell back
           to the default preset, so a user with a broken link saw a generic
           demo and never knew their personalised one had failed to load. */}
-      {demoToken && tokenError && !tokenLoading && (
+      {demoToken && tokenError && !tokenLoading && !tokenSession && (
         <div className={`${sidebarCollapsed ? 'lg:ml-24' : 'lg:ml-[276px]'} px-4 sm:px-8 pt-4 transition-all duration-300`}>
           <div className="max-w-7xl mx-auto bg-amber-50 border border-amber-200 rounded-xl px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
@@ -372,8 +404,44 @@ export default function DemoDashboard() {
 
       {/* Page content */}
       <div className={`max-w-7xl mx-auto px-4 sm:px-8 py-8 pb-24 sm:pb-8 space-y-8 ${sidebarCollapsed ? 'lg:ml-24' : 'lg:ml-[276px]'} transition-all duration-300 ${demoToken && tokenLoading ? 'hidden' : ''}`}>
-        {/* Voice call with the shared test agent: only with ?ligar=1 */}
-        <DemoCallButton demoToken={demoToken} enabled={searchParams.get('ligar') === '1'} lang={lang} />
+        {expired && tokenSession && (
+          <TesteTerminou
+            lang={lang}
+            reservations={tokenSession.reservations ?? []}
+            keepHref={tokenSession.keep?.allowed === false ? null : conversionHref}
+            onKeep={() => {
+              trackDemoFunnel({ step: 'signup_started', preset: presetKey });
+              stashDemoToken();
+            }}
+          />
+        )}
+
+        {/* The three doors of the test. Outside the views, so a call survives a change of view. */}
+        {tokenSession?.restaurant?.id && (
+          <TesteAgora
+            demoToken={demoToken}
+            restaurantId={tokenSession.restaurant.id}
+            restaurantName={restaurantName}
+            lang={lang}
+            closed={expired}
+            onOpenChat={() => setShowConversa(true)}
+            onCallActiveChange={setCallActive}
+          />
+        )}
+
+        {/* A preview made for a lead: only that lead may keep it. */}
+        {tokenSession?.keep?.allowed === false && (
+          <QuemFicaComEla
+            reason={tokenSession.keep.reason}
+            name={tokenSession.restaurant.restaurant_name}
+            city={tokenSession.restaurant.city}
+            country={tokenSession.restaurant.country}
+            scrapedData={tokenSession.restaurant.scraped_data}
+            lang={lang}
+            expired={expired}
+            onGoToDoor={goToWhatsAppDoor}
+          />
+        )}
 
         {/* View: Tables Grid */}
         {activeView === 'tables' && (
@@ -393,7 +461,8 @@ export default function DemoDashboard() {
         )}
 
         {/* View: WhatsApp Simulator */}
-        {activeView === 'whatsapp' && (
+        {activeView === 'whatsapp' && expired && <ParteFechada lang={lang} part="whatsapp" />}
+        {activeView === 'whatsapp' && !expired && (
           <DemoWhatsAppSim
             restaurantName={restaurantName}
             lang={lang}
@@ -405,7 +474,8 @@ export default function DemoDashboard() {
         )}
 
         {/* View: Manager AI — full-page chat */}
-        {activeView === 'manager-ai' && (
+        {activeView === 'manager-ai' && expired && <ParteFechada lang={lang} part="manager" />}
+        {activeView === 'manager-ai' && !expired && (
           <div className="space-y-4">
             <div>
               <h1 className="font-serif text-[22px] text-stone-900 tracking-tight">{restaurantName}</h1>
@@ -512,20 +582,22 @@ export default function DemoDashboard() {
           <DemoRestaurantInfoCard info={presetInfo} lang={lang} />
         )}
 
-        {/* AI Insights Bar */}
-        <DemoAIInsightsBar
-          restaurantName={restaurantName}
-          restaurantId={tokenSession?.restaurant?.id}
-          occupiedTables={demo.stats.occupiedTables}
-          totalTables={demo.stats.totalTables}
-          reservationsToday={demo.stats.reservationsToday}
-          waitlistCount={demo.stats.waitlistCount}
-          totalGuests={demo.stats.totalGuests}
-          completedCount={demo.stats.completedCount}
-          totalRevenue={demo.stats.totalRevenue}
-          lang={lang}
-          presetKey={presetKey}
-        />
+        {/* AI Insights Bar. Closed with the test: offline, it answers with invented numbers. */}
+        {!expired && (
+          <DemoAIInsightsBar
+            restaurantName={restaurantName}
+            restaurantId={tokenSession?.restaurant?.id}
+            occupiedTables={demo.stats.occupiedTables}
+            totalTables={demo.stats.totalTables}
+            reservationsToday={demo.stats.reservationsToday}
+            waitlistCount={demo.stats.waitlistCount}
+            totalGuests={demo.stats.totalGuests}
+            completedCount={demo.stats.completedCount}
+            totalRevenue={demo.stats.totalRevenue}
+            lang={lang}
+            presetKey={presetKey}
+          />
+        )}
 
         {/* Main Content: Unified container with 2px dividers */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8">
@@ -557,13 +629,14 @@ export default function DemoDashboard() {
             )}
             {/* Captura DEPOIS do aha (F3): só aparece quando a IA acabou de
                 fechar uma reserva na frente do dono. */}
-            {chatBooking && demoToken && (
+            {chatBooking && demoToken && !expired && (
               <CapturaPosAha
                 demoToken={demoToken}
                 restaurantId={tokenSession?.restaurant?.id}
                 restaurantName={restaurantName}
                 lang={lang}
                 t={t}
+                onGoToDoor={tokenSession?.restaurant?.id ? goToWhatsAppDoor : undefined}
               />
             )}
             <ReservationsList
@@ -635,7 +708,7 @@ export default function DemoDashboard() {
 
       {/* Exit Intent Popup */}
       {/* Ato 1 — conversa em tela cheia sobre o painel (primeiro load por token) */}
-      {showConversa && tokenSession?.restaurant?.id && (
+      {showConversa && !expired && tokenSession?.restaurant?.id && (
         <ConversaPrimeiro
           restaurantName={restaurantName}
           lang={lang}
@@ -647,7 +720,7 @@ export default function DemoDashboard() {
         />
       )}
 
-      {!isEmbed && showExitPopup && !showConversa && (
+      {!isEmbed && showExitPopup && !showConversa && !callActive && (
         <div
           className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[70] p-4"
           onClick={(e) => { if (e.target === e.currentTarget) dismissExitPopup(); }}
@@ -665,13 +738,13 @@ export default function DemoDashboard() {
               {t.exitTitle}
             </h3>
             <p className="text-sm text-stone-gray mb-6 leading-relaxed">
-              {demoToken ? t.exitCaptureMessage : t.exitMessage}
+              {demoToken && !expired ? t.exitCaptureMessage : t.exitMessage}
             </p>
             {/* 12A-4 como especificado (F3, decisão D2): em demos por token o
                 exit-intent oferece a captura de WhatsApp — o produto no
                 telefone do dono — com o trial como saída secundária. Presets
                 não têm restaurante no banco, então mantêm só o trial. */}
-            {demoToken && (
+            {demoToken && !expired && (
               <div className="mb-4 text-left">
                 <TestarNoMeuWhatsApp
                   demoToken={demoToken}

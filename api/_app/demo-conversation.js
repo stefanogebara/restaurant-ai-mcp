@@ -27,6 +27,7 @@ const { createSecureLogger } = require('./_lib/secure-logger');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
 const { supabaseAdmin } = require('./_lib/supabase');
 const { getAI } = require('./_lib/ai-client');
+const { isDemoOver } = require('./_lib/demo-expiry');
 
 const logger = createSecureLogger('demo-conversation');
 
@@ -200,8 +201,13 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'Message too long (max 2000 chars)' });
   }
 
-  // Require a valid demo restaurant — either via demo_token, restaurant_id, or existing session
-  if (!session_id || !sessions.has(session_id)) {
+  // Require a valid demo restaurant — either via demo_token, restaurant_id, or existing session.
+  // The chat closes with the test, also in a conversation that began before.
+  const demoOver = () => res.status(404).json({ error: 'Demo expired', code: 'demo_expired' });
+  let demoExpiresAt = null;
+  if (session_id && sessions.has(session_id)) {
+    if (isDemoOver(sessions.get(session_id))) return demoOver();
+  } else {
     // New session: must provide demo_token or restaurant_id for validation
     const lookupId = restaurant_id || demo_token;
     if (!lookupId || typeof lookupId !== 'string') {
@@ -213,7 +219,7 @@ module.exports = async function handler(req, res) {
       const { data: demoRestaurant, error: demoError } = await supabaseAdmin
         .schema('restaurant')
         .from('restaurant_config')
-        .select('id')
+        .select('id, demo_expires_at')
         .eq(filterCol, lookupId)
         .eq('is_demo', true)
         .maybeSingle();
@@ -221,6 +227,8 @@ module.exports = async function handler(req, res) {
       if (demoError || !demoRestaurant) {
         return res.status(400).json({ error: 'Invalid or non-demo restaurant' });
       }
+      if (isDemoOver(demoRestaurant)) return demoOver();
+      demoExpiresAt = demoRestaurant.demo_expires_at;
     } catch (err) {
       logger.error('Demo restaurant validation error:', err.message);
       return res.status(500).json({ error: 'Validation failed' });
@@ -264,7 +272,7 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      session = { messages: [], context: ctx, created_at: Date.now() };
+      session = { messages: [], context: ctx, created_at: Date.now(), demo_expires_at: demoExpiresAt };
       sessions.set(sid, session);
     }
 

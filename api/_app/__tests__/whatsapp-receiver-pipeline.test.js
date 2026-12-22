@@ -1,8 +1,10 @@
 'use strict';
 
 const mockSessions = new Map();
-const mockVerify = jest.fn(async () => false);
+const mockVerify = jest.fn(async () => 'not_a_code');
 jest.mock('../_lib/test-mode', () => ({ verifyTestPhoneOnReply: (...a) => mockVerify(...a) }));
+const mockConfirm = jest.fn(async () => null);
+jest.mock('../_lib/keep-proof', () => ({ confirmKeepOnReply: (...a) => mockConfirm(...a) }));
 const mockDemoConfigLookup = jest.fn(async () => ({ data: {
   is_demo: true, demo_expires_at: new Date(Date.now() + 86400000).toISOString() }, error: null }));
 jest.mock('../_lib/supabase', () => ({ supabaseAdmin: { schema: () => ({
@@ -613,7 +615,7 @@ test('a reply on a session bound to a demo asks to verify the test phone for THA
       expires_at: new Date(Date.now() + 300000).toISOString(),
       conversation_id: demoConversationId('demo-id', { picker: mockRestaurants }) });
     await processMessage(adapter(), message('99999999999', 'verify-demo'));
-    expect(mockVerify).toHaveBeenCalledWith('demo-id', from);
+    expect(mockVerify).toHaveBeenCalledWith('demo-id', from, expect.any(String));
   } finally {
     mockRestaurants[0] = original[0];
     mockRestaurants[1] = original[1];
@@ -626,8 +628,8 @@ test('a reply on a session bound to a demo asks to verify the test phone for THA
 
 test('a message that resolves to a house, not the demo, never asks to verify the demo', async () => {
   await processMessage(adapter(), message('11111111111', 'verify-house'));
-  expect(mockVerify).toHaveBeenCalledWith('house-a', from);
-  expect(mockVerify).not.toHaveBeenCalledWith('demo-id', expect.anything());
+  expect(mockVerify).toHaveBeenCalledWith('house-a', from, expect.any(String));
+  expect(mockVerify).not.toHaveBeenCalledWith('demo-id', expect.anything(), expect.anything());
 });
 
 describe('verification is skipped when it must not count', () => {
@@ -663,10 +665,10 @@ describe('verification is skipped when it must not count', () => {
     expect(mockVerify).not.toHaveBeenCalled();
   });
 
-  test('a normal text reply still verifies', async () => {
+  test('a normal text reply is still checked for the code', async () => {
     bindDemo();
     await processMessage(adapter(), message('99999999999', 'normal'));
-    expect(mockVerify).toHaveBeenCalledWith('demo-id', from);
+    expect(mockVerify).toHaveBeenCalledWith('demo-id', from, expect.any(String));
   });
 
   test('a provider that is not a real WhatsApp provider never verifies', async () => {
@@ -676,5 +678,33 @@ describe('verification is skipped when it must not count', () => {
     // Today the identity check already rejects it; the provider guard is a second lock.
     expect(result.skipped).toBe('invalid_receiver');
     expect(mockVerify).not.toHaveBeenCalled();
+    expect(mockConfirm).not.toHaveBeenCalled();
+  });
+});
+
+describe('the test phone code', () => {
+  const inbound = (suffix, text) => ({ ...message('11111111111', suffix), text });
+
+  test.each([
+    ['pt-BR', 'Pronto, este é o seu número de teste. Faça uma reserva por aqui.'],
+    ['es', 'Listo, este es tu número de prueba. Haz una reserva por aquí.'],
+    ['en', 'Done, this is your test number. Make a booking right here.'],
+  ])('a message that is only the code gets a fixed answer (%s) and never reaches the AI', async (language, answer) => {
+    mockVerify.mockResolvedValueOnce('verified');
+    mockDemoConfigLookup.mockResolvedValue({ data: { agent_language: language }, error: null });
+    const channel = adapter();
+    const result = await processMessage(channel, inbound(`code-${language}`, '4821'));
+    expect(result).toMatchObject({ handled: true, skipped: 'test_phone_verified' });
+    expect(mockVerify).toHaveBeenCalledWith('house-a', from, '4821');
+    expect(channel.sendMessage.mock.calls.map(c => c[1])).toEqual([answer]);
+    expect(mockAI).not.toHaveBeenCalled();
+    expect(require('../_lib/channels/inbound-completion').markCompleted).toHaveBeenCalled();
+  });
+
+  test('a reply that is not the code is a normal message', async () => {
+    const channel = adapter();
+    await processMessage(channel, inbound('who', 'quem é?'));
+    expect(mockVerify).toHaveBeenCalledWith('house-a', from, 'quem é?');
+    expect(mockAI).toHaveBeenCalledTimes(1);
   });
 });

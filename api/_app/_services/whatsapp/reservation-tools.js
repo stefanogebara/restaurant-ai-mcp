@@ -12,6 +12,7 @@ const {
 const { sendTemplateMessage, sendInteractiveButtonMessage } = require('./message-sender');
 const { sendReservationConfirmationEmail } = require('../../_lib/email');
 const { guestSendAllowed, guestEmailDecision } = require('../../_lib/test-mode');
+const { writeInTest, TEST_ENDED } = require('../../_lib/booking-guard');
 const { addCustomerToQueue, checkQueuePosition } = require('./waitlist-handler');
 const handoff = require('./handoff');
 const { bookingExternalId } = require('./booking-intent');
@@ -29,6 +30,13 @@ function hasVerifiedSender(senderPhone) {
 
 function isReservationOwner(senderPhone, reservationPhone) {
   return hasVerifiedSender(senderPhone) && phoneDigits(senderPhone) === phoneDigits(reservationPhone);
+}
+
+// The two conversations that belong to a test restaurant: the web chat of the demo
+// page, and the visitor's own WhatsApp (demo-whatsapp-link.js binds that session).
+function isTestConversation(session, inboundContext) {
+  return inboundContext.providerName === 'web'
+    || String(session?.conversation_id || '').startsWith(`demo-${session?.restaurant?.id}:`);
 }
 
 /** One instant, rendered consistently in the restaurant's IANA timezone. */
@@ -548,7 +556,7 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
         }
 
         const proposedId = generateSecureReservationId();
-        const { data, error } = await client.rpc('book_whatsapp_reservation', {
+        const book = () => client.rpc('book_whatsapp_reservation', {
           p_restaurant_id: session.restaurant.id,
           p_external_id: externalId,
           p_reservation_id: proposedId,
@@ -560,6 +568,14 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
           p_customer_email: customer_email || null,
           p_special_requests: special_requests || '',
         });
+        const booked = isTestConversation(session, inboundContext)
+          ? await writeInTest(session.restaurant.id, 'reservations', async () => {
+            const answer = await book();
+            return { ...answer, inserted: answer.data?.status === 'created' ? ['id', answer.data.id] : null };
+          })
+          : await book();
+        if (!booked) return { success: false, error: TEST_ENDED };
+        const { data, error } = booked;
 
         if (error) {
           logger.error(' Create reservation error:', error);
@@ -916,13 +932,18 @@ async function executeTool(toolName, toolInput, session, inboundContext = {}) {
       }
 
       try {
-        const result = await addCustomerToQueue(
+        const join = () => addCustomerToQueue(
           session.restaurant.id,
           customer_name,
           party_size,
           customerPhone
         );
-        return result;
+        if (!isTestConversation(session, inboundContext)) return await join();
+        const joined = await writeInTest(session.restaurant.id, 'waitlist', async () => {
+          const answer = await join();
+          return { answer, inserted: answer.waitlistId ? ['waitlist_id', answer.waitlistId] : null };
+        });
+        return joined ? joined.answer : { success: false, error: TEST_ENDED };
       } catch (err) {
         logger.error(' Join waitlist error:', err);
         return { success: false, error: 'Error adding to waitlist' };

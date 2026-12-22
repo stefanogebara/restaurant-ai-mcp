@@ -16,18 +16,27 @@ type Copy = ReturnType<typeof getSheetCopy>;
  * A glass object on purpose (Liquid Glass v2: glass is for objects you use).
  * The halo follows her voice volume; no colour stands for a state here.
  */
-export default function TalkToReceptionist({ agentId, copy, onEnded, sessionSource }: {
+export default function TalkToReceptionist({ agentId, copy, onEnded, sessionSource, errorMessage, onActiveChange }: {
   agentId: string;
   /** Own session source (the demo's shared test agent, no sign-in). */
   sessionSource?: () => Promise<VoiceSession>;
   copy: Copy;
+  /** Says why, for a failure with a known code (empty: say nothing). Without it: the usual error. */
+  errorMessage?: (code: string) => string;
   /** A call that really connected has ended (she hung up, or the owner did). */
   onEnded?: (result: { bookingCode: string | null }) => void;
+  /** True while a call connects or runs. */
+  onActiveChange?: (active: boolean) => void;
 }) {
-  const { agentState, error, transcript, start, stop, getInputVolume, getOutputVolume } =
+  const { agentState, error, errorCode, transcript, start, stop, getInputVolume, getOutputVolume } =
     useVoiceAgent({ agentId, useSignedUrl: true, requireConfirmation: false, sessionSource });
   const active = agentState !== 'idle' && agentState !== 'ready';
   const halo = useRef<HTMLSpanElement>(null);
+  const failure = error && (errorCode && errorMessage ? errorMessage(errorCode) : copy.callError);
+
+  const onActiveChangeRef = useRef(onActiveChange);
+  onActiveChangeRef.current = onActiveChange;
+  useEffect(() => { onActiveChangeRef.current?.(active); }, [active]);
 
   // Scale the halo from the live volume without re-rendering every frame.
   useEffect(() => {
@@ -103,7 +112,7 @@ export default function TalkToReceptionist({ agentId, copy, onEnded, sessionSour
         </ol>
       )}
 
-      {error && <p role="alert" className="mt-4 text-[14px] text-red-700">{copy.callError}</p>}
+      {failure && <p role="alert" className="mt-4 text-[14px] text-red-700">{failure}</p>}
     </section>
   );
 }

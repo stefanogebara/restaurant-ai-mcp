@@ -16,11 +16,11 @@ const { wasCompleted, markCompleted, claimRateCount, hasSendAttempt,
   reserveSendAttempt, releaseRejectedSend, wasRateBlocked, markRateBlocked } = require('./inbound-completion');
 const { getPendingReply, savePendingReply, getRecordedRating, replyKey } = require('./inbound-reply');
 const { getOrCreateSession, getSessionByPhone, setSessionRestaurant,
-  updateSessionConversationHistory } = require('../whatsapp-sessions');
+  updateSessionConversationHistory, unbindDemoSession } = require('../whatsapp-sessions');
 const { getAllActiveRestaurants } = require('../restaurant-registry');
 const { getWhatsAppProvider } = require('../whatsapp-sender');
 const { processWithAI, cleanHistoryForStorage } = require('../../_services/whatsapp/conversation');
-const { handleKeyword } = require('../../_services/whatsapp/keyword-handler');
+const { handleKeyword, isOptOut } = require('../../_services/whatsapp/keyword-handler');
 const { isRateLimited } = require('../../_services/whatsapp/rate-limiter');
 const { findPendingFeedbackForPhone, processFeedbackReply } = require('../../_services/feedbackService');
 const { handleSurveyReply } = require('../../_services/surveyReplyHandler');
@@ -33,6 +33,8 @@ const { inboundIdentity, lockKey, resolveReceiver, normalizedReceiver,
 const { randomUUID } = require('node:crypto');
 const { lerNota } = require('../rating-reply');
 const { verifyTestPhoneOnReply } = require('../test-mode');
+const { confirmKeepOnReply } = require('../keep-proof');
+const { isDemoOver } = require('../demo-expiry');
 
 const logger = createSecureLogger('MessageProcessor');
 const VERIFYING_PROVIDERS = ['meta', 'twilio', 'waha'];
@@ -57,6 +59,45 @@ function ratingReplyText(purpose, result, language) {
     : pt ? `Obrigado pela avaliacao! ${stars} (${result.rating}/5)\nEsperamos te ver novamente!`
       : language === 'es' ? `¡Gracias por tu valoracion! ${stars} (${result.rating}/5)\n¡Esperamos verte pronto!`
         : `Thank you for your rating! ${stars} (${result.rating}/5)\nWe hope to see you again!`;
+}
+
+// The first code makes the phone the visitor's test number. The second one says
+// which account may keep a preview, so its answer tells the lead just that.
+const TEST_PHONE_REPLY = {
+  pt: 'Pronto, este é o seu número de teste. Faça uma reserva por aqui.',
+  es: 'Listo, este es tu número de prueba. Haz una reserva por aquí.',
+  en: 'Done, this is your test number. Make a booking right here.',
+};
+const KEEP_REPLY = {
+  pt: 'Pronto, código confirmado. A conta que mostrou este código já pode ficar com o restaurante.',
+  es: 'Listo, código confirmado. La cuenta que mostró este código ya puede quedarse con el restaurante.',
+  en: 'Done, code confirmed. The account that showed this code can now keep the restaurant.',
+};
+
+// After day 7 the receptionist answers no guest, but the owner may still keep her.
+const DEMO_OVER_REPLY = {
+  pt: 'O teste deste restaurante terminou. Para continuar com ela, abra a página do seu teste e fique com o restaurante.',
+  es: 'La prueba de este restaurante terminó. Para seguir con ella, abre la página de tu prueba y quédate con el restaurante.',
+  en: 'The test of this restaurant is over. To go on with her, open the page of your test and keep the restaurant.',
+};
+const inLanguage = (reply, language) => reply[String(language || 'pt').toLowerCase().slice(0, 2)] || reply.pt;
+const keepReply = (language) => inLanguage(KEEP_REPLY, language);
+
+/**
+ * The fixed answer to the first code of the demo page, in the test restaurant's language. A demo is
+ * not in the active registry, so the language comes from its own row.
+ */
+async function testPhoneReply(restaurantId) {
+  let language = null;
+  try {
+    const { supabaseAdmin } = require('../supabase');
+    const { data } = await supabaseAdmin.schema('restaurant').from('restaurant_config')
+      .select('agent_language').eq('id', restaurantId).maybeSingle();
+    language = data?.agent_language;
+  } catch {
+    logger.warn('test restaurant language unavailable; answering in Portuguese');
+  }
+  return inLanguage(TEST_PHONE_REPLY, language);
 }
 
 /**
@@ -206,8 +247,7 @@ async function processMessage(adapter, msg, options = {}) {
             .from('restaurant_config').select('is_demo,demo_expires_at')
             .eq('id', boundRestaurantId).maybeSingle();
           if (error) return { handled: false, retryable: true, skipped: 'demo_lookup_failed' };
-          stillOwned = demo?.is_demo === true &&
-            (!demo.demo_expires_at || Date.parse(demo.demo_expires_at) > Date.now());
+          stillOwned = demo?.is_demo === true && !isDemoOver(demo);
         }
       }
       if (!stillOwned) {
@@ -240,6 +280,29 @@ async function processMessage(adapter, msg, options = {}) {
     const sent = await enviarComGuarda(adapter, from, preprocessReply, 'media_reply', receiverContext, sendAttempt);
     return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
       skipped: sent.entregue ? 'media_reply' : 'media_reply_failed' };
+  }
+
+  // 6. The code by which a lead says which account may keep a preview. Before the
+  // session and the routing on purpose: the lead may have no conversation, an old
+  // one or one with another restaurant, and this message must not change it. The
+  // code is never a keyword, so an opt-out is not affected. The saved answer
+  // carries no restaurant, so a repeated delivery replays it from any conversation.
+  // The confirmation is written before the answer is saved: a crash between the two loses the answer, not the confirmation.
+  if (VERIFYING_PROVIDERS.includes(providerName)) {
+    const kept = await confirmKeepOnReply(from, text);
+    if (kept) {
+      try {
+        const sent = await enviarComGuarda(adapter, from, keepReply(kept.language),
+          'codigo_conta', receiverContext, sendAttempt);
+        return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
+          skipped: sent.entregue ? 'keep_confirmed' : 'keep_reply_failed' };
+      } catch (err) {
+        // The code is spent and the page already shows the confirmation. A retry
+        // would find no code and send the picker, so none is asked for.
+        logger.error(`[${providerName}] Keep answer could not be reserved:`, err.message);
+        return { handled: false, retryable: false, skipped: 'keep_reply_failed' };
+      }
+    }
   }
 
   // (Keyword handling moved below session mgmt — keywords like RELATORIO and
@@ -396,6 +459,8 @@ async function processMessage(adapter, msg, options = {}) {
   //     set. For fresh sessions the routing block above forces-injects the restaurant object.
   //     For returning sessions (session already has restaurant_id from a prior message), the
   //     routing block is skipped, leaving session.restaurant null and the AI without context.
+  let expiredDemo = null;
+  let restaurantUnknown = false;
   if (session.restaurant_id && !session.restaurant) {
     try {
       const allRestaurants = await getAllActiveRestaurants();
@@ -410,33 +475,44 @@ async function processMessage(adapter, msg, options = {}) {
         // propósito, ver demo-whatsapp-link.js) ou um restaurante que
         // DESAPARECEU — caso típico: o cron apagou o demo expirado.
         //
-        // Eu havia assumido que uma FK `ON DELETE SET NULL` limparia isso
-        // sozinha. ERRADO: sondei produção e NÃO existe FK entre
-        // whatsapp_sessions.restaurant_id e restaurant_registry — um insert com
-        // id inexistente é aceito (HTTP 201). Logo a limpeza tem de ser aqui.
+        // whatsapp_sessions.restaurant_id tem FK para restaurant_registry com
+        // `ON DELETE SET NULL`, mas o cron apaga a linha de restaurant_config e
+        // não a do registry. A FK não dispara, e a limpeza tem de ser aqui.
         //
         // Sem isto, a sessão segue apontando para um id morto: processWithAI não
         // acha a config, cai num prompt genérico, e o dono conversa com uma IA
         // que não é a dele — sem nenhum erro visível.
         let existe = false;
+        let config = null;
         try {
           const { supabaseAdmin } = require('../supabase');
-          const { data } = await supabaseAdmin
+          const { data, error } = await supabaseAdmin
             .schema('restaurant')
             .from('restaurant_config')
-            .select('id')
+            .select('id, is_demo, demo_expires_at, agent_language')
             .eq('id', session.restaurant_id)
             .maybeSingle();
+          if (error) throw new Error('config lookup failed');
+          config = data;
           existe = Boolean(data);
         } catch (e) {
-          // Não deu para confirmar a ausência → não limpa. Preferir uma sessão
-          // possivelmente órfã a apagar o vínculo de um restaurante real por
-          // causa de uma falha de leitura.
+          // Unknown: a live test, an expired one, a restaurant or nothing. The AI
+          // must not answer for it and the session must not be cleared, so the
+          // message waits for the next delivery. A restaurant in the active
+          // registry never gets here.
           logger.warn(`[${providerName}] Não foi possível checar se o restaurante ainda existe:`, e.message);
-          existe = true;
+          // An opt-out needs only the id, and the provider may not deliver it again:
+          // the keyword step below handles it and returns.
+          if (typeof text !== 'string' || !isOptOut(text.trim().toUpperCase())) {
+            return { handled: false, retryable: true, skipped: 'restaurant_lookup_failed' };
+          }
+          restaurantUnknown = true;
         }
 
-        if (existe) {
+        if (config?.is_demo === true && isDemoOver(config)) expiredDemo = config;
+        if (restaurantUnknown) {
+          // The session stays as it is until a message whose restaurant can be read.
+        } else if (existe) {
           // Caso legítimo: demo vinculado (inativo no registry, vivo no config).
           logger.info(`[${providerName}] restaurant_id fora do registry ativo, mas existe no config — segue (demo)`);
         } else {
@@ -469,6 +545,7 @@ async function processMessage(adapter, msg, options = {}) {
     try {
       const handled = await handleKeyword(normalizedText, from, session, {
         ...receiverContext,
+        optOutMustBeSaved: restaurantUnknown,
         beforeReportSend: () => reserveSendAttempt(identity, messageId),
         releaseRejectedReport: () => releaseRejectedSend(identity, messageId),
         sendText: (body, purpose = 'keyword') =>
@@ -485,12 +562,34 @@ async function processMessage(adapter, msg, options = {}) {
     }
   }
 
-  // In a test restaurant, a phone becomes the visitor's only by replying here.
-  // After the keyword step on purpose: an opt-out (STOP, PARAR, UNSUBSCRIBE) returns
-  // above and never verifies. Only real WhatsApp providers count.
-  // Never throws; a failure is logged inside without the phone.
-  if (sendAttempt.restaurantId && VERIFYING_PROVIDERS.includes(providerName)) {
-    await verifyTestPhoneOnReply(sendAttempt.restaurantId, from);
+  // An expired test: one fixed answer, no AI and no booking. After the keywords, so
+  // an opt-out still counts. The conversation then leaves the demo, and the next
+  // message is routed like any other. The answer is saved without a restaurant, so
+  // a repeated delivery can replay it.
+  if (expiredDemo) {
+    sendAttempt.restaurantId = null;
+    const sent = await enviarComGuarda(adapter, from, inLanguage(DEMO_OVER_REPLY, expiredDemo.agent_language),
+      'demo_vencido', receiverContext, sendAttempt);
+    try {
+      await unbindDemoSession(session.id, session.conversation_id);
+    } catch (err) {
+      logger.warn(`[${providerName}] Expired demo session not released:`, err.message);
+    }
+    return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
+      skipped: sent.entregue ? 'demo_expired' : 'demo_expired_reply_failed' };
+  }
+
+  // In a test restaurant, a phone becomes the visitor's only by sending the code
+  // the demo page shows. After the keyword step on purpose: an opt-out (STOP,
+  // PARAR, UNSUBSCRIBE) returns above. Only real WhatsApp providers count.
+  // Never throws; a failure is logged inside without the phone, and the message
+  // then goes on as a normal one.
+  if (sendAttempt.restaurantId && VERIFYING_PROVIDERS.includes(providerName) &&
+      (await verifyTestPhoneOnReply(sendAttempt.restaurantId, from, text)) === 'verified') {
+    const sent = await enviarComGuarda(adapter, from, await testPhoneReply(sendAttempt.restaurantId),
+      'codigo_teste', receiverContext, sendAttempt);
+    return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
+      skipped: sent.entregue ? 'test_phone_verified' : 'test_phone_reply_failed' };
   }
 
   // 8d. Feedback e pesquisa — DEPOIS do roteamento (bug #66).
@@ -810,4 +909,4 @@ async function sendRestaurantPicker(adapter, from, restaurants, receiverContext,
   return { ...delivery, definitiveFailure: result?.definitiveFailure === true };
 }
 
-module.exports = { processMessage };
+module.exports = { processMessage, keepReply };

@@ -45,3 +45,9 @@ test('the onboarding and the demo use this same module, not a copy', () => {
     expect(code).not.toMatch(/const COUNTRY_LANGUAGE_MAP\s*=\s*\{/);
   }
 });
+
+test('the shared sign-up rules use this same module, not a copy', () => {
+  const code = fs.readFileSync(path.join(__dirname, '../_lib/onboarding-input.js'), 'utf8');
+  expect(code).toMatch(/require\('\.\/country-locale'\)/);
+  expect(code).not.toMatch(/const COUNTRY_(LANGUAGE_MAP|NAME_TO_ISO)\s*=\s*\{/);
+});

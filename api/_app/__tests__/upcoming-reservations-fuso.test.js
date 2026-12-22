@@ -119,4 +119,13 @@ describe('getUpcomingReservations — o filtro de "hoje e daqui pra frente"', ()
       [false, false],
     ]);
   });
+
+  // An expired demo still shows the visitor's bookings, and by then their dates have passed.
+  test('includePast: sem corte de data; a consulta segue presa ao restaurante e aos status', async () => {
+    mockEq.mockReturnValueOnce({ in: mockIn });
+    await getUpcomingReservations('r-1', 'America/Sao_Paulo', { includePast: true });
+    expect(mockEq).toHaveBeenCalledWith('restaurant_id', 'r-1');
+    expect(mockOr).not.toHaveBeenCalled();
+    expect(mockIn).toHaveBeenCalledWith('status', ['confirmed', 'waitlist']);
+  });
 });

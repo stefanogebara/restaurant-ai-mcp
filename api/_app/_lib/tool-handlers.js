@@ -16,6 +16,7 @@
 
 const { createSecureLogger } = require('./secure-logger');
 const { guestSendAllowed } = require('./test-mode');
+const { writeInTest, TEST_ENDED } = require('./booking-guard');
 const logger = createSecureLogger('ToolHandlers');
 
 // ============================================================================
@@ -387,12 +388,20 @@ async function createReservation(restaurantId, restaurant, params, trustedContex
           restaurant_name: restaurantName
         };
       }
-      booked = await bookGuestReservation(
+      const book = () => bookGuestReservation(
         restaurantId,
         // Link the specific tables that will be used — enables real-time floor plan sync
         { ...fields, table_ids: accommodationCheck.table_ids || [] },
         bookingKey ? { externalId: bookingKey } : {}
       );
+      // The voice test of a demo: its restaurant can become real during the call.
+      booked = restaurant.is_demo === true
+        ? await writeInTest(restaurantId, 'reservations', async () => {
+          const answer = await book();
+          return { ...answer, inserted: answer.status === 'created' ? ['id', answer.data.id] : null };
+        })
+        : await book();
+      if (!booked) return { success: false, error: 'test_ended', message: TEST_ENDED, restaurant_name: restaurantName };
       if (booked.status !== 'table_taken') break;
     }
 

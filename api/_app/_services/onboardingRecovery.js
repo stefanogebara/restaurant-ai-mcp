@@ -66,7 +66,7 @@ async function getSetupStatus(config) {
 
   const [tables, registry, subscription] = await Promise.all([
     checked(supabaseAdmin.from('tables').select('capacity').eq('restaurant_id', config.id).eq('is_active', true)),
-    checked(supabaseAdmin.from('restaurant_registry').select('id').eq('id', config.id).maybeSingle()),
+    checked(supabaseAdmin.from('restaurant_registry').select('is_active').eq('id', config.id).maybeSingle()),
     checked(supabaseAdmin.from('subscriptions').select('id,price_id,status,trial_end')
       .eq('restaurant_id', config.id).order('created_at', { ascending: false }).limit(1).maybeSingle()),
   ]);
@@ -78,7 +78,7 @@ async function getSetupStatus(config) {
     },
   };
   const evidence = {
-    whatsapp_registry: Boolean(registry),
+    whatsapp_registry: registry?.is_active === true,
     voice_agent: Boolean(config.elevenlabs_agent_id),
     knowledge_base: Boolean(config.elevenlabs_agent_id && config.elevenlabs_kb_doc_id),
     subscription: Boolean(subscription),
@@ -86,7 +86,9 @@ async function getSetupStatus(config) {
   for (const row of rows) {
     // A completed journal stays historical if the owner later removes an
     // agent, moves to a different voice engine or cancels billing.
-    const status = evidence[row.step] ? 'ok' : currentState(row);
+    let status = evidence[row.step] ? 'ok' : currentState(row);
+    // Not so for WhatsApp: without an active registry row no guest message arrives.
+    if (row.step === 'whatsapp_registry' && !evidence.whatsapp_registry && status === 'ok') status = 'failed';
     if (config.voice_engine === 'openai_realtime' && ['voice_agent', 'knowledge_base'].includes(row.step)) {
       steps[row.step] = { status: 'skipped' };
       continue;
@@ -280,9 +282,23 @@ async function syncKnowledge(config, attempt, save, signal) {
     ? { status: 'ok', document_id: latest.elevenlabs_kb_doc_id } : { status: 'reconcile' };
 }
 
+// The database step never replaces a row (ON CONFLICT DO NOTHING). The inactive row
+// that a WhatsApp test leaves behind would keep the restaurant unreachable, so it
+// goes first. Only that row has no plan: registerTestRestaurant never sets one, and
+// the database step always does. Any other inactive row was turned off: support decides.
+async function clearInactiveRegistry(restaurantId) {
+  const registry = () => supabaseAdmin.from('restaurant_registry');
+  const row = await checked(registry().select('is_active,plan_name,whatsapp_phone_number_id').eq('id', restaurantId).maybeSingle());
+  if (!row || row.is_active) return;
+  if (row.plan_name != null || row.whatsapp_phone_number_id != null) throw new Error('Inactive registry row was not left by a test');
+  await checked(registry().delete().eq('id', restaurantId).eq('is_active', false)
+    .is('plan_name', null).is('whatsapp_phone_number_id', null));
+}
+
 async function runSetupStep(config, step) {
   if (step === 'subscription' || step === 'whatsapp_registry') {
     try {
+      if (step === 'whatsapp_registry') await clearInactiveRegistry(config.id);
       const result = await checked(supabaseAdmin.rpc('apply_onboarding_database_step', {
         p_restaurant_id: config.id, p_step: step,
       }));

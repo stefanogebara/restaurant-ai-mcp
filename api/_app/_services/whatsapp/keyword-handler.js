@@ -6,6 +6,9 @@ const { handleOptOut } = require('../campaignService');
 const { sendWeeklyReportViaWhatsApp } = require('../pdfReportService');
 const { supabaseAdmin } = require('../../_lib/supabase');
 
+const OPT_OUT = ['STOP', 'UNSUBSCRIBE', 'PARAR'];
+const isOptOut = (normalizedText) => OPT_OUT.includes(normalizedText);
+
 async function isVerifiedReportManager(restaurantId, from) {
   if (!restaurantId || !from) return false;
   const { data, error } = await supabaseAdmin.schema('restaurant').from('restaurant_config')
@@ -160,15 +163,20 @@ async function handleKeyword(normalizedText, from, session = null, context = {})
   }
 
   // Opt-out keywords for marketing campaigns
-  if (normalizedText === 'STOP' || normalizedText === 'UNSUBSCRIBE' || normalizedText === 'PARAR') {
+  if (isOptOut(normalizedText)) {
+    let saved = true;
     try {
       const restaurantId = session?.restaurant_id || session?.restaurant?.id;
       if (restaurantId) {
-        await handleOptOut(restaurantId, from);
+        saved = (await handleOptOut(restaurantId, from)) !== false;
       }
     } catch (e) {
+      saved = false;
       logger.error('Opt-out handling error:', e.message);
     }
+    // The database already failed for this message: do not tell the guest that they
+    // are off the list when they are not. The next delivery tries again.
+    if (!saved && context.optOutMustBeSaved) throw new Error('Opt-out was not saved');
     await sendText(
       normalizedText === 'PARAR'
         ? 'Voce foi removido da nossa lista de marketing. Nao recebera mais mensagens promocionais.'
@@ -180,4 +188,4 @@ async function handleKeyword(normalizedText, from, session = null, context = {})
   return false;
 }
 
-module.exports = { handleKeyword, isVerifiedReportManager };
+module.exports = { handleKeyword, isOptOut, isVerifiedReportManager };

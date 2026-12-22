@@ -14,8 +14,31 @@
  */
 
 import posthog from 'posthog-js';
+import { redactDeep } from './redactDemoToken';
 
 let posthogReady = false;
+
+/** Redacts, or gives up the value: what cannot be redacted is not sent. */
+function redactOrDrop<T>(value: T): T | null {
+  try { return redactDeep(value); } catch { return null; }
+}
+
+/**
+ * The first address of a visitor is stored and sent with the feature-flag request,
+ * outside `before_send`. PostHog writes it once, so ours goes in first; a visitor
+ * from before this filter has the old value replaced.
+ */
+function redactStoredAddresses(instance: Pick<typeof posthog, 'get_property' | 'register' | 'unregister'>): void {
+  const first = instance.get_property('$initial_person_info') ?? { r: document.referrer || '$direct', u: window.location.href.slice(0, 1000) };
+  instance.register({ $initial_person_info: redactOrDrop(first) ?? { r: '$direct', u: `${window.location.origin}/` } });
+  for (const key of ['$initial_referrer_info', '$stored_person_properties']) {
+    const stored = instance.get_property(key);
+    if (!stored) continue;
+    const clean = redactOrDrop(stored);
+    if (clean) instance.register({ [key]: clean });
+    else instance.unregister(key);
+  }
+}
 
 export function initAnalytics(): void {
   const key = import.meta.env.VITE_POSTHOG_KEY;
@@ -29,6 +52,10 @@ export function initAnalytics(): void {
   try {
     posthog.init(key, {
       api_host: host,
+      // No demo token leaves the browser: every event goes through here, session
+      // recordings included.
+      before_send: (event) => (event ? redactOrDrop(event) : event),
+      loaded: redactStoredAddresses,
       // Capture SPA pageviews on route changes
       capture_pageview: true,
       capture_pageleave: true,
@@ -38,6 +65,23 @@ export function initAnalytics(): void {
       session_recording: {
         maskAllInputs: true, // Mask form inputs (phone, email, name) for privacy
         maskTextSelector: '[data-mask]', // Custom mask selector
+        // A compressed event is unreadable to before_send. The request itself is
+        // still compressed.
+        compress_events: false,
+        // The recorder's own page addresses, and the requests it lists. A function
+        // here turns off PostHog's own scrubbing of bodies, so none is recorded,
+        // whatever the project's settings say.
+        recordBody: false,
+        recordHeaders: false,
+        maskCapturedNetworkRequestFn: (request) => {
+          try {
+            return redactDeep({
+              ...request, requestBody: undefined, responseBody: undefined, requestHeaders: undefined, responseHeaders: undefined,
+            });
+          } catch {
+            return undefined;
+          }
+        },
       },
       // Respect privacy — mask sensitive text in recordings
       mask_all_text: false,
@@ -68,7 +112,7 @@ function safeCapture(event: string, properties?: Record<string, unknown>): void 
 export function identifyUser(userId: string, props?: Record<string, unknown>): void {
   if (!posthogReady) return;
   try {
-    posthog.identify(userId, props);
+    posthog.identify(userId, redactDeep(props));
   } catch {
     // Silently ignore
   }
@@ -174,6 +218,6 @@ export function trackDemoStarted(props: { source: string }): void {
   safeCapture('demo_started', props);
 }
 
-export function trackDemoCompleted(props: { demo_token: string }): void {
-  safeCapture('demo_completed', props);
+export function trackDemoCompleted(): void {
+  safeCapture('demo_completed');
 }

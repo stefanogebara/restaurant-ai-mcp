@@ -24,6 +24,8 @@ const REWRITES = [
   { pattern: /^\/v3\/(HealthCheck|BatchAvailabilityLookup|CreateBooking|UpdateBooking)\/?$/, to: 'google-booking/server', query: (m) => ({ action: m[1] }) },
   { pattern: /^\/api\/demo\/voice-session\/?$/, to: 'demo-voice-session' },
   { pattern: /^\/api\/demo\/web-chat\/?$/, to: 'demo-web-chat' },
+  { pattern: /^\/api\/demo\/promote\/?$/, to: 'demo-promote' },
+  { pattern: /^\/api\/demo\/keep-code\/?$/, to: 'demo-keep-code' },
   { pattern: /^\/api\/demo\/(create|session|convert|attach-contact)\/?$/, to: 'demo', query: (m) => ({ action: m[1] }) },
   { pattern: /^\/api\/square\/(auth|callback|sync)\/?$/, to: 'square', query: (m) => ({ route: m[1] }) },
   { pattern: /^\/api\/square\/webhook\/?$/, to: 'square-webhook' },

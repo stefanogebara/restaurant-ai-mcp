@@ -32,6 +32,21 @@ function mockRes() {
   return r;
 }
 
+// restaurant_config after the first read: the claim right before the first delete
+// (update.eq.eq.select) and the last delete (delete.eq.eq.select). `claim` and `last` are the answers.
+const ROW = { data: [{ id: 'demo-1' }], error: null };
+function configTable({ claim = ROW, last = ROW, calls = [] } = {}) {
+  const operation = (op, answer) => jest.fn((value) => {
+    const filters = {};
+    const query = {
+      eq: (column, v) => { filters[column] = v; return query; },
+      select: async () => { calls.push({ op, value, filters }); return typeof answer === 'function' ? answer() : answer; },
+    };
+    return query;
+  });
+  return { update: operation('claim', claim), delete: operation('delete', last) };
+}
+
 beforeAll(() => { process.env.CRON_SECRET = 'test-cron-secret'; });
 afterAll(() => { delete process.env.CRON_SECRET; });
 beforeEach(() => { jest.clearAllMocks(); mockDeleteAgent.mockResolvedValue({ success: true }); });
@@ -79,12 +94,7 @@ describe('cron/cleanup-expired-demos', () => {
             }),
           };
         }
-        // Delete restaurant_config
-        return {
-          delete: jest.fn().mockReturnValue({
-            eq: jest.fn().mockResolvedValue({ error: null }),
-          }),
-        };
+        return configTable();
       }),
     }));
 
@@ -169,7 +179,7 @@ describe('cron/cleanup-expired-demos', () => {
             }),
           };
         }
-        return { delete: jest.fn().mockReturnValue({ eq: jest.fn().mockResolvedValue({ error: null }) }) };
+        return configTable();
       }),
     }));
     mockFrom.mockImplementation((table) => {
@@ -266,8 +276,8 @@ describe('cron/cleanup-expired-demos', () => {
   // and dozens of orphan agents found on 2026-11-15). Now the row stays and
   // the next run retries.
   describe('a failed delete keeps the demo row for the next run', () => {
-    function monta({ tablesError = null }) {
-      const configDeletes = [];
+    function monta({ tablesError = null, claim, last }) {
+      const calls = [];
       let schemaCallCount = 0;
       mockSupabaseAdmin.schema.mockImplementation(() => ({
         from: jest.fn().mockImplementation(() => {
@@ -276,7 +286,7 @@ describe('cron/cleanup-expired-demos', () => {
             return { select: jest.fn().mockReturnValue({ eq: jest.fn().mockReturnValue({
               lt: jest.fn().mockResolvedValue({ data: [{ ...CANDIDATO, user_id: null }], error: null }) }) }) };
           }
-          return { delete: jest.fn().mockReturnValue({ eq: jest.fn().mockImplementation(async (_c, id) => { configDeletes.push(id); return { error: null }; }) }) };
+          return configTable({ claim, last, calls });
         }),
       }));
       mockFrom.mockImplementation((table) => {
@@ -292,33 +302,62 @@ describe('cron/cleanup-expired-demos', () => {
         }
         return { delete: jest.fn().mockReturnValue({ eq: jest.fn().mockResolvedValue({ error: null, count: 0 }) }) };
       });
-      return configDeletes;
+      return calls;
     }
 
     test('tables that fail to delete keep the demo row (and its agent)', async () => {
-      const configDeletes = monta({ tablesError: { message: 'timeout' } });
+      const calls = monta({ tablesError: { message: 'timeout' } });
       const res = mockRes();
       await handler({ headers: { authorization: 'Bearer test-cron-secret' } }, res);
-      expect(configDeletes).toEqual([]);
+      expect(calls.filter(({ op }) => op === 'delete')).toEqual([]);
       expect(mockDeleteAgent).not.toHaveBeenCalled();
       expect(res.json.mock.calls[0][0]).toMatchObject({ deleted_demos: 0 });
     });
 
     test('an agent that fails to delete keeps the demo row, which holds its id', async () => {
-      const configDeletes = monta({});
+      const calls = monta({});
       mockDeleteAgent.mockResolvedValue({ success: false, error: 'Failed to delete agent from ElevenLabs' });
       const res = mockRes();
       await handler({ headers: { authorization: 'Bearer test-cron-secret' } }, res);
-      expect(configDeletes).toEqual([]);
+      expect(calls.filter(({ op }) => op === 'delete')).toEqual([]);
       expect(res.json.mock.calls[0][0]).toMatchObject({ deleted_demos: 0 });
     });
 
     test('when everything succeeds, the demo row goes', async () => {
-      const configDeletes = monta({});
+      const calls = monta({});
       const res = mockRes();
       await handler({ headers: { authorization: 'Bearer test-cron-secret' } }, res);
-      expect(configDeletes).toEqual(['demo-1']);
+      // Both writes carry the condition: only a row that is still a test.
+      expect(calls).toEqual([
+        { op: 'claim', value: { demo_token: null }, filters: { id: 'demo-1', is_demo: true } },
+        { op: 'delete', value: undefined, filters: { id: 'demo-1', is_demo: true } },
+      ]);
       expect(res.json.mock.calls[0][0]).toMatchObject({ deleted_demos: 1 });
+    });
+
+    // The list is read once and a run can take minutes. The owner may press
+    // "Ficar com ela" in between: from then on the row is a real restaurant.
+    const deletes = () => mockFrom.mock.results.filter(({ value }) => value.delete?.mock.calls.length > 0).length;
+
+    test.each([
+      ['a row that became real during the run', { data: [], error: null }],
+      ['a database error on the second check', { data: null, error: { message: 'timeout' } }],
+      ['a second check that throws', () => { throw new Error('socket closed'); }],
+    ])('%s loses nothing: no delete in any table, bookings included, and the agent stays', async (_name, claim) => {
+      const calls = monta({ claim });
+      const res = mockRes();
+      await handler({ headers: { authorization: 'Bearer test-cron-secret' } }, res);
+      expect(calls.map(({ op }) => op)).toEqual(['claim']);
+      expect(deletes()).toBe(0);
+      expect(mockDeleteAgent).not.toHaveBeenCalled();
+      expect(res.json.mock.calls[0][0]).toMatchObject({ success: true, deleted_demos: 0, skipped_not_test: 1 });
+    });
+
+    test('the last delete removed no row: it is not counted as deleted', async () => {
+      monta({ last: { data: [], error: null } });
+      const res = mockRes();
+      await handler({ headers: { authorization: 'Bearer test-cron-secret' } }, res);
+      expect(res.json.mock.calls[0][0]).toMatchObject({ deleted_demos: 0, failed_demos: 1 });
     });
   });
 });

@@ -3,20 +3,21 @@
  *
  * Hard-deletes demo restaurants that expired more than 30 days ago.
  *
- * Um demo CONVERTIDO também é apagado, e isso é intencional: hoje converter
- * só carimba `demo_converted_at`, e a conta real é uma LINHA SEPARADA criada
- * pelo onboarding. A linha do demo é lixo depois do vencimento — filtrar por
- * `demo_converted_at IS NULL` vazaria demos convertidos para sempre.
+ * An owner who presses "Ficar com ela" keeps this same row: /api/demo/promote
+ * makes it a real restaurant (is_demo = false, no token, no expiry). So
+ * is_demo = true is the only sign that a row may go, and it can change while this
+ * job runs. Three guards, because a delete here cannot be undone:
+ *  - a row whose user_id is a real account is never deleted (temDonoReal);
+ *  - each row is claimed right before its first delete, in one write that only
+ *    matches a row that is still a test. It also clears the token, which is how
+ *    the promotion finds the row, so nobody can keep a half-deleted restaurant;
+ *  - the last delete asks for is_demo = true again.
+ * In doubt (an error, no answer) the row stays and the next run tries again.
  *
- * O que NÃO pode ser apagado é linha com DONO REAL (ver `temDonoReal`). Esse
- * cenário ainda não existe; vai existir quando a conversa de onboarding
- * PROMOVER a linha do demo em vez de criar outra. O guarda está aqui antes
- * disso de propósito — a operação é irreversível e a janela entre o bug e o
- * estrago é de 30 dias.
+ * `demo_converted_at` is only a mark from the old flow, where sign-up created a
+ * separate row. It protects nothing: such a demo is deleted like any other.
  *
- * Deletion order (to respect foreign-key constraints):
- *  1. DELETE public.reservations WHERE restaurant_id = <demo_id>
- *  2. DELETE restaurant.restaurant_config WHERE id = <demo_id>
+ * Order: claim, dependent tables, reservations, tables, voice agent, config row.
  *
  * Runs daily at 3 AM UTC — "0 3 * * *"
  */
@@ -58,6 +59,29 @@ async function temDonoReal(userId) {
   }
 }
 
+/**
+ * Take the row out of reach of the promotion, only if it is still a test. The write
+ * waits for a promotion in progress and then sees its result.
+ *
+ * @returns {Promise<boolean>} false = no longer a test, or not known: delete nothing.
+ */
+async function claimForDeletion(demoId) {
+  try {
+    const { data, error } = await supabaseAdmin
+      .schema('restaurant')
+      .from('restaurant_config')
+      .update({ demo_token: null })
+      .eq('id', demoId)
+      .eq('is_demo', true)
+      .select('id');
+    if (error) throw new Error(error.message);
+    return data?.length === 1;
+  } catch (err) {
+    logger.error(`Could not check demo ${demoId} again; nothing was deleted: ${err.message}`);
+    return false;
+  }
+}
+
 module.exports = async (req, res) => {
   // Verify CRON_SECRET Bearer token
   const cronSecret = process.env.CRON_SECRET;
@@ -91,7 +115,7 @@ module.exports = async (req, res) => {
 
     logger.info(`Cutoff date: ${cutoff} (demos expired before this will be deleted)`);
 
-    // Find all unconverted demos expired beyond the 30-day grace period
+    // Find all test restaurants expired beyond the 30-day grace period
     const { data: expiredDemos, error: fetchError } = await supabaseAdmin
       .schema('restaurant')
       .from('restaurant_config')
@@ -152,20 +176,12 @@ module.exports = async (req, res) => {
     let deletedReservations = 0;
     let failedDemos = 0;
     let puladosPorDono = 0;
+    let skippedNotTest = 0;
 
     for (const demo of expiredDemos) {
-      // Guarda de posse — a defesa contra promoção parcial (G5, risco 2).
-      //
-      // O user_id de um demo é um crypto.randomUUID() sintético: não existe
-      // em auth.users. O de uma conta real existe. Quando a linha do demo
-      // passar a ser PROMOVIDA (attach do user_id + is_demo=false), uma
-      // lambda que congele no meio do flip deixa a linha com dono real e
-      // is_demo ainda true — e este cron a apagaria 30 dias depois, com
-      // assinatura e histórico junto. O precedente de lambda congelada neste
-      // repo é farto (#53, G3).
-      //
-      // Na dúvida NÃO apaga: se a consulta a auth.users falhar, o resultado é
-      // null e a linha é pulada. Uma linha viva a mais é reversível; um
+      // Guarda de posse: o user_id de um demo é sintético e não existe em
+      // auth.users; o de uma conta real existe. Na dúvida (consulta falhou) o
+      // resultado é null e a linha fica: uma linha viva a mais é reversível, um
       // cliente apagado não é.
       const dono = await temDonoReal(demo.user_id);
       if (dono !== false) {
@@ -177,6 +193,13 @@ module.exports = async (req, res) => {
           'error',
           { demoId: demo.id, motivo, userId: demo.user_id ? 'presente' : 'ausente' }
         );
+        continue;
+      }
+
+      // The list was read before the loop: ask again, right before the first delete.
+      if (!(await claimForDeletion(demo.id))) {
+        skippedNotTest++;
+        logger.warn(`Skipping ${demo.id}: not confirmed as a test restaurant any more`);
         continue;
       }
 
@@ -271,14 +294,16 @@ module.exports = async (req, res) => {
       }
 
       // Step 3: Delete the restaurant_config row
-      const { error: configError } = await supabaseAdmin
+      const { data: removed, error: configError } = await supabaseAdmin
         .schema('restaurant')
         .from('restaurant_config')
         .delete()
-        .eq('id', demo.id);
+        .eq('id', demo.id)
+        .eq('is_demo', true)
+        .select('id');
 
-      if (configError) {
-        logger.error(`Failed to delete restaurant_config for demo ${demo.id}:`, configError.message);
+      if (configError || !removed?.length) {
+        logger.error(`Failed to delete restaurant_config for demo ${demo.id}:`, configError?.message || 'no row deleted');
         failedDemos++;
         continue;
       }
@@ -303,6 +328,7 @@ module.exports = async (req, res) => {
       deleted_reservations: deletedReservations,
       failed_demos: failedDemos,
       pulados_por_dono: puladosPorDono,
+      skipped_not_test: skippedNotTest,
     };
 
     logger.info('Cleanup job complete:', JSON.stringify(summary, null, 2));

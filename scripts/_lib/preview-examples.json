@@ -1,0 +1,20 @@
+[
+  { "name": "lead id", "preview": true, "row": { "scraped_data": { "prospect_lead_id": "lead-1" } } },
+  { "name": "lead id, both e-mails replaced", "preview": true, "row": { "scraped_data": { "prospect_lead_id": "lead-1" }, "email": "dona@casa.test", "demo_contact_email": "dona@casa.test" } },
+  { "name": "lead id that is a number", "preview": true, "row": { "scraped_data": { "prospect_lead_id": 0 } } },
+  { "name": "preview address in email", "preview": true, "row": { "email": "previa+1a2b3c4d@seatable.one" } },
+  { "name": "preview address in capitals", "preview": true, "row": { "email": "PREVIA+1A2B@Seatable.One" } },
+  { "name": "preview address in demo_contact_email only", "preview": true, "row": { "demo_contact_email": "previa+1a2b3c4d@seatable.one" } },
+  { "name": "preview address with spaces and a line break around it", "preview": true, "row": { "demo_contact_email": " \tprevia+1a2b@seatable.one \n" } },
+  { "name": "preview address with nothing after the plus", "preview": true, "row": { "demo_contact_email": "previa+@seatable.one" } },
+  { "name": "no scraped_data", "preview": false, "row": { "scraped_data": null } },
+  { "name": "null lead id", "preview": false, "row": { "scraped_data": { "prospect_lead_id": null } } },
+  { "name": "empty lead id", "preview": false, "row": { "scraped_data": { "prospect_lead_id": "" } } },
+  { "name": "lead id in another place", "preview": false, "row": { "scraped_data": { "extra": { "prospect_lead_id": "lead-1" } } } },
+  { "name": "scraped_data that is a list", "preview": false, "row": { "scraped_data": ["prospect_lead_id"] } },
+  { "name": "scraped_data that is a text", "preview": false, "row": { "scraped_data": "prospect_lead_id" } },
+  { "name": "address without the plus", "preview": false, "row": { "email": "previa@seatable.one" } },
+  { "name": "preview address of another domain", "preview": false, "row": { "email": "previa+1a2b@seatable.one.test" } },
+  { "name": "address that only contains it", "preview": false, "row": { "email": "x.previa+1a2b@seatable.one" } },
+  { "name": "a dot that is another letter", "preview": false, "row": { "demo_contact_email": "previa+1a2b@seatablexone" } }
+]

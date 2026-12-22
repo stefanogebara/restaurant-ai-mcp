@@ -278,46 +278,28 @@ async function updateRestaurant(id, updates) {
 }
 
 /**
- * Upsert a restaurant in the registry by ID (insert or update on conflict)
- * @param {string} id - Restaurant UUID (same as restaurant_config.id)
- * @param {object} restaurantData - Fields to set
- * @returns {Promise<object>} Result with data or error
+ * Register a test restaurant as inactive. Never changes a row that exists: it may
+ * already be the active row of the restaurant the test became.
+ * @returns {Promise<{error: string|null}>}
  */
-async function upsertRestaurant(id, restaurantData) {
-  if (!isCentralConfigured()) {
-    return { data: null, error: 'Central Supabase not configured' };
-  }
-
+async function registerTestRestaurant(id, { restaurant_name, language }) {
+  if (!isCentralConfigured()) return { error: 'Central Supabase not configured' };
   try {
-    const upsertData = {
-      id,
-      restaurant_name: restaurantData.restaurant_name,
-      restaurant_aliases: restaurantData.restaurant_aliases || [],
-      language: restaurantData.language || 'en',
-      is_active: restaurantData.is_active !== undefined ? restaurantData.is_active : true,
-      updated_at: new Date().toISOString(),
-    };
-    // Only include whatsapp_phone_number_id if provided (column may not exist yet on older DBs)
-    if (restaurantData.whatsapp_phone_number_id !== undefined) {
-      upsertData.whatsapp_phone_number_id = restaurantData.whatsapp_phone_number_id;
-    }
-    const { data, error } = await centralSupabase
+    const { error } = await centralSupabase
       .from('restaurant_registry')
-      .upsert(upsertData, { onConflict: 'id' })
-      .select()
-      .single();
-
-    if (error) {
-      logger.error('[RestaurantRegistry] Error upserting restaurant:', error);
-      return { data: null, error: error.message };
-    }
-
-    logger.info(`[RestaurantRegistry] Upserted restaurant: ${restaurantData.restaurant_name}`);
-    return { data, error: null };
+      .upsert({ id, restaurant_name, restaurant_aliases: [], language, is_active: false },
+        { onConflict: 'id', ignoreDuplicates: true });
+    return { error: error?.message ?? null };
   } catch (error) {
-    logger.error('[RestaurantRegistry] Error:', error);
-    return { data: null, error: error.message };
+    return { error: error.message };
   }
+}
+
+/** Remove the row registerTestRestaurant wrote. An active row stays. */
+async function removeInactiveRestaurant(id) {
+  const { error } = await centralSupabase
+    .from('restaurant_registry').delete().eq('id', id).eq('is_active', false);
+  if (error) throw new Error('Registry delete failed');
 }
 
 /**
@@ -365,7 +347,8 @@ module.exports = {
   getAllActiveRestaurants,
   registerRestaurant,
   updateRestaurant,
-  upsertRestaurant,
+  registerTestRestaurant,
+  removeInactiveRestaurant,
   deactivateRestaurant,
   getRestaurantsByEmail
 };

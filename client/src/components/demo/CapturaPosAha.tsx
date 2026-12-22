@@ -22,11 +22,13 @@ interface CapturaPosAhaProps {
   restaurantName: string;
   lang: string;
   t: DemoStrings;
+  /** The WhatsApp test is already on the page: go to it instead of a second form. */
+  onGoToDoor?: () => void;
 }
 
 type EmailEstado = 'fechado' | 'aberto' | 'enviando' | 'enviado' | 'erro';
 
-export default function CapturaPosAha({ demoToken, restaurantId, restaurantName, lang, t }: CapturaPosAhaProps) {
+export default function CapturaPosAha({ demoToken, restaurantId, restaurantName, lang, t, onGoToDoor }: CapturaPosAhaProps) {
   const [emailEstado, setEmailEstado] = useState<EmailEstado>('fechado');
   const [email, setEmail] = useState('');
 
@@ -61,7 +63,17 @@ export default function CapturaPosAha({ demoToken, restaurantId, restaurantName,
     >
       <p className="text-sm font-semibold text-deep-charcoal">{t.captureTitle}</p>
 
-      <TestarNoMeuWhatsApp demoToken={demoToken} restaurantId={restaurantId} restaurantName={restaurantName} lang={lang} />
+      {onGoToDoor ? (
+        <button
+          type="button"
+          onClick={onGoToDoor}
+          className="min-h-11 rounded-lg bg-deep-charcoal px-4 py-2 text-sm font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-deep-charcoal/50"
+        >
+          {t.captureGoToDoor}
+        </button>
+      ) : (
+        <TestarNoMeuWhatsApp demoToken={demoToken} restaurantId={restaurantId} restaurantName={restaurantName} lang={lang} />
+      )}
 
       {emailEstado === 'enviado' ? (
         <p className="text-xs text-emerald-700">{t.captureEmailDone}</p>

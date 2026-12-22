@@ -74,7 +74,7 @@ export default function DemoSetupPage() {
         throw new Error(t('demo.errors.createFailed', 'Failed to create demo. Please try again.'));
       }
 
-      trackDemoCompleted({ demo_token: result.demo_token || '' });
+      trackDemoCompleted();
       // Pass scraped_data via router state so the demo dashboard can render
       // the "Here's your restaurant — already in our system" wow card with
       // the user's actual rating, address, editorial summary, and reviews.
