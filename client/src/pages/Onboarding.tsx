@@ -43,9 +43,9 @@ import { trackOnboardingStepCompleted, trackOnboardingCompleted } from '../lib/a
 import { parseBillingPlan, readBillingPlan, rememberBillingPlan, withBillingPlan } from '../lib/billingHandoff';
 import { LS_CUSTOMER_EMAIL, LS_REFERRAL_CODE, LS_ONBOARDING_DATA, LS_ONBOARDING_STEP, lsOnboardingDataKey, lsOnboardingStepKey } from '../config/localStorageKeys';
 import { dropPendingDemo, findTestFate, readPendingDemo, readTestSession, rememberPendingDemo } from '../lib/pendingDemo';
-import { isKeepRefusal, type KeepRefusal } from '../hooks/useDemoSession';
+import { isKeepRefusal } from '../hooks/useDemoSession';
 import type { ScrapedRestaurantData } from '../components/demo/RealRestaurantCard';
-import PromocaoRecusada from '../components/onboarding/PromocaoRecusada';
+import PromocaoRecusada, { type Refusal } from '../components/onboarding/PromocaoRecusada';
 import TesteNaoGuardado from '../components/onboarding/TesteNaoGuardado';
 import { parseOnboardingError } from '../utils/onboardingErrorMessage';
 
@@ -72,6 +72,7 @@ interface SheetTest {
   expired?: boolean;
   replacedDraft?: boolean;
 }
+const waitMark = (token: string, data: OnboardingData) => `${token}\n${JSON.stringify(data)}`;
 /** The sheet as it was, for when the test turns out not to exist. */
 interface SheetBefore { test: SheetTest | null; data: OnboardingData; step: number }
 
@@ -210,10 +211,15 @@ export default function Onboarding() {
   // keeps the tie, and the submit promotes this test and no other. The test chosen
   // last ("Ficar com ela") wins over a draft of another test, or of none.
   const draftDemoKey = `${draftDataKey}:demo`;
+  const codeWaitKey = `${draftDataKey}:code`;
   const [start] = useState(() => {
     const tie = restored.fromDraft ? localStorage.getItem(draftDemoKey) : null;
     const token = readPendingDemo() ?? tie;
-    return { token, keepDraft: token !== null && token === tie };
+    const keepDraft = token !== null && token === tie;
+    // The page was loaded again while it waited for the lead's code, and the sheet is
+    // still the one that the owner confirmed: back to the code.
+    const waitsForCode = keepDraft && sessionStorage.getItem(codeWaitKey) === waitMark(token, restored.data);
+    return { token, keepDraft, waitsForCode };
   });
   const startsOver = start.token !== null && !start.keepDraft;
   const [currentStep, setCurrentStep] = useState(startsOver ? 1 : restored.step);
@@ -255,7 +261,7 @@ export default function Onboarding() {
   const [step0Done, setStep0Done] = useState(restored.step > 1 || Boolean(sheetEntry));
   const [hasPrefillFromScrape, setHasPrefillFromScrape] = useState(false);
   // The promotion was refused (403), or this account already has another restaurant (409).
-  const [refusal, setRefusal] = useState<{ reason: KeepRefusal; token: string } | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [notKept, setNotKept] = useState<{ token: string; name: string } | null>(null);
   // Foto e nota do Google para o topo da folha. Só exibição: não vai ao rascunho nem ao servidor.
   const [googleCard, setGoogleCard] = useState<{ photoRef?: string | null; rating?: number | null; reviews?: number | null } | null>(null);
@@ -350,7 +356,7 @@ export default function Onboarding() {
       setTest({ token, status: 'failed', retry: () => { void loadTest(token, keepDraft, before); } });
       return;
     }
-    if (session.kind === 'gone') {
+    if (session.kind !== 'found') {
       dropPendingDemo(token);
       setTest(before.test);
       setOnboardingData(before.data);
@@ -378,9 +384,11 @@ export default function Onboarding() {
     // A test already went through the Google search, so the sheet skips it.
     setHasPrefillFromScrape(true);
     setStep0Done(true);
+    return true;
   }
   useEffect(() => {
-    if (start.token) void loadTest(start.token, start.keepDraft, { test: null, data: restored.data, step: restored.step });
+    if (start.token) void loadTest(start.token, start.keepDraft, { test: null, data: restored.data, step: restored.step })
+      .then((loaded) => { if (loaded && start.waitsForCode && start.token) setRefusal({ reason: 'lead_code_required', token: start.token }); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Persist progress so "Save & Exit" and accidental refreshes are recoverable
@@ -393,6 +401,11 @@ export default function Onboarding() {
     if (test) localStorage.setItem(draftDemoKey, test.token);
     else localStorage.removeItem(draftDemoKey);
   }, [onboardingData, currentStep, draftDataKey, draftStepKey, draftDemoKey, serverStatus, test]);
+
+  // The owner confirmed this sheet, and the page waits for the lead's code.
+  useEffect(() => {
+    if (refusal?.reason === 'lead_code_required') sessionStorage.setItem(codeWaitKey, waitMark(refusal.token, onboardingData));
+  }, [refusal, onboardingData, codeWaitKey]);
 
   // Cross-tab sync — without this, opening /onboarding in two tabs lets the
   // user advance Tab B to Step 4, submit, and create the restaurant, while
@@ -491,8 +504,29 @@ export default function Onboarding() {
     if (status && !status.needs_recovery) navigate(panelHref, { replace: true });
   };
 
-  const completeOnboarding = async () => {
-    if (isSubmitting || completedRef.current) return;
+  // `byItself`: the lead's word arrived, and the sheet that the owner confirmed goes on.
+  const submitting = useRef(false);
+  const completeOnboarding = async ({ byItself = false } = {}) => {
+    if (submitting.current || completedRef.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
+    try {
+      // Two tabs hear the lead's word at the same time: the second one waits, and then
+      // finds that the test is already the restaurant.
+      if (navigator.locks && test) await navigator.locks.request(`${draftDataKey}:submit`, () => submitSheet(byItself));
+      else await submitSheet(byItself);
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const closeRefusal = () => {
+    sessionStorage.removeItem(codeWaitKey);
+    setRefusal(null);
+  };
+
+  const submitSheet = async (byItself: boolean) => {
     const demoToken = test?.token ?? null;
     const chosen = readPendingDemo();
     if (chosen && chosen !== demoToken) {
@@ -501,7 +535,6 @@ export default function Onboarding() {
     }
     setSubmitError(null);
     setLaunchSteps({});
-    setIsSubmitting(true);
     // Estágios otimistas cronometrados pelos tempos reais do backend (mesas
     // e config são rápidos; a recepcionista é uma chamada externa com teto de
     // 15s). Não é telemetria — é dizer ao dono o que está acontecendo em vez
@@ -551,7 +584,7 @@ export default function Onboarding() {
       if (demoToken && (response.status === 403 || response.status === 404)) {
         const answer = await response.clone().json().catch(() => null);
         if (response.status === 403 && isKeepRefusal(answer?.code)) {
-          setRefusal({ reason: answer.code, token: demoToken });
+          setRefusal({ reason: answer.code, token: demoToken, again: byItself });
           return;
         }
         if (response.status === 404 && answer?.code === 'demo_not_found') {
@@ -678,7 +711,6 @@ export default function Onboarding() {
     } finally {
       limparEstagios();
       setSubmitStage(null);
-      setIsSubmitting(false);
     }
   };
 
@@ -705,7 +737,18 @@ export default function Onboarding() {
         country={onboardingData.country_code || onboardingData.country}
         scrapedData={test?.scrapedData}
         expired={test?.expired}
-        onBack={() => setRefusal(null)}
+        leadCode={{
+          onConfirmed: () => { closeRefusal(); void completeOnboarding({ byItself: true }); },
+          onRefused: (reason) => {
+            sessionStorage.removeItem(codeWaitKey);
+            setRefusal({ reason, token: refusal.token, phoneChanged: reason === 'lead_phone_required' });
+          },
+          onHasRestaurant: () => { void openExistingRestaurant(refusal.token).then(closeRefusal); },
+          onGone: () => { closeRefusal(); setSubmitError(copy.testGone); },
+          // The mark of the wait stays: after the sign-in, the code opens again.
+          onSignedOut: () => { setRefusal(null); setSignInEnded(true); setStatusUnavailable(true); },
+        }}
+        onBack={closeRefusal}
       />
     );
   }
@@ -806,7 +849,7 @@ export default function Onboarding() {
           vibeTags={onboardingData.vibe_tags}
           vozEscolhida={vozEscolhida}
           onEscolherVoz={preset => updateData({ voz_preset: preset })}
-          onConcluir={completeOnboarding}
+          onConcluir={() => { void completeOnboarding(); }}
           enviando={isSubmitting}
           origem={test ? 'demo' : sheetEntry?.startsWith('google') ? 'google'
             : sheetEntry?.startsWith('website') ? 'website' : 'manual'}
@@ -1016,7 +1059,7 @@ export default function Onboarding() {
                   )}
                   <button
                     type="button"
-                    onClick={() => { setSubmitError(null); setSubmitErrorJumpStep(null); completeOnboarding(); }}
+                    onClick={() => { setSubmitError(null); setSubmitErrorJumpStep(null); void completeOnboarding(); }}
                     className="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700"
                   >
                     {t('onboarding.tryAgain')}
@@ -1043,7 +1086,7 @@ export default function Onboarding() {
               data={onboardingData}
               updateData={updateData}
               onBack={prevStep}
-              onComplete={completeOnboarding}
+              onComplete={() => { void completeOnboarding(); }}
               isSubmitting={isSubmitting}
               submitStage={submitStage}
               goToStep={goToStep}

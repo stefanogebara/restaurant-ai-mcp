@@ -28,7 +28,7 @@ function redactOrDrop<T>(value: T): T | null {
  * outside `before_send`. PostHog writes it once, so ours goes in first; a visitor
  * from before this filter has the old value replaced.
  */
-function redactStoredAddresses(instance: typeof posthog): void {
+function redactStoredAddresses(instance: Pick<typeof posthog, 'get_property' | 'register' | 'unregister'>): void {
   const first = instance.get_property('$initial_person_info') ?? { r: document.referrer || '$direct', u: window.location.href.slice(0, 1000) };
   instance.register({ $initial_person_info: redactOrDrop(first) ?? { r: '$direct', u: `${window.location.origin}/` } });
   for (const key of ['$initial_referrer_info', '$stored_person_properties']) {

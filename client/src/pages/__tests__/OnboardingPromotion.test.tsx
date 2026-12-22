@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import Onboarding from '../Onboarding';
 import { authFetch } from '../../services/api';
@@ -31,15 +32,22 @@ const steps = Object.fromEntries(Object.keys(setup).map(key => [key, { status: '
 
 type Answer = () => Response | Promise<Response>;
 /** `has`: does the account have a restaurant when the page asks? */
-const state = { has: false, status: 200, promote: saved as Answer, complete: saved as Answer, session: 200 as number | 'down' };
+const showCode = () => Response.json({ code: '482913', confirmed: false });
+const notYet = () => Response.json({ confirmed: false });
+const yes = () => Response.json({ confirmed: true });
+const state = {
+  has: false, status: 200, promote: saved as Answer, complete: saved as Answer, session: 200 as number | 'down',
+  code: showCode as Answer, check: notYet as Answer,
+};
 const calls = (url: string) => api.mock.calls.filter(([asked]) => asked === url);
 const body = (url: string, n = 0) => JSON.parse(String(calls(url)[n][1]?.body));
 const pending = () => localStorage.getItem('pending_demo_token');
 
 beforeEach(() => {
-  localStorage.clear(); vi.clearAllMocks();
-  Object.assign(state, { has: false, status: 200, promote: saved, complete: saved, session: 200 });
-  api.mockImplementation(async (url) => {
+  localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks();
+  Object.assign(state, { has: false, status: 200, promote: saved, complete: saved, session: 200, code: showCode, check: notYet });
+  api.mockImplementation(async (url, init) => {
+    if (url === '/api/demo/keep-code') return JSON.parse(String(init?.body)).check ? state.check() : state.code();
     if (url === '/api/demo/promote') return state.promote();
     if (url === '/api/onboarding/complete') return state.complete();
     if (url === '/api/onboarding/status') {
@@ -57,7 +65,7 @@ beforeEach(() => {
       : { error: 'x' }, { status: state.session });
   }) as unknown as typeof fetch;
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); Reflect.deleteProperty(navigator, 'locks'); });
 
 /** `token`: the test last chosen. `tie`: the test that filled in the saved draft. */
 type Start = { token?: string | null; tie?: string | null; step?: string; saved?: object | null };
@@ -340,7 +348,6 @@ describe('with a pending test', () => {
   it.each([
     ['lead_phone_required', /confirm the WhatsApp number/],
     ['lead_without_mobile', /no mobile number/],
-    ['lead_code_required', /made for one specific restaurant/],
   ])('403 %s: the reason and "Create my own"; nothing is created and the test stays', async (code, reason) => {
     state.promote = () => Response.json({ error: 'x', code }, { status: 403 });
     await press();
@@ -362,6 +369,222 @@ describe('with a pending test', () => {
     await press();
     expect(await screen.findByRole('button', { name: 'Create my own' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Confirm my WhatsApp' })).not.toBeInTheDocument();
+  });
+});
+
+describe('403 lead_code_required: the lead says which account keeps the preview', () => {
+  const refused = () => Response.json({ error: 'x', code: 'lead_code_required' }, { status: 403 });
+  /** The server's own rule: no promotion before the lead's word. */
+  const untilConfirmed = (then: Answer = saved) => {
+    let confirmed = false;
+    state.promote = () => (confirmed ? then() : refused());
+    return () => { confirmed = true; state.check = yes; };
+  };
+  const codes = () => calls('/api/demo/keep-code').map(([, init]) => JSON.parse(String(init?.body)));
+  async function toCode(start: Start = {}) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await press(start);
+    expect(await screen.findByText('482 913')).toBeVisible();
+  }
+  const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+  it('opens the code, with the focus on its heading, and still a way for who is not that restaurant', async () => {
+    untilConfirmed();
+    await toCode();
+    const heading = screen.getByRole('heading', { level: 1, name: 'The restaurant has to confirm' });
+    expect(heading).toHaveFocus();
+    expect(screen.getByText(/made for one specific restaurant/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Create my own' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Back to the test' })).toHaveAttribute('href', `/demo/${TOKEN}`);
+    expect(pending()).toBe(TOKEN);
+  });
+
+  it('nothing is promoted without the lead\'s word', async () => {
+    untilConfirmed();
+    await toCode();
+    await pass(6 * 60_000);
+    expect(calls('/api/demo/promote')).toHaveLength(1);
+    expect(calls('/api/onboarding/complete')).toHaveLength(0);
+  });
+
+  it.each([['the sheet', '1'], ['the full form', '4']])('confirmed: promotes the same answers of %s, once, with no second click', async (_name, step) => {
+    const confirm = untilConfirmed();
+    await toCode({ step });
+    confirm();
+    await pass(10_000);
+    await waitFor(() => expect(pending()).toBeNull());
+    await pass(60_000);
+    expect(calls('/api/demo/promote')).toHaveLength(2);
+    expect(body('/api/demo/promote', 1)).toEqual(body('/api/demo/promote', 0));
+    expect(calls('/api/onboarding/complete')).toHaveLength(0);
+  });
+
+  it('under React double effects: one code, one promotion', async () => {
+    const confirm = untilConfirmed();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    localStorage.setItem('onboarding_step:keeper', '1');
+    localStorage.setItem('onboarding_data:keeper', JSON.stringify(draft));
+    localStorage.setItem('onboarding_data:keeper:demo', TOKEN);
+    localStorage.setItem('pending_demo_token', TOKEN);
+    render(<StrictMode><MemoryRouter initialEntries={['/onboarding']}><Onboarding /></MemoryRouter></StrictMode>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Colocar no ar' }));
+    expect(await screen.findByText('482 913')).toBeVisible();
+    expect(codes().filter((b) => !b.check)).toHaveLength(1);
+    confirm();
+    await pass(10_000);
+    await waitFor(() => expect(pending()).toBeNull());
+    await pass(60_000);
+    expect(calls('/api/demo/promote')).toHaveLength(2);
+  });
+
+  it('back to the sheet while a check is open: its late yes promotes nothing', async () => {
+    untilConfirmed();
+    await toCode();
+    let resolve!: (r: Response) => void;
+    state.check = () => new Promise((done) => { resolve = done; });
+    await pass(3000);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to my details' }));
+    resolve(yes());
+    await pass(60_000);
+    expect(calls('/api/demo/promote')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Colocar no ar' })).toBeEnabled();
+  });
+
+  it('confirmed, and refused again (another account asked): one automatic try, then the owner decides', async () => {
+    state.promote = refused;
+    await toCode();
+    state.code = yes; state.check = yes;
+    await pass(10_000);
+    expect(await screen.findByRole('button', { name: 'Keep her' })).toBeVisible();
+    await pass(5 * 60_000);
+    expect(calls('/api/demo/promote')).toHaveLength(2);
+    state.promote = saved;
+    fireEvent.click(screen.getByRole('button', { name: 'Keep her' }));
+    await waitFor(() => expect(pending()).toBeNull());
+    expect(calls('/api/demo/promote')).toHaveLength(3);
+  });
+
+  it('the promotion fails after the confirmation: the sheet comes back with the reason, and pressing promotes', async () => {
+    const confirm = untilConfirmed(() => (calls('/api/demo/promote').length > 2 ? saved() : Response.json({ error: 'x' }, { status: 500 })));
+    await toCode();
+    confirm();
+    await pass(10_000);
+    expect(await screen.findByRole('alert')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Colocar no ar' }));
+    await waitFor(() => expect(pending()).toBeNull());
+    expect(calls('/api/demo/promote')).toHaveLength(3);
+  });
+
+  it('a reload during the wait: the same sheet, and the code step opens again', async () => {
+    const confirm = untilConfirmed();
+    await toCode();
+    cleanup();
+    visit({ saved: null, token: null });
+    expect(await screen.findByText('482 913')).toBeVisible();
+    expect(calls('/api/demo/promote')).toHaveLength(1);
+    confirm();
+    await pass(10_000);
+    await waitFor(() => expect(pending()).toBeNull());
+    expect(body('/api/demo/promote', 1)).toEqual(body('/api/demo/promote', 0));
+  });
+
+  it('a reload after the draft was changed in another tab: the sheet, for the owner to confirm again', async () => {
+    untilConfirmed();
+    await toCode();
+    cleanup();
+    localStorage.setItem('onboarding_data:keeper', JSON.stringify({ ...savedDraft(), restaurant_name: 'Outro Nome' }));
+    visit({ saved: null, token: null });
+    expect(await screen.findByRole('button', { name: 'Colocar no ar' })).toBeVisible();
+    await pass(10_000);
+    expect(calls('/api/demo/promote')).toHaveLength(1);
+  });
+
+  it('a reload after going back to the sheet shows the sheet', async () => {
+    untilConfirmed();
+    await toCode();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to my details' }));
+    cleanup();
+    visit({ saved: null, token: null });
+    expect(await screen.findByRole('button', { name: 'Colocar no ar' })).toBeVisible();
+    expect(screen.queryByText('482 913')).not.toBeInTheDocument();
+  });
+
+  it('two open tabs, confirmed at the same time: one promotes, the other opens the restaurant', async () => {
+    // The browser's own lock between tabs, in small: the next one runs when the last one ends.
+    let queue: Promise<unknown> = Promise.resolve();
+    const request = vi.fn((_name: string, run: () => Promise<unknown>) => { const mine = queue.then(run); queue = mine.catch(() => {}); return mine; });
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } });
+    // As slow as the real one, so the second tab asks while it runs.
+    const confirm = untilConfirmed(() => new Promise((done) => { setTimeout(() => { state.has = true; done(saved()); }, 4000); }));
+    await toCode();
+    visit({ saved: null, token: null });
+    await waitFor(() => expect(screen.getAllByText('482 913')).toHaveLength(2));
+    confirm();
+    await pass(10_000);
+    await waitFor(() => expect(pending()).toBeNull());
+    await pass(10_000);
+    expect(screen.queryByText('482 913')).not.toBeInTheDocument();
+    expect(calls('/api/demo/promote')).toHaveLength(2); // the refusal, and one promotion
+  });
+
+  it('the other tab finished: the open one is told by the check, and opens the panel', async () => {
+    untilConfirmed();
+    await toCode();
+    state.has = true; state.session = 404;
+    state.check = () => Response.json({ error: 'restaurant_already_exists', restaurant: { restaurant_id: 'test-1', slug: 'x' } }, { status: 409 });
+    await pass(3000);
+    expect(await screen.findByText('the panel')).toBeVisible();
+    expect(calls('/api/demo/promote')).toHaveLength(1);
+  });
+
+  it('409, and the account has another restaurant: says that the test was not kept', async () => {
+    untilConfirmed();
+    await toCode();
+    state.has = true;
+    state.check = () => Response.json({ error: 'restaurant_already_exists', restaurant: null }, { status: 409 });
+    await pass(3000);
+    expect(await screen.findByText(/was not kept/)).toBeVisible();
+  });
+
+  it('the test number changed: says so, and leads to the WhatsApp door', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    untilConfirmed();
+    await toCode();
+    state.check = () => Response.json({ error: 'x', code: 'lead_phone_required' }, { status: 403 });
+    await pass(3000);
+    expect(await screen.findByText(/test number of this preview changed/)).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm my WhatsApp' }));
+    expect(assign).toHaveBeenCalledWith(`/demo/${TOKEN}#porta-whatsapp`);
+  });
+
+  it('the test is gone: back to the sheet with a next step, and nothing is created by itself', async () => {
+    untilConfirmed();
+    await toCode();
+    state.check = () => Response.json({ error: 'x', code: 'demo_not_found' }, { status: 404 });
+    await pass(3000);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no longer exists/);
+    expect(screen.getByRole('button', { name: 'Colocar no ar' })).toBeEnabled();
+    expect(calls('/api/onboarding/complete')).toHaveLength(0);
+  });
+
+  it('401 during the wait: the sign-in, with the sheet and the test kept', async () => {
+    untilConfirmed();
+    await toCode();
+    state.check = () => Response.json({ error: 'Unauthorized' }, { status: 401 });
+    await pass(3000);
+    expect(await screen.findByRole('button', { name: 'Sign in again' })).toBeVisible();
+    expect(pending()).toBe(TOKEN);
+    expect(savedDraft()).toMatchObject({ restaurant_name: 'Casa Azul', areas });
+  });
+
+  it('an expired test whose lead verified in time can still be kept', async () => {
+    globalThis.fetch = vi.fn(async () => Response.json({ success: true, expired: true, restaurant: { restaurant_name: 'Mocotó' } })) as unknown as typeof fetch;
+    untilConfirmed();
+    await toCode();
+    expect(screen.getByRole('link', { name: 'Open WhatsApp with the code' })).toBeVisible();
+    expect(screen.queryByText(/the test is over/)).not.toBeInTheDocument();
   });
 });
 

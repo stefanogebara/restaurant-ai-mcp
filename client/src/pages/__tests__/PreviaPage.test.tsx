@@ -52,6 +52,25 @@ describe('PreviaPage: "Ver no seu próprio WhatsApp"', () => {
   });
 });
 
+describe('PreviaPage: "Testar e ficar com ela"', () => {
+  it('one quiet link under the main button, to the test page; the main button stays', () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+    renderizar('/previa/tok-da-previa');
+    const link = screen.getByRole('link', { name: 'Testar e ficar com ela' });
+    expect(link).toHaveAttribute('href', '/demo/tok-da-previa');
+    expect(link).toHaveClass('min-h-11', 'underline');
+    expect(link).not.toHaveClass('bg-burgundy');
+    const main = screen.getByRole('link', { name: /Me chama aqui/ });
+    expect(main).toHaveAttribute('href', expect.stringMatching(/^https:\/\/wa\.me\//));
+    expect(main.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('the internal example has no test to open', () => {
+    renderizar('/previa');
+    expect(screen.queryByRole('link', { name: 'Testar e ficar com ela' })).not.toBeInTheDocument();
+  });
+});
+
 describe('PreviaPage: an expired preview now loads', () => {
   it('still says that the link expired, opens no chat, and leads to the test page', () => {
     expired.now = true;

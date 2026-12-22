@@ -78,7 +78,7 @@ describe('redactEnvelope (Sentry)', () => {
       [{ type: 'replay_recording', length: 1 }, recording],
     ]]);
     expect(JSON.stringify(out)).not.toContain(T);
-    const [header, payload] = out[1][2] as [{ length: number }, string];
+    const [header, payload] = (out[1] as unknown[])[2] as [{ length: number }, string];
     expect(payload).toContain('https://seatable.one/demo/:token');
     expect(header.length).toBe(new TextEncoder().encode(payload).length);
   });

@@ -225,6 +225,99 @@ describe('DemoDashboard', () => {
     expect(screen.getByRole('button', { name: 'Criar a minha' })).toBeInTheDocument();
   });
 
+  it('a refused visitor sees no "keep your data" in the banner; the others do', async () => {
+    sessionStorage.setItem('seatable-conversa-vista:tok', '1');
+    stubTokenDemo({ daysLeft: 5, keep: { allowed: false, reason: 'lead_without_mobile' } });
+    const { unmount } = renderDemoDashboard('/demo?token=tok');
+    await screen.findByRole('button', { name: 'Criar a minha' });
+    expect(screen.getByText(/dias restantes/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Manter meus dados/ })).not.toBeInTheDocument();
+    unmount();
+    stubTokenDemo({ daysLeft: 5, keep: { allowed: true } });
+    renderDemoDashboard('/demo?token=tok');
+    expect(await screen.findByRole('link', { name: /Manter meus dados/ })).toBeInTheDocument();
+  });
+
+  it('coming from the sign-up to the WhatsApp door: no chat over it, and the focus is in the phone field', async () => {
+    stubTokenDemo({ keep: { allowed: false, reason: 'lead_phone_required' } });
+    Element.prototype.scrollIntoView = vi.fn();
+    renderDemoDashboard('/demo?token=tok#porta-whatsapp');
+    const phone = await screen.findByLabelText('Seu número de WhatsApp');
+    expect(phone).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  describe('the lead verifies the phone while the page is open', () => {
+    const refused = { keep: { allowed: false, reason: 'lead_phone_required' }, daysLeft: 5 };
+    let session: object | null;
+    let reads: number;
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      sessionStorage.setItem('seatable-conversa-vista:tok', '1');
+      Element.prototype.scrollIntoView = vi.fn();
+      session = refused; reads = 0;
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+        if (url === '/api/demo-send-whatsapp') return Response.json({ success: true, data: { can_reply: true, code: '4821' } });
+        reads += 1;
+        if (!session) return Response.json({ error: 'x' }, { status: 500 });
+        return Response.json({ success: true, restaurant: { id: 'r-1', restaurant_name: 'Mocotó' }, ...session });
+      }));
+    });
+    afterEach(() => { vi.useRealTimers(); });
+    const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    async function sendTest() {
+      renderDemoDashboard('/demo?token=tok');
+      fireEvent.change(await screen.findByLabelText('Seu número de WhatsApp'), { target: { value: '5511999998888' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+      expect(await screen.findByText('4821')).toBeInTheDocument();
+    }
+
+    it('"Quem fica com ela" goes away without a reload, and nothing is asked any more', async () => {
+      await sendTest();
+      expect(screen.getByRole('region', { name: 'Quem fica com ela' })).toBeInTheDocument();
+      session = { ...refused, keep: { allowed: true } };
+      await pass(6000);
+      expect(screen.queryByRole('region', { name: 'Quem fica com ela' })).not.toBeInTheDocument();
+      const before = reads;
+      await pass(60_000);
+      expect(reads).toBe(before);
+    });
+
+    it('nothing is asked before a code is on the page, and not for more than 5 minutes', async () => {
+      renderDemoDashboard('/demo?token=tok');
+      await screen.findByLabelText('Seu número de WhatsApp');
+      await pass(60_000);
+      expect(reads).toBe(1);
+      fireEvent.change(screen.getByLabelText('Seu número de WhatsApp'), { target: { value: '5511999998888' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+      expect(await screen.findByText('4821')).toBeInTheDocument();
+      await pass(6 * 60_000);
+      const before = reads;
+      expect(before).toBeGreaterThan(50);
+      await pass(6 * 60_000);
+      expect(reads).toBe(before);
+    });
+
+    it('a read that fails does not say that the demo was not found', async () => {
+      await sendTest();
+      session = null;
+      await pass(6000);
+      expect(screen.queryByRole('link', { name: /[Cc]riar (um )?novo demo/ })).not.toBeInTheDocument();
+      expect(document.querySelector('.bg-amber-50')).toBeNull();
+      expect(screen.getByText('4821')).toBeInTheDocument();
+    });
+
+    it('the message went to the wrong number: "Confirmar meu WhatsApp" still leads to a way to type another', async () => {
+      await sendTest();
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar meu WhatsApp' }));
+      const other = screen.getByRole('button', { name: 'Usar outro número' });
+      expect(other).toHaveFocus();
+      fireEvent.click(other);
+      expect(screen.getByLabelText('Seu número de WhatsApp')).toHaveFocus();
+      expect(screen.queryByText('4821')).not.toBeInTheDocument();
+    });
+  });
+
   describe('an expired test', () => {
     const past = { reservation_id: 'R1', record_id: '1', customer_name: 'Ana do Teste', party_size: 4, date: '2026-01-02', time: '20:30', status: 'confirmed', is_test: true, is_seed: false };
     const example = { ...past, reservation_id: 'R2', record_id: '2', customer_name: 'Bruno Exemplo', is_seed: true };

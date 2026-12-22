@@ -97,6 +97,44 @@ describe.each(ADDRESSES)('at %s', (address, clean) => {
   }, 15000);
 });
 
+it('PostHog autocapture: a click on the lead\'s code, or on its WhatsApp button, sends nothing', async () => {
+  vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
+  vi.stubEnv('VITE_POSTHOG_HOST', 'https://posthog.test');
+  vi.doMock('../../services/api', () => ({
+    authFetch: async (url: string) => Response.json(url.includes('keep-code') ? { code: '482913', confirmed: false } : {}),
+  }));
+  const { PostHog } = await import('posthog-js');
+  const posthog = new PostHog();
+  vi.doMock('posthog-js', () => ({ default: posthog }));
+  const init = posthog.init.bind(posthog);
+  vi.spyOn(posthog, 'init').mockImplementation((key, options, name) =>
+    init(key, { ...options, request_batching: false, disable_compression: true }, name as never) as never);
+  (await import('../analytics')).initAnalytics();
+  const { createElement } = await import('react');
+  const { render, fireEvent, screen, cleanup } = await import('@testing-library/react');
+  const { default: CodigoDoLead } = await import('../../components/onboarding/CodigoDoLead');
+  const nothing = () => {};
+  render(createElement(CodigoDoLead, {
+    token: T, lang: 'en', auto: true, onConfirmed: nothing, onRefused: nothing, onHasRestaurant: nothing, onGone: nothing, onSignedOut: nothing,
+  }));
+  const code = await screen.findByText('482 913');
+  document.addEventListener('click', (event) => event.preventDefault());
+  // PostHog waits for the project's settings before it captures clicks.
+  posthog.autocapture!.onRemoteConfig({ autocapture_opt_out: false } as never);
+  // Proves that clicks are captured at all.
+  await vi.waitFor(() => {
+    fireEvent.click(screen.getByRole('button', { name: 'Show my code again' }));
+    expect(everything()).toContain('$autocapture');
+  }, { timeout: 5000 });
+  fireEvent.click(code);
+  fireEvent.click(screen.getByRole('link', { name: 'Open WhatsApp with the code' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show my code again' }));
+  await new Promise((done) => setTimeout(done, 200));
+  expect(everything()).not.toMatch(/482\s?913|4 8 2 9 1 3|wa\.me/);
+  cleanup();
+  vi.doUnmock('../../services/api');
+}, 15000);
+
 it('PostHog session replay: the recorder passes page and request addresses through the same filter', async () => {
   vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test');
   const { default: posthog } = await import('posthog-js');

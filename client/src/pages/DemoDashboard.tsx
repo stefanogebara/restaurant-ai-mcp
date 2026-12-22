@@ -29,6 +29,7 @@ import { useDemoSession } from '../hooks/useDemoSession';
 import { useExitIntent } from '../hooks/useExitIntent';
 import { DEMO_PRESETS } from '../data/demoPresets';
 import { trackDemoFunnel } from '../lib/analytics';
+import { WHATSAPP_DOOR_ID } from '../lib/testWhatsApp';
 import { LS_PENDING_DEMO_TOKEN } from '../config/localStorageKeys';
 import type { UpcomingReservation, ActiveParty } from '../types/host.types';
 
@@ -91,7 +92,7 @@ export default function DemoDashboard() {
   };
 
   // Fetch personalized demo from API when token is present
-  const { data: tokenSession, isLoading: tokenLoading, isError: tokenError } = useDemoSession(demoToken);
+  const { data: tokenSession, isLoading: tokenLoading, isError: tokenError } = useDemoSession(demoToken, { watchTestPhone: true });
   const queryClient = useQueryClient();
   // O chat gravou uma reserva (ou o demo venceu): busca a sessão de novo. A lista
   // mostra a linha gravada, com a etiqueta "teste", sem recarregar a página; um
@@ -148,6 +149,7 @@ export default function DemoDashboard() {
   const neighborhoodLabel = tokenSession?.restaurant?.city || t.neighborhood;
 
   const expired = tokenSession?.expired === true;
+  const refused = tokenSession?.keep?.allowed === false;
   const hasTrackedInteraction = useRef(false);
 
   const [showWalkInModal, setShowWalkInModal] = useState(false);
@@ -165,15 +167,17 @@ export default function DemoDashboard() {
   const [callActive, setCallActive] = useState(false);
   const [chatBooking, setChatBooking] = useState<DemoChatBooking | null>(null);
 
+  // From the sign-up, a lead comes to confirm the phone: no chat over that door.
+  const [toWhatsAppDoor] = useState(location.hash === `#${WHATSAPP_DOOR_ID}`);
   useEffect(() => {
-    if (!conversaKey || isEmbed || expired || !tokenSession?.restaurant?.id) return;
+    if (toWhatsAppDoor || !conversaKey || isEmbed || expired || !tokenSession?.restaurant?.id) return;
     let vista: string | null = null;
     try { vista = sessionStorage.getItem(conversaKey); } catch { /* private mode */ }
     if (!vista) {
       setShowConversa(true);
       trackDemoFunnel({ step: 'demo_chat_opened', preset: presetKey });
     }
-  }, [conversaKey, isEmbed, expired, tokenSession?.restaurant?.id, presetKey]);
+  }, [toWhatsAppDoor, conversaKey, isEmbed, expired, tokenSession?.restaurant?.id, presetKey]);
 
   const handleConversaDone = (booking: DemoChatBooking | null) => {
     // The chat door reopens the conversation: the panel is only "revealed" once.
@@ -202,10 +206,15 @@ export default function DemoDashboard() {
 
   // The booking card points to the WhatsApp door instead of repeating its form.
   const goToWhatsAppDoor = () => {
-    const door = document.getElementById('porta-whatsapp');
-    door?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    door?.querySelector('input')?.focus({ preventScroll: true });
+    const door = document.getElementById(WHATSAPP_DOOR_ID);
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    door?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    // The phone field; once a message was sent, "Usar outro número" is there instead.
+    door?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
   };
+  useEffect(() => {
+    if (toWhatsAppDoor && tokenSession?.restaurant?.id) goToWhatsAppDoor();
+  }, [toWhatsAppDoor, tokenSession?.restaurant?.id]);
 
   // Walk-in form state
   const [walkInForm, setWalkInForm] = useState({
@@ -329,10 +338,15 @@ export default function DemoDashboard() {
                     code. O CTA carrega o token (prefill do onboarding). */}
                 {typeof tokenSession?.daysLeft === 'number' && tokenSession.daysLeft > 0 && (
                   <span className="block sm:inline text-white/80">
-                    <span className="hidden sm:inline">{' · '}</span>{tokenSession.daysLeft} {t.daysLeftSuffix}{' · '}
-                    <Link to={conversionHref} onClick={stashDemoToken} className="underline underline-offset-2 hover:text-white">
-                      {t.keepData}
-                    </Link>
+                    <span className="hidden sm:inline">{' · '}</span>{tokenSession.daysLeft} {t.daysLeftSuffix}
+                    {!refused && (
+                      <>
+                        {' · '}
+                        <Link to={conversionHref} onClick={stashDemoToken} className="underline underline-offset-2 hover:text-white">
+                          {t.keepData}
+                        </Link>
+                      </>
+                    )}
                   </span>
                 )}
               </p>
@@ -371,7 +385,7 @@ export default function DemoDashboard() {
       {/* Unknown demo token (an expired one loads) — the previous version silently fell back
           to the default preset, so a user with a broken link saw a generic
           demo and never knew their personalised one had failed to load. */}
-      {demoToken && tokenError && !tokenLoading && (
+      {demoToken && tokenError && !tokenLoading && !tokenSession && (
         <div className={`${sidebarCollapsed ? 'lg:ml-24' : 'lg:ml-[276px]'} px-4 sm:px-8 pt-4 transition-all duration-300`}>
           <div className="max-w-7xl mx-auto bg-amber-50 border border-amber-200 rounded-xl px-5 py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>

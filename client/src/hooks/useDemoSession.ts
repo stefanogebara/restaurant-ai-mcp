@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { onTestCodeShown } from '../lib/testWhatsApp';
 import type { Table, UpcomingReservation } from '../types/host.types';
 import type { ScrapedRestaurantData } from '../components/demo/RealRestaurantCard';
 
@@ -37,7 +39,19 @@ export interface DemoSession {
   keep?: { allowed: true } | { allowed: false; reason: KeepRefusal };
 }
 
-export function useDemoSession(token: string | undefined) {
+const PHONE_WATCH = 5 * 60_000;
+
+/**
+ * `watchTestPhone`: once the four digits that verify the test phone are on the page,
+ * the lead sends them from WhatsApp and nothing tells this page. So the session of a
+ * refused visitor is read again: every 5 seconds in sight for 5 minutes, and on
+ * coming back to the page.
+ */
+export function useDemoSession(token: string | undefined, { watchTestPhone = false } = {}) {
+  const [testCodeShownAt, setTestCodeShownAt] = useState(0);
+  useEffect(() => (watchTestPhone ? onTestCodeShown(() => setTestCodeShownAt(Date.now())) : undefined), [watchTestPhone]);
+  const waitsForPhone = (session: DemoSession | undefined) => testCodeShownAt > 0 && !session?.expired
+    && session?.keep?.allowed === false && session.keep.reason === 'lead_phone_required';
   return useQuery<DemoSession>({
     queryKey: ['demo-session', token],
     queryFn: async () => {
@@ -49,6 +63,8 @@ export function useDemoSession(token: string | undefined) {
     },
     enabled: !!token,
     staleTime: Infinity,
+    refetchInterval: ({ state }) => (waitsForPhone(state.data) && Date.now() - testCodeShownAt < PHONE_WATCH ? 5000 : false),
+    refetchOnWindowFocus: ({ state }) => (waitsForPhone(state.data) ? 'always' : false),
     retry: false,
   });
 }

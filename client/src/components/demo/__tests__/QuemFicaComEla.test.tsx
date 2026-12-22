@@ -17,7 +17,7 @@ function setup(props: Partial<React.ComponentProps<typeof QuemFicaComEla>> = {})
   return { onGoToDoor };
 }
 const reply = (status: number, body: unknown) =>
-  vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: status < 400, status, json: async () => body }));
+  vi.fn<(url: string, init?: RequestInit) => Promise<unknown>>(async () => ({ ok: status < 400, status, json: async () => body }));
 const create = () => screen.getByRole('button', { name: 'Criar a minha' });
 const click = async (el: HTMLElement) => { await act(async () => { fireEvent.click(el); }); };
 
@@ -40,11 +40,12 @@ describe('QuemFicaComEla', () => {
     expect(create()).toHaveClass('bg-burgundy', 'text-white', 'rounded-full');
   });
 
-  it('lead_code_required: a plain text and "Criar a minha", until the code step exists', () => {
-    setup({ reason: 'lead_code_required' });
-    expect(screen.getByText(/feita para um restaurante específico/)).toBeInTheDocument();
+  it.each([false, true])('lead_code_required (expired: %s): the quiet way out under the code, for who is not that restaurant', (expired) => {
+    setup({ reason: 'lead_code_required', expired });
+    expect(screen.getByText(/Não é do restaurante/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Confirmar meu WhatsApp' })).not.toBeInTheDocument();
-    expect(create()).toHaveClass('bg-burgundy');
+    // The code step has the main button of that screen.
+    expect(create()).not.toHaveClass('bg-burgundy');
   });
 
   it('expired: the WhatsApp door is shut, so it is not offered', () => {
@@ -89,11 +90,30 @@ describe('QuemFicaComEla', () => {
     // Both clicks before React paints the disabled state.
     act(() => { button.click(); button.click(); });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Criando…' })).toBeDisabled();
+    const busy = screen.getByRole('button', { name: 'Criando…' });
+    // Still in the tab order: the focus of who pressed it is not lost.
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    expect(busy).toBeEnabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Criando…');
 
     await act(async () => { answer({ ok: true, status: 201, json: async () => ({ demo_url: '/demo/x' }) }); });
     // Still locked while the browser leaves the page.
-    expect(screen.getByRole('button', { name: 'Criando…' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Criando…' }));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('"back" from the new test (page kept by the browser): the button works again', async () => {
+    const fetchMock = reply(201, { demo_url: '/demo/x' });
+    vi.stubGlobal('fetch', fetchMock);
+    setup();
+    await click(create());
+    const shown = (persisted: boolean) => act(() => { window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted })); });
+    shown(false);
+    expect(screen.getByRole('button', { name: 'Criando…' })).toBeInTheDocument();
+    shown(true);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    await click(create());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it.each([
@@ -107,6 +127,6 @@ describe('QuemFicaComEla', () => {
     await click(create());
     expect(screen.getByRole('alert')).toHaveTextContent(message);
     expect(assign).not.toHaveBeenCalled();
-    expect(create()).toBeEnabled();
+    expect(create()).toHaveAttribute('aria-disabled', 'false');
   });
 });

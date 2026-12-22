@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { trackWhatsAppTapped } from '../../lib/analytics';
+import { announceTestCode } from '../../lib/testWhatsApp';
 
 /**
  * "Testar no MEU WhatsApp" — item 7 do plano zero-toque.
@@ -52,6 +53,7 @@ const COPY = {
     oneMessage: 'Uma mensagem só, do número da plataforma.',
     sendFailed: 'Não conseguimos enviar agora.',
     offline: 'Sem conexão. Tente de novo.',
+    otherNumber: 'Usar outro número',
   },
   en: {
     heading: 'See it on your own WhatsApp',
@@ -69,6 +71,7 @@ const COPY = {
     oneMessage: 'One message, from the platform number.',
     sendFailed: 'We could not send it right now.',
     offline: 'No connection. Try again.',
+    otherNumber: 'Use another number',
   },
   es: {
     heading: 'Pruébalo en tu propio WhatsApp',
@@ -86,6 +89,7 @@ const COPY = {
     oneMessage: 'Un solo mensaje, desde el número de la plataforma.',
     sendFailed: 'No pudimos enviarlo ahora.',
     offline: 'Sin conexión. Inténtalo de nuevo.',
+    otherNumber: 'Usar otro número',
   },
 } as const;
 
@@ -127,6 +131,16 @@ export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restauran
   const [codigo, setCodigo] = useState<string | null>(null);
   /** Número em espera: nada foi enviado agora, só o código voltou. */
   const [jaEnviado, setJaEnviado] = useState(false);
+  const focarCampo = useRef(false);
+
+  function usarOutroNumero() {
+    focarCampo.current = true;
+    setTelefone('');
+    setCodigo(null);
+    setJaEnviado(false);
+    setPodeResponder(false);
+    setEstado('parado');
+  }
 
   const language = lang?.toLowerCase().startsWith('es') ? 'es' : lang?.toLowerCase().startsWith('en') ? 'en' : 'pt';
   const copy = COPY[language];
@@ -154,6 +168,7 @@ export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restauran
         setCodigo(j.data.code);
         setJaEnviado(true);
         setEstado('enviado');
+        announceTestCode();
         return;
       }
 
@@ -171,6 +186,7 @@ export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restauran
       // O servidor não manda código para um telefone já verificado.
       setCodigo(j?.data?.code ?? null);
       setEstado('enviado');
+      if (j?.data?.code) announceTestCode();
     } catch {
       setRecado(copy.offline);
       setEstado('erro');
@@ -203,6 +219,9 @@ export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restauran
         <p className="mt-1 text-xs text-emerald-800">
           {!podeResponder ? copy.cannotReply : codigo ? copy.afterCode : copy.canReply}
         </p>
+        <button type="button" onClick={usarOutroNumero} className="min-h-11 text-xs text-emerald-900 underline underline-offset-2">
+          {copy.otherNumber}
+        </button>
       </div>
     );
   }
@@ -218,6 +237,7 @@ export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restauran
 
       <div className="mt-3 flex gap-2">
         <input
+          ref={(campo) => { if (campo && focarCampo.current) { focarCampo.current = false; campo.focus(); } }}
           type="tel"
           inputMode="tel"
           value={telefone}

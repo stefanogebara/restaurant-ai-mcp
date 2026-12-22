@@ -216,6 +216,13 @@ export default function PreviaPage() {
             >
               Me chama aqui →
             </a>
+            {token && (
+              <div className="mt-2">
+                <a href={`/demo/${encodeURIComponent(token)}`} className="inline-flex min-h-11 items-center text-sm text-stone-gray underline underline-offset-2 hover:text-deep-charcoal">
+                  Testar e ficar com ela
+                </a>
+              </div>
+            )}
             <p className="text-[11.5px] text-muted-stone mt-5">
               prévia feita pela Olímpia, assistente virtual da Seatable · seatable.one
             </p>

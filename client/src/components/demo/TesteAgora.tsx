@@ -4,6 +4,7 @@ import ThiingsIcon from '../common/ThiingsIcon';
 import DemoCallButton from './DemoCallButton';
 import TestarNoMeuWhatsApp from './TestarNoMeuWhatsApp';
 import { getSheetCopy } from '../onboarding/folha/sheetCopy';
+import { WHATSAPP_DOOR_ID } from '../../lib/testWhatsApp';
 
 const COPY = {
   pt: {
@@ -95,7 +96,7 @@ export default function TesteAgora({ demoToken, restaurantId, restaurantName, la
                 onEnded={() => { void queryClient.invalidateQueries({ queryKey: ['demo-session', demoToken] }); }}
               />
             </div>
-            <div id="porta-whatsapp" className="min-w-0 [&>div]:h-full [&_button]:min-h-11 [&_input]:min-h-11">
+            <div id={WHATSAPP_DOOR_ID} className="min-w-0 [&>div]:h-full [&_button]:min-h-11 [&_input]:min-h-11">
               <TestarNoMeuWhatsApp
                 demoToken={demoToken}
                 restaurantId={restaurantId}
