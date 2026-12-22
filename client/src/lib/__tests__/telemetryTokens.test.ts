@@ -120,7 +120,7 @@ it('PostHog autocapture: a click on the lead\'s code, or on its WhatsApp button,
   const code = await screen.findByText('482 913');
   document.addEventListener('click', (event) => event.preventDefault());
   // PostHog waits for the project's settings before it captures clicks.
-  posthog.autocapture!.onRemoteConfig({ autocapture_opt_out: false } as never);
+  posthog.autocapture!.onRemoteConfig({ ok: true, config: { autocapture_opt_out: false } } as never);
   // Proves that clicks are captured at all.
   await vi.waitFor(() => {
     fireEvent.click(screen.getByRole('button', { name: 'Show my code again' }));
