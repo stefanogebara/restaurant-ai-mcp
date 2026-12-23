@@ -98,6 +98,43 @@ describe('POST /api/place-suggest', () => {
     ]);
   });
 
+  test('quando nenhuma resposta é lugar de comer, pede de novo só lugares de comer', async () => {
+    const semComida = { suggestions: [
+      prediction('place-hotel-001', 'Hotel Fasano', 'São Paulo', ['hotel', 'lodging']),
+      prediction('place-rua-00002', 'Rua Fasano', 'São Paulo', ['route']),
+    ] };
+    const comComida = { suggestions: [prediction('place-fasano-01', 'Fasano', 'Jardins, São Paulo', ['italian_restaurant'])] };
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => semComida })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ suggestions: [] }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => comComida });
+    const res = createRes();
+    await handler(post({ input: 'Fasano', session: SESSION }), res);
+    expect(res.body.suggestions).toEqual([{ place_id: 'place-fasano-01', name: 'Fasano', detail: 'Jardins, São Paulo' }]);
+    const bodies = global.fetch.mock.calls.map(([, o]) => JSON.parse(o.body));
+    expect(bodies[0].includedPrimaryTypes).toBeUndefined();
+    expect(bodies[1].includedPrimaryTypes).toContain('restaurant');
+    expect(bodies[2].includedPrimaryTypes).toEqual(['food']);
+    // Todos na mesma sessão, para não virar cobrança à parte de outra busca.
+    expect(bodies.every((b) => b.sessionToken === SESSION)).toBe(true);
+  });
+
+  test('uma busca que já trouxe lugares de comer não pede de novo', async () => {
+    global.fetch = googleOk({ suggestions: [prediction('place-braz-0001', 'Bráz Pizzaria', 'São Paulo', ['pizza_restaurant'])] });
+    await handler(post({ input: 'Bráz', session: SESSION }), createRes());
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('se o segundo pedido falhar, a lista fica vazia, sem erro', async () => {
+    global.fetch = jest.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ suggestions: [prediction('place-rua-00002', 'Rua Fasano', 'SP', ['route'])] }) })
+      .mockResolvedValue({ ok: false, status: 400, text: async () => 'invalid type', json: async () => ({}) });
+    const res = createRes();
+    await handler(post({ input: 'Fasano', session: SESSION }), res);
+    expect(res.statusCode).toBe(200);
+    expect(res.body.suggestions).toEqual([]);
+  });
+
   test('se o Google mandar as sugestões sem tipos, a lista não some', async () => {
     global.fetch = googleOk({ suggestions: [prediction('place-braz-0001', 'Bráz Pizzaria', 'São Paulo', undefined)] });
     const res = createRes();

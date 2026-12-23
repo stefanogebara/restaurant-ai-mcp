@@ -39,6 +39,12 @@ const TIPOS_DE_COMIDA = new Set([
 const ehLugarDeComer = (types) => Array.isArray(types)
   && types.some((t) => TIPOS_DE_COMIDA.has(t) || /_restaurant$/.test(t));
 
+/** Listas de tipos para o segundo pedido (o Google aceita até cinco por vez). */
+const SEGUNDA_TENTATIVA = [
+  ['restaurant', 'cafe', 'bar', 'bakery', 'meal_takeaway'],
+  ['food'],
+];
+
 const MIN_LETRAS = 3;
 const MAX_LETRAS = 80;
 const MAX_SUGESTOES = 5;
@@ -80,31 +86,50 @@ async function sugerir({ req, res, apiKey, input, session, idioma }) {
   if (texto.length < MIN_LETRAS) return res.status(200).json({ suggestions: [] });
   if (texto.length > MAX_LETRAS) return res.status(400).json({ error: 'input too long' });
 
-  const response = await chamarGoogle(AUTOCOMPLETE_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey },
-    body: JSON.stringify({
-      input: texto,
-      languageCode: idioma,
-      sessionToken: session,
-      ...vizinhanca(req),
-    }),
-  });
+  // Primeiro pedido sem filtro do Google: é o que sabemos que traz pizzarias
+  // e afins. O filtro de "lugar de comer" é nosso, pelos `types`.
+  const pedir = async (tipos) => {
+    const response = await chamarGoogle(AUTOCOMPLETE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey },
+      body: JSON.stringify({
+        input: texto,
+        languageCode: idioma,
+        sessionToken: session,
+        ...(tipos ? { includedPrimaryTypes: tipos } : {}),
+        ...vizinhanca(req),
+      }),
+    });
+    if (!response.ok) {
+      const body = await response.text().catch(() => '');
+      logger.error('Autocomplete error:', { status: response.status, tipos: tipos || null, body: body.slice(0, 300) });
+      return null;
+    }
+    const data = await response.json();
+    return (data.suggestions || []).map((s) => s.placePrediction).filter((p) => p && p.placeId);
+  };
 
-  if (!response.ok) {
-    const body = await response.text().catch(() => '');
-    logger.error('Autocomplete error:', { status: response.status, body: body.slice(0, 300) });
-    return res.status(502).json({ error: 'Suggestions unavailable' });
-  }
+  const previsoes = await pedir(null);
+  if (!previsoes) return res.status(502).json({ error: 'Suggestions unavailable' });
 
-  const data = await response.json();
-  const previsoes = (data.suggestions || []).map((s) => s.placePrediction).filter((p) => p && p.placeId);
   // Se o Google um dia mandar as sugestões sem `types`, o filtro não pode
   // esvaziar a lista em silêncio: nesse caso mostramos tudo e avisamos no log.
   const temTipos = previsoes.some((p) => Array.isArray(p.types) && p.types.length > 0);
   if (previsoes.length > 0 && !temTipos) logger.warn('Autocomplete predictions came without types; filter skipped');
-  const filtradas = temTipos ? previsoes.filter((p) => ehLugarDeComer(p.types)) : previsoes;
+  let filtradas = temTipos ? previsoes.filter((p) => ehLugarDeComer(p.types)) : previsoes;
   logger.info('Suggestions:', { returned: previsoes.length, kept: filtradas.length });
+
+  // "Fasano" (23/dez, produção): o Google mandou cinco respostas e nenhuma era
+  // lugar de comer (hotel, rua, marca), então a lista ficava vazia. Só nesse
+  // caso pedimos de novo, agora com o filtro de tipos do próprio Google, uma
+  // lista de tipos por vez até alguma trazer resultado.
+  if (previsoes.length > 0 && filtradas.length === 0) {
+    for (const tipos of SEGUNDA_TENTATIVA) {
+      const outras = await pedir(tipos);
+      logger.info('Suggestions, second try:', { tipos: tipos.join(','), returned: outras ? outras.length : null });
+      if (outras && outras.length > 0) { filtradas = outras; break; }
+    }
+  }
 
   const suggestions = filtradas
     .slice(0, MAX_SUGESTOES)
