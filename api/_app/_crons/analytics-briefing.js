@@ -20,7 +20,7 @@
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { supabaseAdmin } = require('../_lib/supabase');
 const { logCronRun } = require('../_lib/cron-tracker');
-const { sendWhatsAppMessage, sendTemplateMessage } = require('../_lib/whatsapp-sender');
+const { sendWhatsAppMessage } = require('../_lib/whatsapp-sender');
 const { deliverToManager } = require('../_services/managerMessageDelivery');
 const { tryLogBriefingSent } = require('../_lib/briefing-sender');
 const logger = createSecureLogger('AnalyticsBriefing');
@@ -165,18 +165,12 @@ module.exports = async (req, res) => {
           sentPhones.add(normalizedPhone);
 
           const to = normalizedPhone;
-          // Template aprovado chega fora da janela de 24 h; o texto livre não.
-          const templateBody = briefing.split('\n').slice(2, -2).join('\n');
+          // Fora da janela de 24 h, deliverToManager reenvia por template aprovado.
           const delivery = await deliverToManager({
             restaurantId: c.id,
             kind: 'analytics',
             body: briefing,
-            send: async (options) => {
-              const viaTemplate = await sendTemplateMessage(to, 'analytics_report', 'pt_BR', [templateBody], options);
-              if (viaTemplate.success) return viaTemplate;
-              logger.info('Template not available, falling back to free-form text', { error: viaTemplate.error });
-              return sendWhatsAppMessage(to, briefing, options);
-            },
+            send: options => sendWhatsAppMessage(to, briefing, options),
           });
           if (delivery.success || delivery.emailed) sentCount++;
         }

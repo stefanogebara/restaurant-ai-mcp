@@ -20,6 +20,8 @@
 
 const GRAPH_VERSION = 'v19.0';
 const DIAGNOSTIC_TEMPLATE = 'seatable_connection_test';
+/** Relatório ao gerente: uma variável, o texto inteiro. Só existe em pt_BR. */
+const MANAGER_REPORT_TEMPLATE = { name: 'analytics_report', language: 'pt_BR' };
 
 /**
  * Códigos de idioma a tentar, em ordem. A Meta trata `pt_BR` e `pt` como
@@ -106,7 +108,28 @@ function buildMetaTemplateAttempts({ templates, restaurantLanguage, restaurantNa
     }));
 }
 
+/**
+ * Uma variável de template não aceita quebra de linha, tab nem mais de 4 espaços
+ * seguidos (132018). Vira uma linha só: frase segue frase, item de lista ganha " · ".
+ */
+function toTemplateParameter(text) {
+  return String(text || '')
+    .split(/\r?\n/)
+    .map(line => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .reduce((out, line) => (out ? `${out}${/[.!?:][*_]*$/.test(out) ? ' ' : ' · '}${line}` : line), '');
+}
+
+/** Corta no fim de uma palavra, com reticências. */
+function shorten(text, max) {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
+}
+
 module.exports = {
+  MANAGER_REPORT_TEMPLATE,
+  toTemplateParameter,
+  shorten,
   getTemplateLanguageCandidates,
   isTemplateTranslationMissing,
   fetchApprovedMetaTestTemplates,
