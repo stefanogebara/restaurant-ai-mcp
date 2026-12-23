@@ -278,7 +278,13 @@ async function handleCreate(req, res) {
   const { COUNTRY_LANGUAGE_MAP, resolveCountryIso, countryFromPhone } = require('../_lib/country-locale');
   const countryText = typeof effectiveCountry === 'string' && effectiveCountry.trim() && effectiveCountry !== 'Unknown'
     ? effectiveCountry.trim() : null;
+  // País e fuso da ficha do Google (quando o dono escolheu uma sugestão). Vêm
+  // dentro de `scraped_data`, que o navegador manda num endpoint público: só
+  // entram depois de conferidos.
+  const { localDaFicha } = require('../_lib/google-places');
+  const { country_code: paisDaFicha, timezone: fusoDaFicha } = localDaFicha(hasScrape ? scraped_data : null);
   const resolvedCountry =
+    paisDaFicha ||
     resolveCountryIso(countryText) ||
     (countryText && /^[A-Za-z]{2}$/.test(countryText) ? countryText.toUpperCase() : null) ||
     countryFromPhone(effectivePhone) ||
@@ -317,7 +323,10 @@ async function handleCreate(req, res) {
       fusoDoNavegador = demo_timezone;
     } catch { /* Ignore invalid client-provided timezones. */ }
   }
-  const fusoDoDemo = fusoSugerido && fusoSugerido !== 'UTC'
+  // O fuso que o Google dá para o endereço exato vence a tabela país/cidade.
+  const fusoDoDemo = fusoDaFicha
+    ? fusoDaFicha
+    : fusoSugerido && fusoSugerido !== 'UTC'
     ? fusoSugerido
     : (fusoDoNavegador && fusoDoNavegador !== 'UTC' ? fusoDoNavegador : 'America/Sao_Paulo');
 

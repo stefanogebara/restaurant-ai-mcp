@@ -257,6 +257,37 @@ describe('POST ?action=create', () => {
     expect(insertPayload.email).toBe('owner@bellacucina.nl');
   });
 
+  // Sugestões ao digitar: a ficha do Google traz país e fuso do endereço
+  // exato. Um restaurante de Madri, criado de um navegador em São Paulo, tem
+  // de nascer em Madri e falar espanhol.
+  test('a picked place abroad is created in its own time zone and language', async () => {
+    const req = {
+      method: 'POST', query: { action: 'create' }, headers: {},
+      body: {
+        restaurant_name: 'Casa Lucio', city: 'Madrid', cuisine_type: 'Spanish',
+        demo_language: 'pt-BR', demo_timezone: 'America/Sao_Paulo',
+        scraped_data: { cuisine_type: 'Spanish', country_code: 'ES', timezone: 'Europe/Madrid' },
+      },
+    };
+    await handler(req, makeRes());
+    const insertPayload = mockInsert.mock.calls[0][0];
+    expect(insertPayload.timezone).toBe('Europe/Madrid');
+    expect(insertPayload.country).toBe('ES');
+    expect(insertPayload.agent_language).toBe('es');
+  });
+
+  test('an invented time zone from the browser is ignored', async () => {
+    const req = {
+      method: 'POST', query: { action: 'create' }, headers: {},
+      body: {
+        restaurant_name: 'Casa Falsa', city: 'São Paulo', cuisine_type: 'Restaurant',
+        scraped_data: { phone: '+55 11 5555 0100', country_code: 'Brasil', timezone: 'Marte/Olympus' },
+      },
+    };
+    await handler(req, makeRes());
+    expect(mockInsert.mock.calls[0][0].timezone).toBe('America/Sao_Paulo');
+  });
+
   // Regressão 25/ago: a coluna `timezone` tem default 'UTC' e o insert nunca
   // a preenchia. Os 21 demos vivos em produção estavam TODOS em UTC —
   // inclusive Mocotó e Bráz Pizzaria, que são São Paulo. O fuso já era

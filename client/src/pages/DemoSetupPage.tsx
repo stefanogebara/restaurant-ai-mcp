@@ -6,7 +6,7 @@
 
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import SiteNav, { SITE_NAV_OFFSET } from '../components/site/SiteNav';
 import { motion } from 'framer-motion';
 import DemoSetupForm from '../components/landing/DemoSetupForm';
@@ -16,6 +16,9 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 export default function DemoSetupPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  // O nome digitado no campo da página inicial chega aqui pelo estado da rota.
+  const nomeDaHome = (useLocation().state as { restaurantName?: unknown } | null)?.restaurantName;
+  const initialName = typeof nomeDaHome === 'string' ? nomeDaHome.slice(0, 100) : '';
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const handleSubmit = async (data: {
@@ -113,6 +116,7 @@ export default function DemoSetupPage() {
               onSubmit={handleSubmit}
               isSubmitting={isSubmitting}
               submitError={submitError}
+              initialName={initialName}
             />
           </motion.div>
 

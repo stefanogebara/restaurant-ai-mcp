@@ -101,6 +101,7 @@ module.exports = {
   'onboarding/extract': () => require('./onboarding/extract'),
   'onboarding/status': () => require('./onboarding/status'),
   'phone-integration-simple': () => require('./phone-integration-simple'),
+  'place-suggest': () => require('./place-suggest'),
   'places-photo': () => require('./places-photo'),
   'portal': () => require('./portal'),
   'pos/reservations': () => require('./pos/reservations'),
