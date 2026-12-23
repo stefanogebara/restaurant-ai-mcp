@@ -66,6 +66,14 @@ const RATE_LIMITS = {
     message: 'Too many demo creation attempts. Please try again in 15 minutes.',
   },
 
+  // Sugestões enquanto o dono digita o restaurante. Uma busca gasta de 3 a 6
+  // chamadas (uma por pausa na digitação) e mais uma para a ficha.
+  'place-suggest': {
+    windowMs: 60 * 1000,
+    maxRequests: 30,
+    message: 'Too many searches. Please wait a moment.',
+  },
+
   // "Ficar com ela": the test restaurant becomes the signed-in owner's real one
   demo_promote: {
     windowMs: 60 * 60 * 1000, // 1 hour

@@ -2946,6 +2946,8 @@
         "businessHours": "Horário de funcionamento",
         "continueWithout": "Continuar sem busca",
         "notListed": "Não encontrou? Continue manualmente",
+        "suggestions": "Sugestões",
+        "cityNeeded": "Digite a cidade acima para continuar.",
         "noExactMatch": "Nenhuma correspondência exata — configuraremos seu demo com os dados fornecidos.",
         "almostThere": "Quase lá",
         "emailPlaceholder": "Seu e-mail profissional",

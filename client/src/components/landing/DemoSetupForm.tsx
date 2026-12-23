@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePlaceSuggestions } from '../../hooks/usePlaceSuggestions';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { GlassPanel } from '../common/glass/Glass';
@@ -17,6 +18,10 @@ interface ScrapedData {
   business_hours: Record<string, { open_time: string | null; close_time: string | null; is_open: boolean }> | null;
   hours_text: string[] | null;
   top_reviews: Array<{ text: string; rating: number; author: string }>;
+  /** Só a ficha de uma sugestão traz estes três; a busca por texto, não. */
+  city?: string | null;
+  country_code?: string | null;
+  timezone?: string | null;
 }
 
 /** Respostas do caminho "restaurante novo" (F4) — sem Google, a recepcionista
@@ -37,6 +42,8 @@ interface DemoSetupFormProps {
   }) => void;
   isSubmitting: boolean;
   submitError: string | null;
+  /** Nome já digitado na página inicial. */
+  initialName?: string;
 }
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
@@ -104,11 +111,11 @@ function StarRating({ rating }: { rating: number }) {
   );
 }
 
-export default function DemoSetupForm({ onSubmit, isSubmitting, submitError }: DemoSetupFormProps) {
+export default function DemoSetupForm({ onSubmit, isSubmitting, submitError, initialName = '' }: DemoSetupFormProps) {
   const { t, i18n } = useTranslation();
 
   const [entryPath, setEntryPath] = useState<'search' | 'new'>('search');
-  const [restaurantName, setRestaurantName] = useState('');
+  const [restaurantName, setRestaurantName] = useState(initialName);
   const [city, setCity] = useState('');
 
   const [isSearching, setIsSearching] = useState(false);
@@ -127,6 +134,38 @@ export default function DemoSetupForm({ onSubmit, isSubmitting, submitError }: D
     setManualVibes((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]));
 
   const canSearch = restaurantName.trim().length >= 2 && city.trim().length >= 2;
+
+  // Sugestões enquanto o dono digita. Somem assim que há uma escolha ou uma
+  // lista da busca antiga na tela, para nunca haver duas listas.
+  const [isPicking, setIsPicking] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  // O Google não deu a cidade do lugar escolhido: o dono digita, e a escolha fica.
+  const [pickNeedsCity, setPickNeedsCity] = useState(false);
+  const { suggestions, pick } = usePlaceSuggestions<ScrapedData>(restaurantName, {
+    enabled: entryPath === 'search' && !selectedResult && !searchResults && !isPicking && !isSearching,
+    lang: idiomaDoPlaces(i18n.language),
+  });
+  const showSuggestions = suggestions.length > 0 && entryPath === 'search' && !selectedResult && !isPicking;
+
+  async function handlePick(placeId: string) {
+    if (isPicking) return;
+    setIsPicking(true);
+    setSearchError(null);
+    setActiveSuggestion(-1);
+    const result = await pick(placeId);
+    setIsPicking(false);
+    if (!result) {
+      setSearchError(t('landing.demoSetup.form.searchFailed', 'Search failed'));
+      return;
+    }
+    trackDemoFunnel({ step: 'suggestion_picked' });
+    // A escolha vai direto como `scraped_data`: uma segunda busca cobraria de novo.
+    setRestaurantName(result.name);
+    if (result.city) setCity(result.city);
+    setPickNeedsCity(!result.city);
+    setSearchResults([result]);
+    setSelectedResult(result);
+  }
 
   function choosePath(path: 'search' | 'new') {
     setEntryPath(path);
@@ -180,6 +219,24 @@ export default function DemoSetupForm({ onSubmit, isSubmitting, submitError }: D
     } finally {
       setIsSearching(false);
     }
+  }
+
+  function handleNameKeyDown(e: React.KeyboardEvent) {
+    if (showSuggestions) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        // De -1 (nenhuma) até a última, dando a volta.
+        setActiveSuggestion((i) => ((i + 1 + step + suggestions.length + 1) % (suggestions.length + 1)) - 1);
+        return;
+      }
+      if (e.key === 'Enter' && activeSuggestion >= 0 && suggestions[activeSuggestion]) {
+        e.preventDefault();
+        handlePick(suggestions[activeSuggestion].place_id);
+        return;
+      }
+    }
+    handleKeyDown(e);
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -250,19 +307,62 @@ export default function DemoSetupForm({ onSubmit, isSubmitting, submitError }: D
               type="text"
               value={restaurantName}
               aria-label={t('landing.demoSetup.form.restaurantNameSearch', 'Nome do restaurante')}
-              onChange={(e) => { setRestaurantName(e.target.value); setSearchResults(null); setSelectedResult(null); }}
-              onKeyDown={handleKeyDown}
+              onChange={(e) => { setRestaurantName(e.target.value); setSearchResults(null); setSelectedResult(null); setActiveSuggestion(-1); setPickNeedsCity(false); }}
+              onKeyDown={handleNameKeyDown}
               placeholder={t('landing.demoSetup.form.restaurantNameSearch', 'Nome do restaurante')}
               className={inputBase}
               autoFocus
+              autoComplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={showSuggestions}
+              aria-controls="place-suggestions"
+              aria-activedescendant={showSuggestions && activeSuggestion >= 0 ? `place-suggestion-${activeSuggestion}` : undefined}
             />
+            {showSuggestions && (
+              <ul
+                id="place-suggestions"
+                role="listbox"
+                aria-label={t('landing.demoSetup.form.suggestions', 'Sugestões')}
+                className="mt-2 overflow-hidden rounded-2xl border border-deep-charcoal/[0.08] bg-white"
+              >
+                {suggestions.map((s, i) => (
+                  <li key={s.place_id} id={`place-suggestion-${i}`} role="option" aria-selected={i === activeSuggestion} className={i > 0 ? 'border-t border-deep-charcoal/[0.06]' : ''}>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handlePick(s.place_id)}
+                      className={`w-full min-h-11 px-4 py-2.5 text-left transition-colors hover:bg-deep-charcoal/[0.04] ${i === activeSuggestion ? 'bg-deep-charcoal/[0.08]' : ''}`}
+                    >
+                      <span className="block truncate text-sm font-medium text-deep-charcoal">{s.name}</span>
+                      {s.detail && <span className="block truncate text-xs text-stone-gray">{s.detail}</span>}
+                    </button>
+                  </li>
+                ))}
+                <li role="presentation" className="border-t border-deep-charcoal/[0.06] px-4 py-1.5 text-right text-[10px] text-muted-stone">
+                  powered by Google
+                </li>
+              </ul>
+            )}
+            {isPicking && (
+              <p role="status" className="mt-2 inline-flex items-center gap-2 text-xs text-muted-stone">
+                <span className="animate-spin rounded-full h-3.5 w-3.5 border-2 border-muted-stone border-t-transparent" aria-hidden="true" />
+                {t('landing.demoSetup.form.searching', 'Buscando…')}
+              </p>
+            )}
           </div>
           <div className={entryPath === 'search' ? 'grid grid-cols-[1fr,auto] gap-3' : ''}>
             <input
               type="text"
               value={city}
               aria-label={t('landing.demoSetup.form.city', 'Cidade')}
-              onChange={(e) => { setCity(e.target.value); setSearchResults(null); setSelectedResult(null); }}
+              onChange={(e) => {
+                setCity(e.target.value);
+                if (pickNeedsCity && selectedResult) return;
+                setSearchResults(null);
+                setSelectedResult(null);
+              }}
               onKeyDown={handleKeyDown}
               placeholder={t('landing.demoSetup.form.city', 'Cidade')}
               className={inputBase}
@@ -361,6 +461,7 @@ export default function DemoSetupForm({ onSubmit, isSubmitting, submitError }: D
                 type="button"
                 onClick={() => {
                   trackDemoFunnel({ step: 'match_rejected' });
+                  setPickNeedsCity(false);
                   setSelectedResult(null);
                   setSearchResults(null);
                 }}
@@ -409,10 +510,17 @@ export default function DemoSetupForm({ onSubmit, isSubmitting, submitError }: D
               </p>
             )}
 
+            {/* O Google quase sempre dá a cidade. Quando não dá, o dono diz. */}
+            {city.trim().length < 2 && (
+              <p role="status" className="mt-3 text-xs text-amber-800">
+                {t('landing.demoSetup.form.cityNeeded', 'Digite a cidade acima para continuar.')}
+              </p>
+            )}
+
             {/* Confirmation — the only way in. No email, no extra step. */}
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || city.trim().length < 2}
               className={`mt-4 w-full flex items-center justify-center gap-3 px-8 py-4 bg-burgundy hover:bg-burgundy-dark text-white text-[16px] font-semibold rounded-full transition-colors duration-200 ${isSubmitting ? 'opacity-60 cursor-not-allowed' : ''}`}
             >
               {isSubmitting ? (
