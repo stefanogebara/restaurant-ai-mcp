@@ -81,6 +81,13 @@ describe('ConversaPrimeiro', () => {
     expect(onDone).toHaveBeenCalledWith(null);
   });
 
+  it('Esc sai do overlay como o Pular', () => {
+    const onDone = vi.fn();
+    render(<ConversaPrimeiro restaurantName="Cantina" lang="pt-BR" t={t} onDone={onDone} />);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onDone).toHaveBeenCalledWith(null);
+  });
+
   it('booking troca o skip pelo CTA de payoff e devolve a reserva', async () => {
     const onDone = renderOverlay();
     fireEvent.click(screen.getByRole('button', { name: /simular booking/i }));

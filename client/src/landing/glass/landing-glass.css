@@ -241,7 +241,10 @@
 .lgx-ask { display: flex; align-items: center; gap: 6px; width: 100%; height: 64px; padding: 6px 6px 6px 24px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); background: #14110f; }
 .lgx-ask input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--lgx-ink); font: inherit; font-size: 17px; }
 .lgx-ask input::placeholder { color: var(--lgx-ink-3); }
-.lgx-ask:focus-within { border-color: rgba(255, 255, 255, 0.5); }
+/* O foco é da pílula inteira: a regra geral `.lgx :focus-visible` desenhava um
+   contorno RETO em volta do campo (que não tem raio) dentro da pílula redonda. */
+.lgx-ask input:focus-visible { outline: none; }
+.lgx-ask:focus-within { border-color: rgba(255, 255, 255, 0.5); box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.10); }
 .lgx-end .lgx-fine { margin-top: 16px; }
 .lgx-foot { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--lgx-ink-3); font-size: 13px; }
 .lgx-foot a { color: inherit; text-decoration: none; }
