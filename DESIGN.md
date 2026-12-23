@@ -296,9 +296,15 @@ plataforma. Três princípios, nesta ordem:
    bloqueado). Nada de `stone-*` cru: tokens `deep-charcoal` / `muted-stone`.
 
 Utilities: `.liquid-capsule` (cápsula 0.78/blur 24/raio 24) e `.hairline`
-em `index.css`. A sidebar em desktop é a cápsula escura flutuante
-(`bg-deep-charcoal/90` + blur + raio 26, destacada 16 px das bordas);
-o conteúdo compensa com `lg:ml-[276px]` / colapsada `lg:ml-24`.
+em `index.css`. A sidebar em desktop é **integrada à borda esquerda**
+(desde 23/12/2026, a pedido do Stefano: antes era uma cápsula escura
+flutuante): clara (`bg-white/60` + blur), reta, altura inteira, separada do
+conteúdo por um fio (`border-r border-deep-charcoal/[0.08]`), sem sombra e
+sem margem. Recolhe para um trilho de ícones. O conteúdo compensa com
+`lg:ml-[244px]` / recolhida `lg:ml-20`. Item ativo em tinta
+(`deep-charcoal`), não em burgundy: burgundy é ação. As duas cópias
+(`layout/Sidebar.tsx` e `demo/DemoSidebar.tsx`) andam juntas, presas por
+`demoAlinhado.test.ts`.
 
 Referência viva: `client/src/pages/ManagerAIChatPage.tsx` (cápsulas, máscara
 de rolagem, chain-of-thought, prosa sem card) e a faixa de métricas do

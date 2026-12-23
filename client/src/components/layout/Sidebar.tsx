@@ -73,8 +73,8 @@ export default function Sidebar() {
     flex items-center gap-3 transition-all duration-150
     ${isCollapsed ? 'justify-center px-6 py-3' : 'px-6 py-3'}
     ${active
-      ? 'text-white bg-burgundy/10 border-l-2 border-l-burgundy font-medium'
-      : 'text-stone-400 hover:text-stone-300 hover:bg-white/[0.03] border-l-2 border-l-transparent'
+      ? 'text-deep-charcoal bg-deep-charcoal/[0.06] border-l-2 border-l-deep-charcoal font-medium'
+      : 'text-warm-stone hover:text-deep-charcoal hover:bg-deep-charcoal/[0.04] border-l-2 border-l-transparent'
     }
   `;
 
@@ -102,13 +102,11 @@ export default function Sidebar() {
       <aside
         id="dashboard-sidebar"
         className={`
-          fixed top-0 left-0 h-full bg-deep-charcoal z-40
-          lg:top-4 lg:bottom-4 lg:left-4 lg:h-auto
-          lg:rounded-[26px] lg:bg-deep-charcoal/90 lg:backdrop-blur-xl
-          lg:border lg:border-white/10 lg:shadow-[0_8px_32px_rgba(28,25,23,0.25)]
-          lg:overflow-hidden
+          app-sidebar fixed top-0 left-0 h-full z-40 bg-warm-white lg:overflow-hidden
+          lg:bg-white/60 lg:backdrop-blur-xl
+          border-r border-deep-charcoal/[0.08]
           transition-[transform,width] duration-300 ease-in-out
-          ${isCollapsed ? 'w-20' : 'w-[260px]'}
+          ${isCollapsed ? 'w-20' : 'w-[244px]'}
           ${isMobileOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'}
           lg:visible lg:translate-x-0
         `}
@@ -117,13 +115,13 @@ export default function Sidebar() {
           aria-modal={isMobileOpen ? true : undefined} aria-label={isMobileOpen ? t('common.more') : undefined}
           className="flex flex-col h-full focus:outline-none">
           {/* Logo */}
-          <div className={`py-6 ${isCollapsed ? 'px-6' : 'px-6'} flex items-center justify-between`}>
+          <div className={`py-6 flex items-center ${isCollapsed ? 'flex-col gap-3 px-0' : 'justify-between px-6'}`}>
             {!isCollapsed ? (
-              <h1 className="font-serif text-[22px] text-white tracking-tight">
+              <h1 className="font-serif text-[22px] text-deep-charcoal tracking-tight">
                 seatable<span className="text-burgundy">.</span>
               </h1>
             ) : (
-              <h1 className="font-serif text-[22px] text-white tracking-tight mx-auto">
+              <h1 className="font-serif text-[22px] text-deep-charcoal tracking-tight mx-auto">
                 S<span className="text-burgundy">.</span>
               </h1>
             )}
@@ -131,7 +129,7 @@ export default function Sidebar() {
               onClick={() => setIsCollapsed(!isCollapsed)}
               aria-expanded={!isCollapsed}
               aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="hidden lg:block p-1.5 hover:bg-white/5 rounded-lg transition-colors text-stone-gray hover:text-muted-stone focus:outline-none focus:ring-2 focus:ring-white/30"
+              className="hidden lg:block p-1.5 hover:bg-deep-charcoal/[0.05] rounded-lg transition-colors text-warm-stone hover:text-deep-charcoal focus:outline-none focus:ring-2 focus:ring-deep-charcoal/30"
             >
               <span className={`inline-flex transition-transform ${isCollapsed ? 'rotate-180' : ''}`}>
                 <ThiingsIcon name="chevron-left" pxSize={18} />
@@ -141,7 +139,7 @@ export default function Sidebar() {
               type="button"
               onClick={() => setIsMobileOpen(false)}
               aria-label={t('common.closeMenu')}
-              className="lg:hidden p-2 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-white/30"
+              className="lg:hidden p-2 text-deep-charcoal rounded-lg focus:outline-none focus:ring-2 focus:ring-deep-charcoal/30"
             >
               <ThiingsIcon name="close" pxSize={20} />
             </button>
@@ -157,9 +155,9 @@ export default function Sidebar() {
                 aria-current={onAskAI ? 'page' : undefined}
                 title={isCollapsed ? t('navigation.askAI', 'Ask the AI') : undefined}
                 aria-label={isCollapsed ? t('navigation.askAI', 'Ask the AI') : undefined}
-                className={`flex items-center gap-2.5 rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/30 ${
+                className={`flex items-center gap-2.5 rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-deep-charcoal/30 ${
                   isCollapsed ? 'justify-center p-3' : 'px-4 py-2.5'
-                } ${onAskAI ? 'border-white/25 bg-white/10 text-white' : 'border-white/10 bg-white/[0.04] text-stone-300 hover:bg-white/[0.08] hover:text-white'}`}
+                } ${onAskAI ? 'border-deep-charcoal/20 bg-deep-charcoal/[0.07] text-deep-charcoal' : 'border-deep-charcoal/10 bg-white/70 text-deep-charcoal/80 hover:bg-white hover:text-deep-charcoal'}`}
               >
                 <ThiingsIcon name="message-circle" pxSize={16} />
                 {!isCollapsed && <span className="text-sm">{t('navigation.askAI', 'Ask the AI')}</span>}
@@ -182,7 +180,7 @@ export default function Sidebar() {
                       onClick={() => setIsMobileOpen(false)}
                       className={`
                         w-full flex items-center gap-3 text-left transition-all duration-150
-                        opacity-60 hover:opacity-100 hover:bg-white/[0.03] text-stone-400 hover:text-stone-200
+                        opacity-60 hover:opacity-100 hover:bg-deep-charcoal/[0.04] text-warm-stone hover:text-deep-charcoal
                         ${isCollapsed ? 'justify-center px-6 py-3' : 'px-6 py-3'}
                       `}
                       title={isCollapsed
@@ -211,7 +209,7 @@ export default function Sidebar() {
                     className={itemClass(active)}
                     title={isCollapsed ? label : undefined}
                   >
-                    <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 transition-colors ${active ? 'bg-burgundy' : 'bg-current opacity-40'}`} />
+                    <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 transition-colors ${active ? 'bg-deep-charcoal' : 'bg-current opacity-40'}`} />
                     {!isCollapsed && <span className="text-sm">{label}</span>}
                   </Link>
                 );
@@ -220,11 +218,11 @@ export default function Sidebar() {
           </nav>
 
           {/* User Footer */}
-          <div className="border-t border-charcoal-dark" ref={settingsRef}>
+          <div className="border-t border-deep-charcoal/[0.08]" ref={settingsRef}>
             <button
               onClick={() => setIsSettingsOpen(!isSettingsOpen)}
               className={`
-                w-full p-5 flex items-center gap-2.5 hover:bg-white/[0.03] transition-all duration-200
+                w-full p-5 flex items-center gap-2.5 hover:bg-deep-charcoal/[0.04] transition-all duration-200
                 ${isCollapsed ? 'justify-center' : ''}
               `}
               title={isCollapsed ? userName : undefined}
@@ -241,14 +239,14 @@ export default function Sidebar() {
               {!isCollapsed && (
                 <>
                   <div className="flex-1 min-w-0 text-left">
-                    <p className="text-[13px] font-medium text-stone-300 truncate">
+                    <p className="text-[13px] font-medium text-deep-charcoal/80 truncate">
                       {userName}
                     </p>
                     <p className="text-xs text-warm-stone truncate">
                       {userEmail}
                     </p>
                   </div>
-                  <span className={`inline-flex transition-transform text-stone-gray ${isSettingsOpen ? '' : 'rotate-180'}`}>
+                  <span className={`inline-flex transition-transform text-warm-stone ${isSettingsOpen ? '' : 'rotate-180'}`}>
                     <ThiingsIcon name="chevron-up" pxSize={14} />
                   </span>
                 </>
@@ -258,14 +256,14 @@ export default function Sidebar() {
             {/* Settings Dropdown */}
             {isSettingsOpen && (
               <div className={`
-                absolute bottom-20 bg-charcoal-dark border border-stone-mid rounded-2xl shadow-2xl overflow-hidden
+                absolute bottom-20 bg-white border border-deep-charcoal/10 rounded-2xl shadow-[0_12px_32px_rgba(28,25,23,0.14)] overflow-hidden
                 ${isCollapsed ? 'left-full ml-1 w-56' : 'left-4 right-4'}
               `}>
                 {/* Language Selector */}
                 <div className="relative">
                   <button
                     onClick={() => setIsLanguageOpen(!isLanguageOpen)}
-                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/[0.05] transition-colors text-left text-stone-300"
+                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-deep-charcoal/[0.05] transition-colors text-left text-deep-charcoal/80"
                   >
                     <ThiingsIcon name="globe" pxSize={16} />
                     <span className="flex-1 text-sm">{t('common.language')}</span>
@@ -273,14 +271,14 @@ export default function Sidebar() {
                   </button>
 
                   {isLanguageOpen && (
-                    <div className="border-t border-stone-mid bg-deep-charcoal">
+                    <div className="border-t border-deep-charcoal/[0.08] bg-soft-gray">
                       {languageOptions.map((lang) => (
                         <button
                           key={lang.code}
                           onClick={() => handleLanguageChange(lang.code)}
                           className={`
-                            w-full px-4 py-2 flex items-center gap-3 hover:bg-white/[0.05] transition-colors text-left text-sm
-                            ${i18n.language === lang.code ? 'bg-burgundy/15 text-rose-600 font-medium' : 'text-stone-400'}
+                            w-full px-4 py-2 flex items-center gap-3 hover:bg-deep-charcoal/[0.05] transition-colors text-left text-sm
+                            ${i18n.language === lang.code ? 'bg-deep-charcoal/[0.06] text-deep-charcoal font-medium' : 'text-warm-stone'}
                           `}
                         >
                           <span className="text-lg">{lang.flag}</span>
@@ -294,13 +292,13 @@ export default function Sidebar() {
                   )}
                 </div>
 
-                <div className="border-t border-stone-mid" />
+                <div className="border-t border-deep-charcoal/[0.08]" />
 
                 {/* Restaurant Settings */}
                 <Link
                   to="/host-dashboard/settings"
                   onClick={() => setIsSettingsOpen(false)}
-                  className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/[0.05] transition-colors text-stone-300"
+                  className="w-full px-4 py-3 flex items-center gap-3 hover:bg-deep-charcoal/[0.05] transition-colors text-deep-charcoal/80"
                 >
                   <ThiingsIcon name="settings" pxSize={16} />
                   <span className="text-sm">{t('navigation.restaurantSettings', 'Restaurant Settings')}</span>
@@ -310,7 +308,7 @@ export default function Sidebar() {
                 <Link
                   to="/host-dashboard/integrations"
                   onClick={() => setIsSettingsOpen(false)}
-                  className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/[0.05] transition-colors text-stone-300"
+                  className="w-full px-4 py-3 flex items-center gap-3 hover:bg-deep-charcoal/[0.05] transition-colors text-deep-charcoal/80"
                 >
                   <ThiingsIcon name="link" pxSize={16} />
                   <span className="text-sm">{t('navigation.integrations', 'Integrations')}</span>
@@ -324,14 +322,14 @@ export default function Sidebar() {
                   <Link
                     to="/subscription/manage"
                     onClick={() => setIsSettingsOpen(false)}
-                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/[0.05] transition-colors text-stone-300"
+                    className="w-full px-4 py-3 flex items-center gap-3 hover:bg-deep-charcoal/[0.05] transition-colors text-deep-charcoal/80"
                   >
                     <ThiingsIcon name="credit-card" pxSize={16} />
                     <span className="text-sm">{t('navigation.subscription', 'Subscription & Billing')}</span>
                   </Link>
                 )}
 
-                <div className="border-t border-stone-mid" />
+                <div className="border-t border-deep-charcoal/[0.08]" />
 
                 {/* Logout */}
                 <button
@@ -349,7 +347,7 @@ export default function Sidebar() {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-deep-charcoal border-t border-charcoal-dark safe-area-bottom"
+        className="app-sidebar lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-warm-white/95 backdrop-blur-xl border-t border-deep-charcoal/[0.08] safe-area-bottom"
         aria-label="Mobile navigation"
       >
         <div className="flex items-center justify-around px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
@@ -364,12 +362,12 @@ export default function Sidebar() {
               to={item.path}
               aria-current={item.active ? 'page' : undefined}
               className={`flex flex-col items-center gap-0.5 px-3 py-2 rounded-lg transition-colors min-w-[60px] ${
-                item.active ? 'text-white' : 'text-stone-500 active:text-stone-300'
+                item.active ? 'text-deep-charcoal' : 'text-warm-stone active:text-deep-charcoal'
               }`}
             >
               <ThiingsIcon name={item.icon} pxSize={20} />
               <span className="text-[10px] font-medium leading-tight">{item.label}</span>
-              {item.active && <span className="w-1 h-1 rounded-full bg-burgundy" />}
+              {item.active && <span className="w-1 h-1 rounded-full bg-deep-charcoal" />}
             </Link>
           ))}
           <button
@@ -377,7 +375,7 @@ export default function Sidebar() {
             onClick={() => setIsMobileOpen(true)}
             aria-controls="dashboard-sidebar"
             aria-expanded={isMobileOpen}
-            className="flex flex-col items-center gap-0.5 px-3 py-2 rounded-lg transition-colors min-w-[60px] text-stone-500 active:text-stone-300"
+            className="flex flex-col items-center gap-0.5 px-3 py-2 rounded-lg transition-colors min-w-[60px] text-warm-stone active:text-deep-charcoal"
           >
             <ThiingsIcon name="menu" pxSize={20} />
             <span className="text-[10px] font-medium leading-tight">{t('common.more', 'More')}</span>

@@ -127,13 +127,11 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
   const sidebar = (
     <aside
       className={`
-        fixed top-0 left-0 h-full bg-deep-charcoal z-40
-        lg:top-4 lg:bottom-4 lg:left-4 lg:h-auto
-        lg:rounded-[26px] lg:bg-deep-charcoal/90 lg:backdrop-blur-xl
-        lg:border lg:border-white/10 lg:shadow-[0_8px_32px_rgba(28,25,23,0.25)]
-        lg:overflow-hidden
+        app-sidebar fixed top-0 left-0 h-full z-40 bg-warm-white lg:overflow-hidden
+        lg:bg-white/60 lg:backdrop-blur-xl
+        border-r border-deep-charcoal/[0.08]
         transition-all duration-300 ease-in-out
-        ${collapsed ? 'w-20' : 'w-[260px]'}
+        ${collapsed ? 'w-20' : 'w-[244px]'}
         ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'}
         lg:translate-x-0
       `}
@@ -142,18 +140,18 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
         {/* Logo */}
         <div className={`py-6 flex items-center justify-between ${collapsed ? 'px-3' : 'px-5'}`}>
           {!collapsed && (
-            <h1 className="font-serif text-[22px] text-white tracking-tight">
+            <h1 className="font-serif text-[22px] text-deep-charcoal tracking-tight">
               seatable<span className="text-burgundy">.</span>
             </h1>
           )}
           {collapsed && (
-            <h1 className="font-serif text-[18px] text-white tracking-tight mx-auto">
+            <h1 className="font-serif text-[18px] text-deep-charcoal tracking-tight mx-auto">
               s<span className="text-burgundy">.</span>
             </h1>
           )}
           <button
             onClick={() => setIsMobileOpen(false)}
-            className="lg:hidden p-1.5 hover:bg-white/5 rounded-lg text-stone-gray"
+            className="lg:hidden p-1.5 hover:bg-deep-charcoal/[0.05] rounded-lg text-warm-stone"
             aria-label={aria.closeMenu}
           >
             <ThiingsIcon name="close" pxSize={18} />
@@ -165,7 +163,7 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
           {navSections.map((section) => (
             <div key={section.label} className="mb-4">
               {!collapsed && (
-                <div className="px-5 mb-1.5 text-[11px] font-semibold tracking-widest uppercase text-stone-gray/70">
+                <div className="px-5 mb-1.5 text-[11px] font-semibold tracking-widest uppercase text-warm-stone">
                   {t(section.label)}
                 </div>
               )}
@@ -185,11 +183,11 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
                           collapsed ? 'justify-center px-0 py-3' : 'gap-3 px-5 py-2.5'
                         } ${
                           isActive
-                            ? 'text-white bg-burgundy/10 border-l-burgundy font-medium'
-                            : 'text-muted-stone/70 hover:text-white hover:bg-white/[0.04] border-l-transparent'
+                            ? 'text-deep-charcoal bg-deep-charcoal/[0.06] border-l-deep-charcoal font-medium'
+                            : 'text-warm-stone hover:text-deep-charcoal hover:bg-deep-charcoal/[0.04] border-l-transparent'
                         }`}
                       >
-                        <ThiingsIcon name={item.icon} pxSize={16} className={isActive ? 'text-burgundy' : ''} />
+                        <ThiingsIcon name={item.icon} pxSize={16} className={isActive ? 'text-deep-charcoal' : ''} />
                         {!collapsed && <span className="text-sm">{t(item.label)}</span>}
                       </button>
                     );
@@ -202,7 +200,7 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
                       type="button"
                       onClick={() => handleLockedClick(t(item.label))}
                       title={collapsed ? t(item.label) : undefined}
-                      className={`w-full flex items-center border-l-2 border-l-transparent text-muted-stone/50 hover:text-muted-stone/70 hover:bg-white/[0.02] transition-all duration-150 ${
+                      className={`w-full flex items-center border-l-2 border-l-transparent text-warm-stone/60 hover:text-warm-stone hover:bg-deep-charcoal/[0.03] transition-all duration-150 ${
                         collapsed ? 'justify-center px-0 py-3' : 'gap-3 px-5 py-2.5'
                       }`}
                     >
@@ -218,11 +216,11 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
         </nav>
 
         {/* Collapse toggle */}
-        <div className="hidden lg:flex justify-center py-2 border-t border-charcoal-dark">
+        <div className="hidden lg:flex justify-center py-2 border-t border-deep-charcoal/[0.08]">
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="p-2 hover:bg-white/5 rounded-lg text-stone-gray/60 hover:text-stone-gray transition-colors"
+            className="p-2 hover:bg-deep-charcoal/[0.05] rounded-lg text-warm-stone hover:text-deep-charcoal transition-colors"
             aria-label={collapsed ? (lang === 'pt-BR' ? 'Expandir menu' : 'Expand sidebar') : (lang === 'pt-BR' ? 'Recolher menu' : 'Collapse sidebar')}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
@@ -234,7 +232,7 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
         </div>
 
         {/* Upgrade CTA */}
-        <div className={`border-t border-charcoal-dark ${collapsed ? 'p-2' : 'p-4'}`}>
+        <div className={`border-t border-deep-charcoal/[0.08] ${collapsed ? 'p-2' : 'p-4'}`}>
           {collapsed ? (
             <Link
               to={conversionHref}
@@ -265,7 +263,7 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
       {!isMobileOpen && (
         <button
           onClick={() => setIsMobileOpen(true)}
-          className="lg:hidden fixed top-3 left-4 z-50 p-2.5 bg-deep-charcoal rounded-xl shadow-lg border border-charcoal-dark text-white focus:outline-none focus:ring-2 focus:ring-burgundy"
+          className="lg:hidden fixed top-3 left-4 z-50 p-2.5 bg-white/85 backdrop-blur-md rounded-xl shadow-sm border border-deep-charcoal/10 text-deep-charcoal focus:outline-none focus:ring-2 focus:ring-burgundy"
           aria-label={aria.openNav}
           aria-expanded={false}
         >

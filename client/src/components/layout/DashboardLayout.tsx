@@ -19,9 +19,9 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   return (
     <div className="min-h-screen flex">
       <Sidebar />
-      {/* Liquid Glass v2: a sidebar flutua destacada (top/left 16px), então a
-          margem do conteúdo soma o deslocamento da cápsula. */}
-      <main className={`flex-1 min-w-0 overflow-x-hidden transition-all duration-300 pb-16 lg:pb-0 ${isCollapsed ? 'lg:ml-24' : 'lg:ml-[276px]'}`}>
+      {/* A sidebar é integrada à borda esquerda (23/12/2026): a margem do
+          conteúdo é a largura dela. */}
+      <main className={`flex-1 min-w-0 overflow-x-hidden transition-all duration-300 pb-16 lg:pb-0 ${isCollapsed ? 'lg:ml-20' : 'lg:ml-[244px]'}`}>
         <SectionTabs />
         {children}
       </main>

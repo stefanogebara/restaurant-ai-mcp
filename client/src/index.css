@@ -179,6 +179,26 @@
   main:has(.service-mode) > .section-tabs .text-muted-stone { color: rgba(250, 250, 249, 0.60); }
   main:has(.service-mode) > .section-tabs .border-deep-charcoal { border-color: #fafaf9; }
 
+  /* A barra lateral clara (23/12/2026) escurece junto com a noite: ela fica
+     fora do root `.service-mode`, então segue o mesmo `:has` do body. Sem
+     isto ela seria uma faixa cinza-clara ao lado do painel escuro. */
+  body:has(.service-mode) .app-sidebar { background-color: rgba(28, 25, 23, 0.94); border-color: rgba(250, 250, 249, 0.10); }
+  body:has(.service-mode) .app-sidebar [class*="border-deep-charcoal/"] { border-color: rgba(250, 250, 249, 0.10); }
+  body:has(.service-mode) .app-sidebar .border-l-deep-charcoal { border-left-color: #fafaf9; }
+  body:has(.service-mode) .app-sidebar .text-deep-charcoal,
+  body:has(.service-mode) .app-sidebar .hover\:text-deep-charcoal:hover,
+  body:has(.service-mode) .app-sidebar .active\:text-deep-charcoal:active { color: #fafaf9; }
+  body:has(.service-mode) .app-sidebar .text-deep-charcoal\/80 { color: rgba(250, 250, 249, 0.80); }
+  body:has(.service-mode) .app-sidebar .text-warm-stone { color: rgba(250, 250, 249, 0.60); }
+  body:has(.service-mode) .app-sidebar .bg-deep-charcoal { background-color: #fafaf9; }
+  body:has(.service-mode) .app-sidebar .bg-deep-charcoal\/\[0\.06\],
+  body:has(.service-mode) .app-sidebar .bg-deep-charcoal\/\[0\.07\] { background-color: rgba(250, 250, 249, 0.10); }
+  body:has(.service-mode) .app-sidebar [class*="hover:bg-deep-charcoal/"]:hover { background-color: rgba(250, 250, 249, 0.06); }
+  body:has(.service-mode) .app-sidebar .bg-white { background-color: #292524; }
+  body:has(.service-mode) .app-sidebar .bg-white\/70,
+  body:has(.service-mode) .app-sidebar .hover\:bg-white:hover { background-color: rgba(250, 250, 249, 0.08); }
+  body:has(.service-mode) .app-sidebar .bg-soft-gray { background-color: rgba(250, 250, 249, 0.05); }
+
   /* Reduced-motion: the static blur stays (it's structural), only blur
      transitions are killed. The body gradient is naturally still anyway. */
   @media (prefers-reduced-motion: reduce) {
