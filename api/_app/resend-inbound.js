@@ -2,8 +2,8 @@
  * Webhook `email.received` da Resend: reencaminha hello@seatable.one para a
  * caixa do dono (HELLO_FORWARD_TO).
  *
- * O corpo do webhook não é confiável e não precisa ser: dele só sai o id. A
- * mensagem é lida de volta na API da Resend, então um POST forjado não
+ * O corpo do webhook não é confiável e não precisa ser: ele só diz
+ * qual mensagem olhar. Ela é lida de volta na API da Resend, então um POST forjado não
  * consegue enviar nada que não tenha chegado de verdade, e a chave de
  * idempotência impede que uma repetição vire um segundo e-mail.
  *
@@ -25,6 +25,9 @@ const API = 'https://api.resend.com/emails/receiving';
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 const endereco = (s) => (String(s).match(/<([^<>]+)>\s*$/)?.[1] || String(s)).trim().toLowerCase();
+
+const paraHello = (m) => [m?.to, m?.cc, m?.bcc, m?.received_for].flat().filter(Boolean)
+  .some((d) => endereco(d) === HELLO);
 
 function nomeDoRemetente(from) {
   const nome = String(from).replace(/<[^<>]*>\s*$/, '').replace(/[<>",;:\\\r\n]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -53,14 +56,15 @@ module.exports = async (req, res) => {
   }
 
   const id = req.body?.data?.email_id;
-  if (req.body?.type !== 'email.received' || !UUID.test(String(id))) {
+  // A conta da Resend é dividida com o TwinMe, e o webhook avisa de todo e-mail
+  // da conta. O que não é para hello@ sai aqui, sem ser aberto.
+  if (req.body?.type !== 'email.received' || !UUID.test(String(id)) || !paraHello(req.body.data)) {
     return res.status(200).json({ ignored: true });
   }
 
   try {
     const email = await lerNaResend(`${id}?html_format=cid`, RESEND_INBOUND_API_KEY);
-    const destinos = [email?.to, email?.cc, email?.bcc, email?.received_for].flat().filter(Boolean);
-    if (!destinos.some((d) => endereco(d) === HELLO)) return res.status(200).json({ ignored: true });
+    if (!paraHello(email)) return res.status(200).json({ ignored: true });
 
     let attachments;
     if (email.attachments?.length) {

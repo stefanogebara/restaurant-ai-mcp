@@ -24,7 +24,7 @@ function chamar(body, method = 'POST') {
   const res = { statusCode: 200, setHeader: jest.fn(), status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
   return handler({ method, body, headers: {} }, res).then(() => res);
 }
-const evento = (id = ID) => ({ type: 'email.received', data: { email_id: id } });
+const evento = (id = ID, campos = { to: ['hello@seatable.one'] }) => ({ type: 'email.received', data: { email_id: id, ...campos } });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -72,8 +72,16 @@ test.each([['id fora do formato', evento('../domains')], ['outro evento', { type
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-test('outros endereços do domínio não são reencaminhados', async () => {
-  respostas.email.body = { ...EMAIL, to: ['info@seatable.one'] };
+// A conta da Resend é dividida com o TwinMe: este webhook também é avisado do
+// e-mail de lá, que não pode nem ser aberto aqui.
+test.each(['r-abc@in.twinme.me', 'info@seatable.one'])('mensagem para %s nem chega a ser lida', async (to) => {
+  const res = await chamar(evento(ID, { to: [to] }));
+  expect(res.statusCode).toBe(200);
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('webhook que mente sobre o destinatário não reencaminha', async () => {
+  respostas.email.body = { ...EMAIL, to: ['r-abc@in.twinme.me'] };
   await chamar(evento());
   expect(mockSend).not.toHaveBeenCalled();
 });
@@ -81,7 +89,7 @@ test('outros endereços do domínio não são reencaminhados', async () => {
 test.each([['cópia', { to: ['x@y.com'], cc: ['Seatable <Hello@Seatable.one>'] }], ['cópia oculta', { to: ['x@y.com'], received_for: ['hello@seatable.one'] }]])(
   'hello@ em %s também é reencaminhado', async (_n, campos) => {
     respostas.email.body = { ...EMAIL, ...campos };
-    await chamar(evento());
+    await chamar(evento(ID, campos));
     expect(mockSend).toHaveBeenCalledTimes(1);
   });
 
