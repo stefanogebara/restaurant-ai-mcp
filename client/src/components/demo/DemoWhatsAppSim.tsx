@@ -85,7 +85,7 @@ const labels = {
     offline: 'AI unavailable right now — please try again in a moment.',
     busy: 'Too many messages — please try again later.',
     expired: 'This demo link has expired.',
-    greeting: (name: string) => `Hi! 👋 I'm the AI receptionist at ${name}. I can book your table — how many people and when?`,
+    greeting: (name: string) => `Hi! I'm the AI receptionist at ${name}. I can book your table — how many people and when?`,
     chips: ['Table for 4 on Friday 8pm', 'What are your opening hours?', 'Which dishes do you recommend?'],
   },
   'pt-BR': {
@@ -95,7 +95,7 @@ const labels = {
     offline: 'IA indisponível agora — tente novamente em instantes.',
     busy: 'Muitas mensagens — tente de novo mais tarde.',
     expired: 'O link deste demo expirou.',
-    greeting: (name: string) => `Oi! 👋 Sou a recepcionista IA do ${name}. Posso reservar sua mesa — para quantas pessoas e quando?`,
+    greeting: (name: string) => `Oi! Sou a recepcionista IA do ${name}. Posso reservar sua mesa — para quantas pessoas e quando?`,
     chips: ['Mesa pra 4 sexta às 20h', 'Que horas vocês abrem?', 'Qual prato vocês recomendam?'],
   },
   es: {
@@ -105,7 +105,7 @@ const labels = {
     offline: 'IA no disponible ahora — inténtalo de nuevo en un momento.',
     busy: 'Demasiados mensajes — inténtalo de nuevo más tarde.',
     expired: 'El enlace de esta demo ha caducado.',
-    greeting: (name: string) => `¡Hola! 👋 Soy la recepcionista IA de ${name}. Puedo reservar tu mesa — ¿para cuántas personas y cuándo?`,
+    greeting: (name: string) => `¡Hola! Soy la recepcionista IA de ${name}. Puedo reservar tu mesa — ¿para cuántas personas y cuándo?`,
     chips: ['Mesa para 4 el viernes 21h', '¿A qué hora abren?', '¿Qué platos recomiendan?'],
   },
 } as const;

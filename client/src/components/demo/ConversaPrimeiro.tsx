@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import DemoWhatsAppSim, { type DemoChatBooking } from './DemoWhatsAppSim';
 import type { DemoStrings } from '../../hooks/useDemoLocale';
@@ -41,6 +41,15 @@ export default function ConversaPrimeiro({
 }: ConversaPrimeiroProps) {
   const [booking, setBooking] = useState<DemoChatBooking | null>(null);
 
+  // Esc sai como o "Pular": o overlay nunca prende.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onDone(booking);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [booking, onDone]);
+
   return (
     <div
       className="fixed inset-0 z-[80] bg-black/45 backdrop-blur-sm overflow-y-auto"
@@ -48,7 +57,16 @@ export default function ConversaPrimeiro({
       aria-modal="true"
       aria-label={t.convTitle}
     >
-      <div className="min-h-full flex items-center justify-center p-4 py-10">
+      {!booking && (
+        <button
+          type="button"
+          onClick={() => onDone(null)}
+          className="fixed top-4 right-4 z-[81] px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-[13px] text-white transition-colors"
+        >
+          {t.convSkip}
+        </button>
+      )}
+      <div className="min-h-full flex items-center justify-center p-4 pt-16 pb-10">
         <motion.div
           initial={{ opacity: 0, y: 24, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -93,17 +111,7 @@ export default function ConversaPrimeiro({
                   {t.convBookedCta}
                 </button>
               </motion.div>
-            ) : (
-              <motion.div key="skip" exit={{ opacity: 0 }} className="mt-5 text-center">
-                <button
-                  type="button"
-                  onClick={() => onDone(null)}
-                  className="text-[13px] text-white/60 hover:text-white/90 transition-colors underline underline-offset-4"
-                >
-                  {t.convSkip}
-                </button>
-              </motion.div>
-            )}
+            ) : null}
           </AnimatePresence>
         </motion.div>
       </div>
