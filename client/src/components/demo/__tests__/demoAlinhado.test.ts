@@ -11,10 +11,17 @@ const ROOT = resolve(__dirname, '../../..');
 const read = (file: string) => readFileSync(resolve(ROOT, file), 'utf-8');
 
 describe('demo alinhado ao painel real', () => {
-  it('a sidebar do demo é a cápsula flutuante, como a do painel', () => {
-    const demo = read('components/demo/DemoSidebar.tsx');
-    expect(demo).toContain('lg:rounded-[26px]');
-    expect(demo).toContain('lg:top-4 lg:bottom-4 lg:left-4');
+  it('a sidebar do demo é integrada à borda, clara, como a do painel', () => {
+    // 23/12/2026: o Stefano trocou a cápsula escura flutuante por uma barra
+    // clara, reta e colada à borda. As duas cópias andam juntas.
+    for (const file of ['components/demo/DemoSidebar.tsx', 'components/layout/Sidebar.tsx']) {
+      const src = read(file);
+      expect(src).toContain('border-r border-deep-charcoal/[0.08]');
+      expect(src).not.toContain('lg:rounded-[26px]');
+      expect(src).not.toContain('lg:top-4 lg:bottom-4 lg:left-4');
+      expect(src).not.toContain('bg-deep-charcoal/90');
+    }
+    expect(read('pages/DemoDashboard.tsx')).not.toMatch(/lg:ml-\[276px\]/);
     expect(read('pages/DemoDashboard.tsx')).not.toMatch(/lg:ml-\[220px\]/);
   });
 
