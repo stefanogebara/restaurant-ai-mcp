@@ -2934,6 +2934,7 @@
         "notListed": "Not listed? Continue manually",
         "suggestions": "Suggestions",
         "cityNeeded": "Type the city above to continue.",
+        "timezone": "Time zone",
         "noExactMatch": "No exact match found — we'll set up your demo with the details you provided.",
         "almostThere": "Almost there",
         "emailPlaceholder": "Your work email",

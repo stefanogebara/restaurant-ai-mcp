@@ -98,9 +98,15 @@ async function sugerir({ req, res, apiKey, input, session, idioma }) {
   }
 
   const data = await response.json();
-  const suggestions = (data.suggestions || [])
-    .map((s) => s.placePrediction)
-    .filter((p) => p && p.placeId && ehLugarDeComer(p.types))
+  const previsoes = (data.suggestions || []).map((s) => s.placePrediction).filter((p) => p && p.placeId);
+  // Se o Google um dia mandar as sugestões sem `types`, o filtro não pode
+  // esvaziar a lista em silêncio: nesse caso mostramos tudo e avisamos no log.
+  const temTipos = previsoes.some((p) => Array.isArray(p.types) && p.types.length > 0);
+  if (previsoes.length > 0 && !temTipos) logger.warn('Autocomplete predictions came without types; filter skipped');
+  const filtradas = temTipos ? previsoes.filter((p) => ehLugarDeComer(p.types)) : previsoes;
+  logger.info('Suggestions:', { returned: previsoes.length, kept: filtradas.length });
+
+  const suggestions = filtradas
     .slice(0, MAX_SUGESTOES)
     .map((p) => ({
       place_id: p.placeId,

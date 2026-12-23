@@ -145,7 +145,8 @@ export default function DemoSetupForm({ onSubmit, isSubmitting, submitError, ini
     enabled: entryPath === 'search' && !selectedResult && !searchResults && !isPicking && !isSearching,
     lang: idiomaDoPlaces(i18n.language),
   });
-  const showSuggestions = suggestions.length > 0 && entryPath === 'search' && !selectedResult && !isPicking;
+  const [suggestionsClosed, setSuggestionsClosed] = useState(false);
+  const showSuggestions = suggestions.length > 0 && entryPath === 'search' && !selectedResult && !isPicking && !suggestionsClosed;
 
   async function handlePick(placeId: string) {
     if (isPicking) return;
@@ -223,6 +224,12 @@ export default function DemoSetupForm({ onSubmit, isSubmitting, submitError, ini
 
   function handleNameKeyDown(e: React.KeyboardEvent) {
     if (showSuggestions) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setSuggestionsClosed(true);
+        setActiveSuggestion(-1);
+        return;
+      }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         const step = e.key === 'ArrowDown' ? 1 : -1;
@@ -307,7 +314,7 @@ export default function DemoSetupForm({ onSubmit, isSubmitting, submitError, ini
               type="text"
               value={restaurantName}
               aria-label={t('landing.demoSetup.form.restaurantNameSearch', 'Nome do restaurante')}
-              onChange={(e) => { setRestaurantName(e.target.value); setSearchResults(null); setSelectedResult(null); setActiveSuggestion(-1); setPickNeedsCity(false); }}
+              onChange={(e) => { setRestaurantName(e.target.value); setSearchResults(null); setSelectedResult(null); setActiveSuggestion(-1); setPickNeedsCity(false); setSuggestionsClosed(false); }}
               onKeyDown={handleNameKeyDown}
               placeholder={t('landing.demoSetup.form.restaurantNameSearch', 'Nome do restaurante')}
               className={inputBase}
@@ -487,6 +494,12 @@ export default function DemoSetupForm({ onSubmit, isSubmitting, submitError, ini
               {selectedResult.phone && (
                 <div className="bg-white px-3 py-1.5 rounded-lg border border-glass-border-dark text-stone-gray">
                   {selectedResult.phone}
+                </div>
+              )}
+              {/* O que a ficha do Google já resolveu: o demo nasce neste fuso. */}
+              {selectedResult.timezone && (
+                <div className="bg-white px-3 py-1.5 rounded-lg border border-glass-border-dark text-stone-gray">
+                  {t('landing.demoSetup.form.timezone', 'Fuso')}: {selectedResult.timezone.replace(/_/g, ' ')}
                 </div>
               )}
             </div>

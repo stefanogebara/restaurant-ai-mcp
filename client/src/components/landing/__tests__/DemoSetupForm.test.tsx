@@ -275,11 +275,21 @@ describe('DemoSetupForm — sugestões ao digitar', () => {
     expect(calls.filter((c) => c.place_id)).toHaveLength(0);
     expect(input).toHaveAttribute('aria-activedescendant', 'place-suggestion-1');
 
+    // Esc fecha a lista sem pedir nada; voltar a digitar abre de novo.
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    typeName('Bráz Pizza');
+    await screen.findAllByRole('option');
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+
     fireEvent.keyDown(input, { key: 'Enter' });
     await screen.findByText(/is this your restaurant/i);
+    expect(screen.getByText(/time zone: america\/sao paulo/i)).toBeInTheDocument();
     const details = calls.filter((c) => c.place_id);
     expect(details).toEqual([expect.objectContaining({ place_id: 'place-braz-moema' })]);
     expect(details[0].session).toBe(calls[0].session);
+    expect(calls.every((c) => c.session === calls[0].session)).toBe(true);
     expect(onSubmit).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /yes, that's it/i }));

@@ -70,7 +70,7 @@ const RATE_LIMITS = {
   // chamadas (uma por pausa na digitação) e mais uma para a ficha.
   'place-suggest': {
     windowMs: 60 * 1000,
-    maxRequests: 30,
+    maxRequests: 15,
     message: 'Too many searches. Please wait a moment.',
   },
 

@@ -98,6 +98,13 @@ describe('POST /api/place-suggest', () => {
     ]);
   });
 
+  test('se o Google mandar as sugestões sem tipos, a lista não some', async () => {
+    global.fetch = googleOk({ suggestions: [prediction('place-braz-0001', 'Bráz Pizzaria', 'São Paulo', undefined)] });
+    const res = createRes();
+    await handler(post({ input: 'Bráz', session: SESSION }), res);
+    expect(res.body.suggestions).toHaveLength(1);
+  });
+
   test('a ficha fecha a sessão com o mesmo id e devolve país, cidade e fuso', async () => {
     global.fetch = googleOk({
       displayName: { text: 'Casa Lucio' }, formattedAddress: 'C. de la Cava Baja, 35, Madrid',

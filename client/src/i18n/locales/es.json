@@ -2554,6 +2554,7 @@
         "notListed": "¿No aparece? Continúa manualmente",
         "suggestions": "Sugerencias",
         "cityNeeded": "Escribe la ciudad arriba para continuar.",
+        "timezone": "Zona horaria",
         "noExactMatch": "No se encontró coincidencia exacta — configuraremos tu demo con los datos proporcionados.",
         "almostThere": "Casi listo",
         "emailPlaceholder": "Tu correo profesional",
