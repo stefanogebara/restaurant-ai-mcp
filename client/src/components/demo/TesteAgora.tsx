@@ -102,6 +102,7 @@ export default function TesteAgora({ demoToken, restaurantId, restaurantName, la
                 restaurantId={restaurantId}
                 restaurantName={restaurantName}
                 lang={lang}
+                capsule
               />
             </div>
           </>

@@ -201,10 +201,10 @@ export default function DemoAIInsightsBar({
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.3 }}
-          className="flex-1 min-w-0 flex flex-col rounded-lg overflow-hidden glass-card"
+          className="flex-1 min-w-0 flex flex-col overflow-hidden liquid-capsule"
         >
           {/* Chat header */}
-          <div className="flex items-center gap-2.5 px-4 py-3 border-b border-glass-border-dark">
+          <div className="flex items-center gap-2.5 px-5 py-3.5 border-b hairline">
             <div className="w-7 h-7 rounded-lg bg-burgundy flex items-center justify-center">
               <span className="text-white"><SparkleIcon /></span>
             </div>
@@ -289,7 +289,7 @@ export default function DemoAIInsightsBar({
 
           {/* Input */}
           <form onSubmit={handleSend} className="px-3 pb-3 pt-1">
-            <div className="flex items-center gap-2 bg-white/60 backdrop-blur-sm border border-glass-border-dark/60 rounded-xl px-3 py-1.5 focus-within:ring-2 focus-within:ring-burgundy/20 focus-within:border-burgundy/30 transition-all">
+            <div className="flex items-center gap-2 bg-white/60 backdrop-blur-sm border border-glass-border-dark/60 rounded-full pl-4 pr-1.5 py-1.5 focus-within:ring-2 focus-within:ring-burgundy/20 focus-within:border-burgundy/30 transition-all">
               <input
                 ref={inputRef}
                 type="text"
@@ -301,7 +301,7 @@ export default function DemoAIInsightsBar({
               <button
                 type="submit"
                 disabled={!input.trim() || isTyping}
-                className="w-7 h-7 rounded-lg bg-burgundy hover:bg-burgundy-dark disabled:bg-muted-stone/30 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors flex-shrink-0"
+                className="w-7 h-7 rounded-full bg-burgundy hover:bg-burgundy-dark disabled:bg-muted-stone/30 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors flex-shrink-0"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="12" y1="19" x2="12" y2="5" />

@@ -32,6 +32,8 @@ interface Props {
   restaurantId?: string;
   restaurantName: string;
   lang?: string;
+  /** Na fileira "Teste agora" a porta é uma cápsula, igual às vizinhas. */
+  capsule?: boolean;
 }
 
 type Estado = 'parado' | 'enviando' | 'enviado' | 'erro';
@@ -123,7 +125,7 @@ function errorMessage(response: { code?: string; error?: string; retryAfter?: nu
   return translated[language][response?.code || ''] || response?.error || fallback;
 }
 
-export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restaurantName, lang }: Props) {
+export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restaurantName, lang, capsule = false }: Props) {
   const [telefone, setTelefone] = useState('');
   const [estado, setEstado] = useState<Estado>('parado');
   const [recado, setRecado] = useState<string | null>(null);
@@ -197,7 +199,7 @@ export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restauran
 
   if (estado === 'enviado') {
     return (
-      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
+      <div className={capsule ? 'liquid-capsule !border-emerald-200 !bg-emerald-50/80 px-6 py-5' : 'rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3'}>
         {!jaEnviado && (
           <p className="text-sm font-medium text-emerald-900">
             {copy.requested}
@@ -227,7 +229,7 @@ export default function TestarNoMeuWhatsApp({ demoToken, restaurantId, restauran
   }
 
   return (
-    <div className="rounded-xl border border-glass-border-input bg-white/60 px-4 py-3">
+    <div className={capsule ? 'liquid-capsule px-6 py-5' : 'rounded-xl border border-glass-border-input bg-white/60 px-4 py-3'}>
       <p className="text-sm font-semibold text-deep-charcoal">
         {copy.heading}
       </p>

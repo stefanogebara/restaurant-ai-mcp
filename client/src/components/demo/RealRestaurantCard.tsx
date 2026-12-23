@@ -190,7 +190,7 @@ export default function RealRestaurantCard({
   if (compact) {
     // Slim banner — fits at top of dashboard. No reviews block.
     return (
-      <section className="glass-card p-4 sm:p-5">
+      <section className="liquid-capsule p-5 sm:p-6">
         <div className="flex items-start gap-4 flex-wrap">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
@@ -238,7 +238,7 @@ export default function RealRestaurantCard({
 
   // Full card with reviews + editorial summary
   return (
-    <section className="glass-card p-6 space-y-4">
+    <section className="liquid-capsule overflow-hidden p-6 space-y-4">
       <header className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full mb-3">
@@ -325,7 +325,7 @@ export default function RealRestaurantCard({
               return (
                 <div
                   key={i}
-                  className="bg-soft-gray border border-glass-border-dark rounded-xl p-3 text-xs text-stone-700 space-y-2"
+                  className="bg-white/55 border hairline rounded-2xl p-4 text-xs text-stone-700 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
                     {typeof review.rating === 'number' && <StarRow rating={review.rating} />}

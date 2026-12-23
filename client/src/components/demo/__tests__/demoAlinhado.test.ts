@@ -41,4 +41,22 @@ describe('demo alinhado ao painel real', () => {
       expect(read(file)).not.toContain('.scrollIntoView(');
     }
   });
+
+  it('os objetos do painel do demo são cápsulas, não os cards antigos', () => {
+    // 23/12/2026: o demo ainda usava `glass-card` (raio 16) enquanto o painel
+    // real e a página inicial já estavam em `.liquid-capsule` (raio 24).
+    for (const file of [
+      'pages/DemoDashboard.tsx',
+      'components/demo/RealRestaurantCard.tsx',
+      'components/demo/AIKnowsCard.tsx',
+      'components/demo/CapturaPosAha.tsx',
+      'components/demo/DemoAIInsightsBar.tsx',
+      'components/demo/DemoAnalyticsPanel.tsx',
+    ]) {
+      const src = read(file);
+      expect(src, file).not.toContain('glass-card');
+      expect(src, file).not.toMatch(/border-l-4/);
+    }
+    expect(read('components/demo/TesteAgora.tsx')).toMatch(/<TestarNoMeuWhatsApp[^>]*capsule/s);
+  });
 });
