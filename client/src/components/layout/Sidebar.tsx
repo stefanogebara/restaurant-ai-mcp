@@ -102,7 +102,7 @@ export default function Sidebar() {
       <aside
         id="dashboard-sidebar"
         className={`
-          fixed top-0 left-0 h-full z-40 bg-warm-white
+          app-sidebar fixed top-0 left-0 h-full z-40 bg-warm-white lg:overflow-hidden
           lg:bg-white/60 lg:backdrop-blur-xl
           border-r border-deep-charcoal/[0.08]
           transition-[transform,width] duration-300 ease-in-out
@@ -115,7 +115,7 @@ export default function Sidebar() {
           aria-modal={isMobileOpen ? true : undefined} aria-label={isMobileOpen ? t('common.more') : undefined}
           className="flex flex-col h-full focus:outline-none">
           {/* Logo */}
-          <div className={`py-6 ${isCollapsed ? 'px-6' : 'px-6'} flex items-center justify-between`}>
+          <div className={`py-6 flex items-center ${isCollapsed ? 'flex-col gap-3 px-0' : 'justify-between px-6'}`}>
             {!isCollapsed ? (
               <h1 className="font-serif text-[22px] text-deep-charcoal tracking-tight">
                 seatable<span className="text-burgundy">.</span>
@@ -347,7 +347,7 @@ export default function Sidebar() {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-warm-white/95 backdrop-blur-xl border-t border-deep-charcoal/[0.08] safe-area-bottom"
+        className="app-sidebar lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-warm-white/95 backdrop-blur-xl border-t border-deep-charcoal/[0.08] safe-area-bottom"
         aria-label="Mobile navigation"
       >
         <div className="flex items-center justify-around px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
