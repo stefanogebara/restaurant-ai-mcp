@@ -132,6 +132,7 @@ module.exports = {
   'restaurant-settings': () => require('./restaurant-settings'),
   'retention-campaigns': () => require('./retention-campaigns'),
   'revenue-stats': () => require('./revenue-stats'),
+  'resend-inbound': () => require('./resend-inbound'),
   'revenue': () => require('./revenue'),
   'scrape-restaurant': () => require('./scrape-restaurant'),
   'seo/artigo': () => require('./seo/artigo'),
