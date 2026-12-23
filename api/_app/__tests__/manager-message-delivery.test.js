@@ -260,6 +260,16 @@ describe('the 24-hour window is closed: the same text goes inside an approved te
     expect(mockEmail).toHaveBeenCalledTimes(1);
   });
 
+  test('database down right after the template is refused: the repeated receipt still sends the e-mail', async () => {
+    mockTemplate.mockImplementation(async () => { mockDbDown = true; return { success: false, errorCode: 132015 }; });
+    await deliver();
+    await expect(applyManagerReceipt(first())).rejects.toThrow('db down');
+    mockDbDown = false;
+    await applyManagerReceipt(first());
+    expect(mockTemplate).toHaveBeenCalledTimes(1);
+    expect(mockEmail).toHaveBeenCalledTimes(1);
+  });
+
   test('another failure does not use the template', async () => {
     await deliver();
     await applyManagerReceipt({ ...first(), errors: [{ code: 131026 }] });

@@ -270,13 +270,14 @@ async function applyManagerReceipt(statusUpdate) {
   }
   if (status === 'delivered' || status === 'read') extra.body = null;
 
-  const [column, value] = ours ? ['id', ours] : ['provider_message_id', statusUpdate.id];
+  let [column, value] = ours ? ['id', ours] : ['provider_message_id', statusUpdate.id];
   try {
     if (extra.error_code === WINDOW_CLOSED && !viaTemplate) {
       const claimed = await claimTemplateTry(column, value);
       if (claimed && await retryAsTemplate(claimed, statusUpdate.recipient_id)) return;
-      // Recibo repetido da primeira mensagem: o template já está a caminho.
-      if (!claimed && ours) return;
+      // Recibo repetido: se o template saiu, a linha já tem o id dele e nada casa.
+      // Se não saiu (o banco caiu no meio), ainda tem o id antigo e segue para o e-mail.
+      if (!claimed) [column, value] = ['provider_message_id', statusUpdate.id];
     }
     const row = await advance(column, value, status, extra);
     if (row && status === 'failed') {
