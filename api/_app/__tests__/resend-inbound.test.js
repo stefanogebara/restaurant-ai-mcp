@@ -6,6 +6,11 @@
 const mockSend = jest.fn();
 jest.mock('resend', () => ({ Resend: jest.fn(() => ({ emails: { send: mockSend } })) }));
 jest.mock('../_lib/rate-limit', () => ({ checkAndApplyRateLimit: jest.fn(async () => false) }));
+const mockFalha = jest.fn();
+jest.mock('../_services/managerMessageDelivery', () => ({
+  EMAIL_FAILURES: ['email.bounced', 'email.suppressed', 'email.failed'],
+  applyManagerEmailFailure: (...a) => mockFalha(...a),
+}));
 
 const { checkAndApplyRateLimit } = require('../_lib/rate-limit');
 const handler = require('../resend-inbound');
@@ -28,6 +33,7 @@ const evento = (id = ID, campos = { to: ['hello@seatable.one'] }) => ({ type: 'e
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFalha.mockResolvedValue(false);
   process.env.RESEND_API_KEY = 're_envio';
   process.env.RESEND_INBOUND_API_KEY = 're_leitura';
   process.env.HELLO_FORWARD_TO = 'dono@exemplo.com';
@@ -138,4 +144,26 @@ test('GET é 405 e o limite por IP vale', async () => {
   checkAndApplyRateLimit.mockResolvedValueOnce(true);
   await chamar(evento());
   expect(global.fetch).not.toHaveBeenCalled();
+});
+
+describe('e-mail nosso que a Resend não entregou', () => {
+  const falha = { type: 'email.suppressed', data: { email_id: ID, tags: { manager_message: ID } } };
+
+  test('vai para o registro do gerente, mesmo sem a configuração de hello@', async () => {
+    delete process.env.HELLO_FORWARD_TO;
+    mockFalha.mockResolvedValue(true);
+    const res = await chamar(falha);
+    expect(mockFalha).toHaveBeenCalledWith(falha);
+    expect(res).toMatchObject({ statusCode: 200, body: { recorded: true } });
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('de outro app da conta é ignorado', async () => {
+    expect(await chamar({ type: 'email.bounced', data: {} })).toMatchObject({ statusCode: 200, body: { recorded: false } });
+  });
+
+  test('banco fora devolve 500, para a Resend tentar de novo', async () => {
+    mockFalha.mockRejectedValue(new Error('db down'));
+    expect((await chamar(falha)).statusCode).toBe(500);
+  });
 });
