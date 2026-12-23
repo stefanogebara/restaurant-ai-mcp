@@ -59,7 +59,7 @@ export default function CapturaPosAha({ demoToken, restaurantId, restaurantName,
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.5 }}
-      className="glass-card p-4 space-y-3"
+      className="liquid-capsule p-5 space-y-3"
     >
       <p className="text-sm font-semibold text-deep-charcoal">{t.captureTitle}</p>
 

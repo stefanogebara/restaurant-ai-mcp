@@ -555,7 +555,7 @@ export default function DemoDashboard() {
         {realScrapedData?.manual ? (
           /* Demo manual (restaurante novo, F4): nada de espelho vazio do
              Google — o card celebra o que o dono acabou de configurar. */
-          <div className="glass-card p-5 border-l-4 border-emerald-600">
+          <div className="liquid-capsule p-6">
             <p className="text-[11px] font-semibold tracking-wide uppercase text-emerald-700 mb-1.5">
               {t.manualCardTitle}
             </p>
@@ -611,7 +611,7 @@ export default function DemoDashboard() {
                 initial={{ opacity: 0, y: -12, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }}
-                className="glass-card p-4 border-l-4 border-emerald-500 flex items-center justify-between gap-3"
+                className="liquid-capsule px-6 py-4 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="text-[11px] font-semibold tracking-wide uppercase text-emerald-700 mb-1">
@@ -674,7 +674,7 @@ export default function DemoDashboard() {
 
         {/* Footer CTA — hidden inside embed (landing page has its own CTA below the iframe) */}
         {!isEmbed && (
-          <div className="bg-deep-charcoal rounded-2xl p-8 flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="bg-deep-charcoal rounded-[24px] p-8 flex flex-col md:flex-row items-center justify-between gap-6">
             <div>
               <h2 className="text-white text-2xl font-serif mb-2">{t.readyToGoLive}</h2>
               <p className="text-stone-400 text-sm">{t.setupYourOwn}</p>

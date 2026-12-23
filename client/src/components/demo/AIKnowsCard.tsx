@@ -76,7 +76,7 @@ export default function AIKnowsCard({ menu, insights }: AIKnowsCardProps) {
   if (!hasAnything) return null;
 
   return (
-    <section className="glass-card p-6 space-y-5">
+    <section className="liquid-capsule p-6 sm:p-7 space-y-5">
       <header>
         <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-burgundy mb-2">
           <ThiingsIcon name="sparkles" size="xs" />
