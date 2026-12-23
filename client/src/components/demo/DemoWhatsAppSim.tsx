@@ -343,7 +343,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
   );
 
   const composer = (
-    <div className={`bg-[#F6F5F3] px-2.5 pt-2 border-t border-black/10 shrink-0 ${compact ? 'pb-2.5' : 'pb-5'}`}>
+    <div className={`bg-[#F6F5F3] px-2.5 pt-2 border-t border-black/10 shrink-0 ${compact ? 'pb-2.5' : 'pb-2.5 sm:pb-5'}`}>
       <form
         onSubmit={(e) => { e.preventDefault(); send(input); }}
         className="flex items-center gap-2"
@@ -384,24 +384,26 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
         </div>
       ) : (
         // Um iPhone: a altura segue a tela, para caber inteiro num notebook.
+        // Abaixo de `sm` a moldura some: telefone dentro de telefone rouba
+        // largura da conversa e não acrescenta nada.
         <div
           aria-label={t.title}
           data-testid="whatsapp-phone"
-          className="relative mx-auto w-[min(330px,100%)] h-[clamp(500px,calc(100svh-270px),660px)] rounded-[46px] bg-[#111] p-[9px] shadow-[0_0_0_1.5px_#3A3A3C,0_0_0_3px_#1C1C1E,0_30px_60px_rgba(28,25,23,0.28),0_8px_18px_rgba(28,25,23,0.18)]"
+          className="relative mx-auto w-full sm:w-[330px] h-[clamp(440px,calc(100svh-250px),620px)] sm:h-[clamp(500px,calc(100svh-270px),660px)] rounded-[22px] sm:rounded-[46px] sm:bg-[#111] sm:p-[9px] sm:shadow-[0_0_0_1.5px_#3A3A3C,0_0_0_3px_#1C1C1E,0_30px_60px_rgba(28,25,23,0.28),0_8px_18px_rgba(28,25,23,0.18)]"
         >
-          <span aria-hidden="true" className="absolute -right-[4px] top-[26%] w-[3px] h-[11%] rounded-sm bg-[#2C2C2E]" />
-          <span aria-hidden="true" className="absolute -left-[4px] top-[22%] w-[3px] h-[7%] rounded-sm bg-[#2C2C2E]" />
-          <span aria-hidden="true" className="absolute -left-[4px] top-[32%] w-[3px] h-[7%] rounded-sm bg-[#2C2C2E]" />
-          <div className="relative h-full rounded-[38px] overflow-hidden bg-[#EFE7DE] flex flex-col">
-            <span aria-hidden="true" className="absolute top-[9px] left-1/2 -translate-x-1/2 w-[92px] h-[24px] rounded-full bg-black z-10" />
-            <div aria-hidden="true" className="h-[42px] shrink-0 bg-[#F6F5F3] flex items-end justify-between px-7 pb-1 text-[12px] font-semibold text-[#111]">
+          <span aria-hidden="true" className="hidden sm:block absolute -right-[4px] top-[26%] w-[3px] h-[11%] rounded-sm bg-[#2C2C2E]" />
+          <span aria-hidden="true" className="hidden sm:block absolute -left-[4px] top-[22%] w-[3px] h-[7%] rounded-sm bg-[#2C2C2E]" />
+          <span aria-hidden="true" className="hidden sm:block absolute -left-[4px] top-[32%] w-[3px] h-[7%] rounded-sm bg-[#2C2C2E]" />
+          <div className="relative h-full rounded-[22px] sm:rounded-[38px] border border-deep-charcoal/10 sm:border-0 overflow-hidden bg-[#EFE7DE] flex flex-col">
+            <span aria-hidden="true" className="hidden sm:block absolute top-[9px] left-1/2 -translate-x-1/2 w-[92px] h-[24px] rounded-full bg-black z-10" />
+            <div aria-hidden="true" className="hidden sm:flex h-[42px] shrink-0 bg-[#F6F5F3] items-end justify-between px-7 pb-1 text-[12px] font-semibold text-[#111]">
               <span>{horaDoTelefone}</span>
               <span>5G</span>
             </div>
             {header}
             {thread}
             {composer}
-            <span aria-hidden="true" className="absolute bottom-[6px] left-1/2 -translate-x-1/2 w-[34%] h-[4px] rounded-full bg-[#111]/85" />
+            <span aria-hidden="true" className="hidden sm:block absolute bottom-[6px] left-1/2 -translate-x-1/2 w-[34%] h-[4px] rounded-full bg-[#111]/85" />
           </div>
         </div>
       )}
