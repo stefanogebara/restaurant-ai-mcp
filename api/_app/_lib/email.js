@@ -847,7 +847,7 @@ const MANAGER_FALLBACK_STRINGS = {
 };
 
 /** Mensagem ao gerente que o WhatsApp não entregou. O Resend devolve { error } sem estourar. */
-async function sendManagerFallbackEmail({ to, restaurantName, language, kind, body, windowClosed }) {
+async function sendManagerFallbackEmail({ to, restaurantName, language, kind, body, windowClosed, messageId }) {
   const resend = getResendClient();
   if (!resend) { logger.warn('RESEND_API_KEY not set, skipping manager fallback email'); return false; }
   if (!to || !body) return false;
@@ -861,6 +861,8 @@ async function sendManagerFallbackEmail({ to, restaurantName, language, kind, bo
     to,
     subject: restaurantName ? `${title} — ${restaurantName}` : title,
     text: `${plain}\n\n${windowClosed ? t.windowClosed : t.failed}`,
+    // Volta no webhook da Resend se o e-mail não chegar (applyManagerEmailFailure).
+    ...(messageId && { tags: [{ name: 'manager_message', value: messageId }] }),
     html: wrapEmailHtml(`
       <h2 style="font-family: 'Coconat', 'Iowan Old Style', Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -0.02em; font-size: 22px; color: #1C1917; margin: 0 0 16px 0;">${title}</h2>
       <p style="color: #44403C; font-size: 15px; line-height: 1.6; margin: 0 0 24px 0;">${he(plain).replace(/\n/g, '<br>')}</p>

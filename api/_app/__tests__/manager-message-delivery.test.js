@@ -41,7 +41,7 @@ jest.mock('../_lib/supabase', () => ({
 jest.mock('../_lib/email', () => ({ sendManagerFallbackEmail: (...a) => mockEmail(...a) }));
 jest.mock('../_lib/secure-logger', () => ({ createSecureLogger: () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }) }));
 
-const { deliverToManager, applyManagerReceipt } = require('../_services/managerMessageDelivery');
+const { deliverToManager, applyManagerReceipt, applyManagerEmailFailure } = require('../_services/managerMessageDelivery');
 
 const accepted = jest.fn(async () => ({ success: true, messageId: 'wamid.1' }));
 const deliver = (send = accepted) => deliverToManager({ restaurantId: 'r1', kind: 'end_of_day', body: 'Resumo', send });
@@ -152,4 +152,51 @@ test('receipts of other messages do not touch the database or block the webhook'
 test('database down on our own receipt asks Meta to retry', async () => {
   mockDbDown = true;
   await expect(applyManagerReceipt(windowClosed({ biz_opaque_callback_data: 'manager:00000000-0000-4000-8000-000000000001' }))).rejects.toThrow('db down');
+});
+
+describe('Resend accepted the e-mail and later says it did not arrive', () => {
+  const refused = async () => ({ success: false, error: 'x' });
+  const bounced = (id, type = 'email.bounced') => applyManagerEmailFailure({ type, data: { tags: { manager_message: id } } });
+
+  test('the e-mail carries the id of its row', async () => {
+    await deliver(refused);
+    expect(mockEmail).toHaveBeenCalledWith(expect.objectContaining({ messageId: mockRows[0].id }));
+  });
+
+  test.each(['email.bounced', 'email.suppressed', 'email.failed'])('%s: the row says failed, not sent', async (type) => {
+    await deliver(refused);
+    expect(mockRows[0].email_status).toBe('sent');
+    expect(await bounced(mockRows[0].id, type)).toBe(true);
+    expect(mockRows[0].email_status).toBe('failed');
+  });
+
+  test('a failure that arrives before we save "sent" is not undone, and the text is erased', async () => {
+    mockEmail.mockImplementation(async ({ messageId }) => { await bounced(messageId); return true; });
+    await deliver(refused);
+    expect(mockRows[0]).toMatchObject({ email_status: 'failed', body: null });
+  });
+
+  test('a repeated WhatsApp receipt does not e-mail the dead address again', async () => {
+    await deliver();
+    await applyManagerReceipt(windowClosed());
+    await bounced(mockRows[0].id);
+    await applyManagerReceipt(windowClosed());
+    expect(mockEmail).toHaveBeenCalledTimes(1);
+    expect(mockRows[0].email_status).toBe('failed');
+  });
+
+  test.each([
+    ['another event', { type: 'email.delivered', data: { tags: { manager_message: '00000000-0000-4000-8000-000000000001' } } }],
+    ['an e-mail without our label', { type: 'email.bounced', data: { to: ['x@twinme.me'] } }],
+    ['a label that is not an id', { type: 'email.bounced', data: { tags: { manager_message: 'x' } } }],
+    ['no body', undefined],
+  ])('%s does not touch the database', async (_n, event) => {
+    mockDbDown = true;
+    await expect(applyManagerEmailFailure(event)).resolves.toBe(false);
+  });
+
+  test('database down asks Resend to retry', async () => {
+    mockDbDown = true;
+    await expect(bounced('00000000-0000-4000-8000-000000000001')).rejects.toThrow('db down');
+  });
 });

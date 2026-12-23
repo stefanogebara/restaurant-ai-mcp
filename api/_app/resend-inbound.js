@@ -1,6 +1,9 @@
 /**
- * Webhook `email.received` da Resend: reencaminha hello@seatable.one para a
- * caixa do dono (HELLO_FORWARD_TO).
+ * Webhook da Resend. Dois trabalhos:
+ *  - `email.bounced`, `email.suppressed`, `email.failed`: corrige o registro de
+ *    um e-mail ao gerente que não chegou (_services/managerMessageDelivery.js);
+ *  - `email.received`: reencaminha hello@seatable.one para a caixa do dono
+ *    (HELLO_FORWARD_TO). O resto deste texto é sobre ele.
  *
  * O corpo do webhook não é confiável e não precisa ser: ele só diz
  * qual mensagem olhar. Ela é lida de volta na API da Resend, então um POST forjado não
@@ -17,6 +20,7 @@
 const { Resend } = require('resend');
 const { createSecureLogger } = require('./_lib/secure-logger');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
+const { applyManagerEmailFailure, EMAIL_FAILURES } = require('./_services/managerMessageDelivery');
 
 const logger = createSecureLogger('ResendInbound');
 
@@ -47,6 +51,15 @@ async function lerNaResend(caminho, chave) {
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   if (await checkAndApplyRateLimit(req, res, 'api')) return;
+
+  if (EMAIL_FAILURES.includes(req.body?.type)) {
+    try {
+      return res.status(200).json({ recorded: await applyManagerEmailFailure(req.body) });
+    } catch (err) {
+      logger.error('Falha de e-mail não foi registrada:', err.message);
+      return res.status(500).json({ error: 'not recorded' });
+    }
+  }
 
   const { RESEND_API_KEY, RESEND_INBOUND_API_KEY, HELLO_FORWARD_TO } = process.env;
   if (!RESEND_API_KEY || !RESEND_INBOUND_API_KEY || !HELLO_FORWARD_TO
