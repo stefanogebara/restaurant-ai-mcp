@@ -64,9 +64,9 @@ describe('ReportsTab', () => {
   });
 
   it('explains when PDF delivery is unavailable without offering a broken action', async () => {
-    mockAuthFetch.mockResolvedValue({ ok: true, json: async () => ({ available: false, reason: 'renderer_unavailable' }) });
+    mockAuthFetch.mockResolvedValue({ ok: true, json: async () => ({ available: false, reason: 'phone_unverified' }) });
     renderWithProviders(<ReportsTab />);
-    expect(await screen.findByText('PDF delivery via WhatsApp is currently unavailable. You can still print or save the report.')).toBeInTheDocument();
+    expect(await screen.findByText("The manager's WhatsApp has not been verified for this restaurant. Sending is disabled.")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send via WhatsApp' })).not.toBeInTheDocument();
   });
 });

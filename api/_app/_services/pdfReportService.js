@@ -1,11 +1,17 @@
-/** Private, period-bound PDF reports. No operational data goes to public demo renderers. */
+/**
+ * Private, period-bound PDF reports, drawn in this process.
+ * No operational data ever leaves for an external renderer.
+ */
+const { PDFDocument, StandardFonts, rgb } = require('pdf-lib');
 const { supabaseAdmin } = require('../_lib/supabase');
 const { sendWhatsAppDocumentMessage } = require('../_lib/whatsapp-sender');
+const { deliverToManager } = require('./managerMessageDelivery');
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { validTimeZone, shiftDate, resolveReportRange, servicesInLocalRange } = require('../_lib/report-period');
 
 const logger = createSecureLogger('PdfReportService');
 const STORAGE_BUCKET = 'restaurant-reports';
+const REPORTS_PAGE = 'https://seatable.one/host-dashboard/insights?tab=reports';
 
 const COPY = {
   'pt-BR': {
@@ -14,7 +20,7 @@ const COPY = {
     noRevenue: 'Sem contas registradas', currencyUnknown: 'moeda não confirmada', day: 'Dia', count: 'Reservas',
     empty: 'Não houve reservas nem serviços concluídos neste período.',
     note: 'Pessoas atendidas e receita vêm de serviços concluídos. Reservas não são faturamento.',
-    generated: 'Gerado em', caption: 'Seu relatório',
+    generated: 'Gerado em', caption: 'Seu relatório', online: 'Veja o relatório completo em',
   },
   es: {
     title: 'Informe del período', reservations: 'Reservas', covers: 'Comensales atendidos',
@@ -22,7 +28,7 @@ const COPY = {
     noRevenue: 'Sin cuentas registradas', currencyUnknown: 'moneda sin confirmar', day: 'Día', count: 'Reservas',
     empty: 'No hubo reservas ni servicios completados en este período.',
     note: 'Los comensales e ingresos provienen de servicios completados. Las reservas no son ingresos.',
-    generated: 'Generado el', caption: 'Tu informe',
+    generated: 'Generado el', caption: 'Tu informe', online: 'Consulta el informe completo en',
   },
   en: {
     title: 'Period report', reservations: 'Reservations', covers: 'Guests served',
@@ -30,19 +36,13 @@ const COPY = {
     noRevenue: 'No bills recorded', currencyUnknown: 'currency unconfirmed', day: 'Day', count: 'Reservations',
     empty: 'There were no reservations or completed services in this period.',
     note: 'Guests served and revenue come from completed services. Reservations are not revenue.',
-    generated: 'Generated on', caption: 'Your report',
+    generated: 'Generated on', caption: 'Your report', online: 'See the full report at',
   },
 };
 
 function localeFor(language) {
   const normalized = String(language || '').toLowerCase();
   return normalized.startsWith('pt') ? 'pt-BR' : normalized.startsWith('es') ? 'es' : 'en';
-}
-
-function escapeHtml(value) {
-  return String(value ?? '').replace(/[&<>"']/g, char => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-  })[char]);
 }
 
 async function fetchReportData(restaurantId, requestedRange) {
@@ -101,7 +101,8 @@ function currencyFor(country) {
   return null;
 }
 
-async function generateWeeklyReportHTML(restaurantId, language = 'pt-BR', requestedRange) {
+/** Everything the report says, already formatted; the PDF and the text share it. */
+async function buildReport(restaurantId, language = 'pt-BR', requestedRange) {
   const { config, range, reservations, services, timeZone } = await fetchReportData(restaurantId, requestedRange);
   const locale = localeFor(language);
   const copy = COPY[locale];
@@ -111,60 +112,128 @@ async function generateWeeklyReportHTML(restaurantId, language = 'pt-BR', reques
   const stats = buildStats(reservations, services);
   const currency = currencyFor(config.country);
   const money = currency ? new Intl.NumberFormat(locale, { style: 'currency', currency }) : null;
-  const revenueDisplay = !stats.hasBills ? copy.noRevenue : money
+  const revenue = !stats.hasBills ? copy.noRevenue : money
     ? money.format(stats.revenue)
     : `${new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(stats.revenue)} (${copy.currencyUnknown})`;
-  const name = escapeHtml(config.restaurant_name || 'Seatable');
   const counts = new Map();
   for (const row of reservations) counts.set(row.date, (counts.get(row.date) || 0) + 1);
   const days = [];
   for (let date = range.start; date <= range.end; date = shiftDate(date, 1)) {
-    days.push(`<tr><td>${escapeHtml(formatDate(date))}</td><td>${counts.get(date) || 0}</td></tr>`);
+    days.push([formatDate(date), String(counts.get(date) || 0)]);
   }
-  const generated = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone }).format(new Date());
-
-  return `<!doctype html><html lang="${locale}"><head><meta charset="utf-8">
-<title>${copy.title} — ${name}</title><style>
-@page{size:A4;margin:18mm}*{box-sizing:border-box}body{font:14px/1.5 'Helvetica Neue','Geist',Helvetica,Arial,system-ui,sans-serif;color:#292421;background:#FAFAF9}
-h1{font:normal 400 30px 'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif;letter-spacing:-.02em;margin:0}h2{font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:#706A65;margin:32px 0 12px}
-header{border-bottom:1px solid #DCD6D0;padding-bottom:18px}header p{margin:5px 0;color:#706A65}.brand{font:normal 400 18px 'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif;letter-spacing:-.02em}
-.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;padding:20px 0}.metric{border-top:1px solid #DCD6D0;padding-top:10px}
-.metric span{display:block;font-size:12px;color:#706A65}.metric strong{font:normal 400 27px 'Coconat','Iowan Old Style',Georgia,'Times New Roman',serif;letter-spacing:-.02em}
-table{width:100%;border-collapse:collapse}th,td{padding:8px 0;text-align:left;border-bottom:1px solid #E8E2DC}th{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#706A65}
-footer{border-top:1px solid #DCD6D0;padding-top:12px;margin-top:28px;color:#706A65;font-size:11px}
-</style></head><body><header><div class="brand">seatable.</div><h1>${copy.title}</h1>
-<p>${name} · ${escapeHtml(formatDate(range.start))} – ${escapeHtml(formatDate(range.end))}</p></header>
-<div class="metrics">
-<div class="metric"><span>${copy.reservations}</span><strong>${stats.reservations}</strong></div>
-<div class="metric"><span>${copy.covers}</span><strong>${stats.covers}</strong></div>
-<div class="metric"><span>${copy.noShows}</span><strong>${stats.noShows}</strong></div>
-<div class="metric"><span>${copy.cancellations}</span><strong>${stats.cancellations}</strong></div>
-<div class="metric"><span>${copy.revenue}</span><strong>${escapeHtml(revenueDisplay)}</strong></div>
-</div><p>${copy.note}</p>${stats.reservations === 0 && services.length === 0 ? `<p>${copy.empty}</p>` : ''}
-<h2>${copy.reservations}</h2><table><thead><tr><th>${copy.day}</th><th>${copy.count}</th></tr></thead>
-<tbody>${days.join('')}</tbody></table><footer>${copy.generated} ${escapeHtml(generated)} · seatable.one</footer>
-</body></html>`;
+  return {
+    copy,
+    name: config.restaurant_name || 'Seatable',
+    period: `${formatDate(range.start)} – ${formatDate(range.end)}`,
+    metrics: [
+      [copy.reservations, String(stats.reservations)],
+      [copy.covers, String(stats.covers)],
+      [copy.noShows, String(stats.noShows)],
+      [copy.cancellations, String(stats.cancellations)],
+      [copy.revenue, revenue],
+    ],
+    empty: stats.reservations === 0 && services.length === 0,
+    days,
+    generated: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone }).format(new Date()),
+  };
 }
 
-function rendererUrl() {
-  const configured = process.env.GOTENBERG_URL;
-  if (!configured) throw new Error('PDF renderer is not configured');
-  const url = new URL(configured);
-  if (url.protocol !== 'https:') throw new Error('PDF renderer requires HTTPS');
-  if (url.hostname === 'demo.gotenberg.dev') throw new Error('Public demo renderer is not permitted');
-  return `${url.toString().replace(/\/$/, '')}/forms/chromium/convert/html`;
+/** The same numbers as text, for when WhatsApp will not take the document. */
+function reportText({ copy, name, period, metrics, empty }) {
+  return [
+    `*${copy.title}: ${name}*`, period, '',
+    ...metrics.map(([label, value]) => `• ${label}: ${value}`),
+    '', ...(empty ? [copy.empty] : []), `${copy.online} ${REPORTS_PAGE}`,
+  ].join('\n');
+}
+
+const PAGE = { width: 595, height: 842, margin: 51 };
+const INK = rgb(0.16, 0.14, 0.13);
+const MUTED = rgb(0.44, 0.42, 0.40);
+const RULE = rgb(0.86, 0.84, 0.82);
+const CANVAS = rgb(0.98, 0.98, 0.976);
+
+async function drawReport(report) {
+  const { copy, name, period, metrics, empty, days, generated } = report;
+  const pdf = await PDFDocument.create();
+  const sans = await pdf.embedFont(StandardFonts.Helvetica);
+  const serif = await pdf.embedFont(StandardFonts.TimesRoman);
+  const drawable = new Set(sans.getCharacterSet());
+  // The built-in fonts throw on characters they lack, such as an emoji in a name.
+  const clean = value => [...String(value).replace(/\s/g, ' ')]
+    .filter(char => drawable.has(char.codePointAt(0))).join('');
+  const right = PAGE.width - PAGE.margin;
+  const width = right - PAGE.margin;
+  let page;
+  let y;
+
+  const newPage = () => {
+    page = pdf.addPage([PAGE.width, PAGE.height]);
+    page.drawRectangle({ x: 0, y: 0, width: PAGE.width, height: PAGE.height, color: CANVAS });
+    y = PAGE.height - PAGE.margin;
+  };
+  const text = (value, { x = PAGE.margin, size = 11, font = sans, color = INK, maxWidth = width } = {}) => {
+    const lines = [];
+    for (const word of clean(value).split(' ')) {
+      const joined = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+      if (lines.length && font.widthOfTextAtSize(joined, size) <= maxWidth) lines[lines.length - 1] = joined;
+      else lines.push(word);
+    }
+    lines.forEach((line, i) => page.drawText(line, { x, y: y - size - i * size * 1.4, size, font, color }));
+    return lines.length * size * 1.4;
+  };
+  const rule = (x = PAGE.margin, end = right) =>
+    page.drawLine({ start: { x, y }, end: { x: end, y }, thickness: 0.75, color: RULE });
+
+  newPage();
+  pdf.setTitle(clean(`${copy.title} — ${name}`));
+  y -= text('seatable.', { size: 15, font: serif }) + 4;
+  y -= text(copy.title, { size: 26, font: serif }) + 2;
+  y -= text(`${name} · ${period}`, { color: MUTED }) + 12;
+  rule();
+  y -= 20;
+
+  const column = (width - 20) / 2;
+  for (let i = 0; i < metrics.length; i += 2) {
+    const heights = metrics.slice(i, i + 2).map(([label, value], side) => {
+      const x = PAGE.margin + side * (column + 20);
+      const top = y;
+      rule(x, x + column);
+      y -= 9;
+      y -= text(label, { x, size: 10, color: MUTED, maxWidth: column }) + 2;
+      y -= text(value, { x, size: 21, font: serif, maxWidth: column });
+      const used = top - y;
+      y = top;
+      return used;
+    });
+    y -= Math.max(...heights) + 12;
+  }
+  y -= text(copy.note, { color: MUTED, size: 10 }) + 6;
+  if (empty) y -= text(copy.empty) + 6;
+  y -= 14;
+
+  const tableHead = () => {
+    text(copy.day, { size: 9, color: MUTED });
+    text(copy.count, { x: PAGE.margin + column, size: 9, color: MUTED });
+    y -= 18;
+    rule();
+  };
+  tableHead();
+  for (const [day, count] of days) {
+    if (y < PAGE.margin + 50) { newPage(); tableHead(); }
+    y -= 5;
+    text(day, { size: 10 });
+    text(count, { x: PAGE.margin + column, size: 10 });
+    y -= 17;
+    rule();
+  }
+  y -= 12;
+  text(`${copy.generated} ${generated} · seatable.one`, { size: 9, color: MUTED });
+  return Buffer.from(await pdf.save());
 }
 
 async function generateWeeklyReportPDF(restaurantId, language = 'pt-BR', range) {
-  const url = rendererUrl();
-  const html = await generateWeeklyReportHTML(restaurantId, language, range);
-  const formData = new FormData();
-  formData.append('files', new Blob([html], { type: 'text/html' }), 'index.html');
-  const response = await fetch(url, {
-    method: 'POST', body: formData, signal: AbortSignal.timeout(25_000),
-  });
-  if (!response.ok) throw new Error(`PDF renderer failed (${response.status})`);
-  return response.arrayBuffer();
+  return drawReport(await buildReport(restaurantId, language, range));
 }
 
 async function uploadReportToStorage(buffer, restaurantId, range = {}) {
@@ -193,15 +262,36 @@ async function sendWeeklyReportViaWhatsApp(restaurantId, phone, language = 'pt-B
     if (sendOptions.beforeSend) await sendOptions.beforeSend();
     const result = await sendWhatsAppDocumentMessage(phone, url, `${copy.caption} — ${label}`, 'seatable-report.pdf', sendOptions);
     if (!result?.success) return { success: false, error: result?.error || 'WhatsApp delivery failed',
-      definitiveFailure: result?.definitiveFailure === true };
-    return { success: true, url };
+      code: result?.code, definitiveFailure: result?.definitiveFailure === true };
+    return { success: true, url, messageId: result.messageId };
   } catch (error) {
     logger.error('Report WhatsApp delivery failed', { restaurantId, error: error.message });
     return { success: false, error: error.message };
   }
 }
 
+/**
+ * Report we start ourselves (cron, dashboard button). The manager may not have
+ * written in 24 h, so it follows the delivery ladder: document, then the text
+ * through the approved template, then e-mail.
+ */
+async function deliverWeeklyReport(restaurantId, phone, language = 'pt-BR', range) {
+  let body;
+  try {
+    body = reportText(await buildReport(restaurantId, language, range));
+  } catch (error) {
+    logger.error('Report could not be built', { restaurantId, error: error.message });
+    return { success: false, emailed: false, error: error.message };
+  }
+  return deliverToManager({
+    restaurantId,
+    kind: 'weekly_report',
+    body,
+    send: options => sendWeeklyReportViaWhatsApp(restaurantId, phone, language, range, options),
+  });
+}
+
 module.exports = {
-  resolveReportRange, generateWeeklyReportHTML, generateWeeklyReportPDF,
-  uploadReportToStorage, sendWeeklyReportViaWhatsApp,
+  resolveReportRange, buildReport, reportText, drawReport, generateWeeklyReportPDF,
+  uploadReportToStorage, sendWeeklyReportViaWhatsApp, deliverWeeklyReport,
 };

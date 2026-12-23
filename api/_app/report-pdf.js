@@ -19,7 +19,7 @@ const {
   resolveReportRange,
   generateWeeklyReportPDF,
   uploadReportToStorage,
-  sendWeeklyReportViaWhatsApp,
+  deliverWeeklyReport,
 } = require('./_services/pdfReportService');
 
 const logger = createSecureLogger('ReportPdf');
@@ -57,17 +57,6 @@ module.exports = async (req, res) => {
     return res.status(405).json({ success: false, error: 'POST required' });
   }
 
-  let rendererReady = false;
-  try {
-    const renderer = new URL(process.env.GOTENBERG_URL);
-    rendererReady = renderer.protocol === 'https:' && renderer.hostname !== 'demo.gotenberg.dev';
-  } catch {
-    // Missing or malformed configuration is never an invitation to use a public demo.
-  }
-  if (action !== 'status' && !rendererReady) {
-    return res.status(503).json({ success: false, error: 'PDF renderer unavailable' });
-  }
-
   try {
     // Fetch language preference from restaurant_config
     const { data: config, error: configError } = await supabaseAdmin
@@ -84,8 +73,8 @@ module.exports = async (req, res) => {
       const phoneReady = Boolean(config.manager_phone && config.manager_whatsapp_verified === true);
       return res.status(200).json({
         success: true,
-        available: rendererReady && phoneReady,
-        reason: !rendererReady ? 'renderer_unavailable' : phoneReady ? null : 'phone_unverified',
+        available: phoneReady,
+        reason: phoneReady ? null : 'phone_unverified',
       });
     }
 
@@ -123,7 +112,7 @@ module.exports = async (req, res) => {
 
       logger.info('PDF send_whatsapp request', { restaurantId });
 
-      const result = await sendWeeklyReportViaWhatsApp(restaurantId, phone, language, rangeInput);
+      const result = await deliverWeeklyReport(restaurantId, phone, language, rangeInput);
 
       if (!result.success) {
         return res.status(500).json({ success: false, error: result.error });

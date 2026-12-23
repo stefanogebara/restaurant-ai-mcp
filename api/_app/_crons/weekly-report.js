@@ -10,7 +10,7 @@
 
 const { supabaseAdmin } = require('../_lib/supabase');
 const { logCronRun } = require('../_lib/cron-tracker');
-const { sendWeeklyReportViaWhatsApp } = require('../_services/pdfReportService');
+const { deliverWeeklyReport } = require('../_services/pdfReportService');
 const { createSecureLogger } = require('../_lib/secure-logger');
 
 const logger = createSecureLogger('WeeklyReportCron');
@@ -54,9 +54,9 @@ module.exports = async (req, res) => {
     for (const config of eligible) {
       try {
         const language = config.agent_language || 'pt-BR';
-        const result = await sendWeeklyReportViaWhatsApp(config.id, config.manager_phone, language);
+        const result = await deliverWeeklyReport(config.id, config.manager_phone, language);
 
-        if (result.success) {
+        if (result.success || result.emailed) {
           sent++;
           logger.info(`Weekly report sent: ${config.restaurant_name}`);
         } else {

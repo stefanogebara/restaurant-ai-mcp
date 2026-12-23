@@ -474,6 +474,7 @@ async function sendWhatsAppDocumentMessage(to, documentUrl, caption = '', filena
           filename,
           ...(caption ? { caption } : {}),
         },
+        ...(options.callbackData ? { biz_opaque_callback_data: options.callbackData } : {}),
       }),
     });
 
@@ -481,7 +482,7 @@ async function sendWhatsAppDocumentMessage(to, documentUrl, caption = '', filena
 
     if (!response.ok) {
       logger.error('WhatsApp document send error:', { status: response.status, data: JSON.stringify(data) });
-      return { success: false, error: data.error?.message || 'Failed to send document',
+      return { success: false, error: data.error?.message || 'Failed to send document', code: data.error?.code,
         definitiveFailure: response.status >= 400 && response.status < 500 };
     }
 

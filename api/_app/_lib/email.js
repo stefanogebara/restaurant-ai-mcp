@@ -827,19 +827,19 @@ async function sendProspectProposalEmail({ to, subject, html, text, replyTo, fro
 
 const MANAGER_FALLBACK_STRINGS = {
   pt: {
-    kinds: { morning: 'Seu briefing da manhã', end_of_day: 'Seu resumo do dia', analytics: 'Seu relatório de análises' },
+    kinds: { morning: 'Seu briefing da manhã', end_of_day: 'Seu resumo do dia', analytics: 'Seu relatório de análises', weekly_report: 'Seu relatório da semana' },
     other: 'Aviso do seu restaurante',
     windowClosed: 'O WhatsApp não entregou esta mensagem porque faz mais de 24 horas que você não escreve para a Seatable. Para receber a próxima por lá, responda a qualquer mensagem nossa no WhatsApp.',
     failed: 'O WhatsApp não entregou esta mensagem, então enviamos por aqui.',
   },
   es: {
-    kinds: { morning: 'Tu informe de la mañana', end_of_day: 'Tu resumen del día', analytics: 'Tu informe de analíticas' },
+    kinds: { morning: 'Tu informe de la mañana', end_of_day: 'Tu resumen del día', analytics: 'Tu informe de analíticas', weekly_report: 'Tu informe de la semana' },
     other: 'Aviso de tu restaurante',
     windowClosed: 'WhatsApp no entregó este mensaje porque hace más de 24 horas que no escribes a Seatable. Para recibir el próximo por ahí, responde a cualquier mensaje nuestro en WhatsApp.',
     failed: 'WhatsApp no entregó este mensaje, así que te lo enviamos por aquí.',
   },
   en: {
-    kinds: { morning: 'Your morning briefing', end_of_day: 'Your end-of-day summary', analytics: 'Your analytics report' },
+    kinds: { morning: 'Your morning briefing', end_of_day: 'Your end-of-day summary', analytics: 'Your analytics report', weekly_report: 'Your weekly report' },
     other: 'Alert from your restaurant',
     windowClosed: 'WhatsApp did not deliver this message because you have not written to Seatable in the last 24 hours. To get the next one there, reply to any of our WhatsApp messages.',
     failed: 'WhatsApp did not deliver this message, so we are sending it here.',

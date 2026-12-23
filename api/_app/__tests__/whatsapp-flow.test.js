@@ -207,11 +207,10 @@ jest.mock('../_services/campaignService', () => ({
   handleOptOut: jest.fn().mockResolvedValue(true),
 }));
 
-// Mock PDF report service so RELATORIO tests don't hit Gotenberg
+// Mock PDF report service so RELATORIO tests don't build a real report
 jest.mock('../_services/pdfReportService', () => ({
   sendWeeklyReportViaWhatsApp: jest.fn().mockResolvedValue({ success: true, url: 'https://example.com/report.pdf' }),
   generateWeeklyReportPDF: jest.fn().mockResolvedValue(Buffer.from('%PDF-1.4 mock')),
-  generateWeeklyReportHTML: jest.fn().mockResolvedValue('<html>mock</html>'),
   uploadReportToStorage: jest.fn().mockResolvedValue('https://example.com/signed-url'),
 }));
 
