@@ -163,3 +163,13 @@ describe('DemoWhatsAppSim — demo de preset (sem linha no banco)', () => {
     expect(body).not.toHaveProperty('message_id');
   });
 });
+
+describe('DemoWhatsAppSim — moldura', () => {
+  it('a conversa vem dentro do telefone; na prévia (compact) vem sem moldura', () => {
+    const cheio = render(<DemoWhatsAppSim restaurantName="Cantina" lang="pt-BR" />);
+    expect(cheio.queryByTestId('whatsapp-phone')).not.toBeNull();
+    cheio.unmount();
+    const compacto = render(<DemoWhatsAppSim restaurantName="Cantina" lang="pt-BR" compact />);
+    expect(compacto.queryByTestId('whatsapp-phone')).toBeNull();
+  });
+});

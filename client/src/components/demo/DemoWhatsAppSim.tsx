@@ -241,125 +241,172 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
     }
   };
 
+  // A hora na barra do telefone: a de quando a conversa abriu.
+  const [horaDoTelefone] = useState(() => agora());
+
   // Chips somem depois da primeira mensagem do "cliente".
   const mostrarChips = !messages.some((m) => m.role === 'customer');
 
+  const inicial = (restaurantName.trim()[0] || 'R').toUpperCase();
+
+  const header = (
+    <div className="flex items-center gap-2.5 bg-[#F6F5F3] px-3 pt-1.5 pb-2.5 border-b border-black/10 shrink-0">
+      <svg width="10" height="18" viewBox="0 0 10 18" fill="none" aria-hidden="true" className="text-[#007AFF] shrink-0">
+        <path d="M8.500 1.500L1.500 9l7 7.500" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <div className="w-8 h-8 rounded-full bg-deep-charcoal text-white flex items-center justify-center font-serif text-[15px] shrink-0">
+        {inicial}
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-[13.5px] font-semibold text-[#111] leading-tight truncate">{restaurantName}</div>
+        <div className="text-[11px] text-muted-stone leading-tight">{isTyping ? t.typing : t.subtitle}</div>
+      </div>
+      <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+    </div>
+  );
+
+  const thread = (
+    <div
+      ref={scrollRef}
+      className={`bg-[#EFE7DE] overflow-y-auto px-2.5 py-3 space-y-1.5 ${
+        compact ? 'min-h-0 max-h-[420px]' : 'flex-1 min-h-0'
+      }`}
+    >
+      <AnimatePresence mode="popLayout">
+        {messages.map((msg, i) => (
+          <motion.div
+            key={i}
+            initial={{ opacity: 0, y: 10, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.25 }}
+            className={`flex ${msg.role === 'customer' ? 'justify-end' : 'justify-center'} ${msg.role === 'ai' ? '!justify-start' : ''}`}
+          >
+            {msg.role === 'system' ? (
+              <div className="bg-[#FFF3CD] text-[#664D03] text-[12px] px-3 py-1.5 rounded-2xl shadow-sm text-center">
+                {msg.text}
+              </div>
+            ) : (
+              <div
+                className={`max-w-[82%] px-2.5 py-1.5 rounded-[14px] text-[13px] leading-snug whitespace-pre-line shadow-[0_1px_0.5px_rgba(0,0,0,0.1)] ${
+                  msg.role === 'customer'
+                    ? 'bg-[#D9FDD3] text-[#111] rounded-tr-[4px]'
+                    : 'bg-white text-[#111] rounded-tl-[4px]'
+                }`}
+              >
+                {msg.text}
+                {msg.notice && (
+                  <div className="mt-1 text-[11px] leading-snug text-muted-stone">{msg.notice}</div>
+                )}
+                <div className={`text-[10px] mt-0.5 text-right ${msg.role === 'customer' ? 'text-[#6B7C6B]' : 'text-muted-stone'}`}>
+                  {msg.at}
+                </div>
+              </div>
+            )}
+          </motion.div>
+        ))}
+      </AnimatePresence>
+
+      {/* Typing indicator */}
+      {isTyping && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-start">
+          <div className="bg-white rounded-[14px] rounded-tl-[4px] px-3.5 py-2.5 shadow-sm">
+            <div className="flex gap-1">
+              {[0, 1, 2].map((i) => (
+                <motion.span
+                  key={i}
+                  animate={{ opacity: [0.3, 1, 0.3] }}
+                  transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
+                  className="w-1.5 h-1.5 rounded-full bg-warm-stone"
+                />
+              ))}
+            </div>
+          </div>
+        </motion.div>
+      )}
+
+      {/* Sugestões de primeira mensagem */}
+      {mostrarChips && !isTyping && (
+        <div className={`flex flex-wrap gap-1.5 justify-end pt-2 ${compact ? 'ml-auto max-w-[420px]' : ''}`}>
+          {t.chips.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => send(chip)}
+              className="bg-white hover:bg-[#F6F5F3] text-[#0B6E4F] text-[12px] font-medium px-3 py-1.5 rounded-full border border-black/10 shadow-sm transition-colors"
+            >
+              {chip}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  const composer = (
+    <div className={`bg-[#F6F5F3] px-2.5 pt-2 border-t border-black/10 shrink-0 ${compact ? 'pb-2.5' : 'pb-2.5 sm:pb-5'}`}>
+      <form
+        onSubmit={(e) => { e.preventDefault(); send(input); }}
+        className="flex items-center gap-2"
+      >
+        <input
+          ref={inputRef}
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={t.placeholder}
+          aria-label={t.placeholder}
+          maxLength={500}
+          className="flex-1 min-w-0 bg-white rounded-full px-3.5 h-9 text-[13px] outline-none border border-black/10 focus:border-[#1DAA61]"
+        />
+        <button
+          type="submit"
+          disabled={!input.trim() || isTyping}
+          aria-label="Enviar"
+          className="w-9 h-9 shrink-0 rounded-full bg-[#1DAA61] text-white flex items-center justify-center disabled:opacity-40 transition-[opacity,transform] active:scale-95"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+          </svg>
+        </button>
+      </form>
+      <div className="text-[10px] leading-tight text-muted-stone text-center mt-1.5">{t.live}</div>
+    </div>
+  );
+
   return (
     <div className="max-w-md mx-auto">
-      {/* Header */}
-      <div className="flex items-center gap-3 bg-[#075E54] text-white rounded-t-xl px-4 py-3">
-        <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center text-sm font-bold">
-          IA
+      {compact ? (
+        // Prévia: a conversa acompanha a coluna, sem moldura de telefone.
+        <div aria-label={t.title} className="rounded-2xl overflow-hidden border border-black/10 shadow-sm flex flex-col">
+          {header}
+          {thread}
+          {composer}
         </div>
-        <div className="flex-1">
-          <div className="text-sm font-semibold">{t.title}</div>
-          <div className="text-[10px] text-white/70">{isTyping ? t.typing : t.subtitle}</div>
-        </div>
-        <div className="w-2 h-2 rounded-full bg-emerald-400" />
-      </div>
-
-      {/* Chat area */}
-      <div
-        ref={scrollRef}
-        className={`bg-[#ECE5DD] ${compact ? 'min-h-0' : 'min-h-[360px]'} max-h-[420px] overflow-y-auto px-3 py-4 space-y-2`}
-      >
-        <AnimatePresence mode="popLayout">
-          {messages.map((msg, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 10, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.25 }}
-              className={`flex ${msg.role === 'customer' ? 'justify-end' : 'justify-center'} ${msg.role === 'ai' ? '!justify-start' : ''}`}
-            >
-              {msg.role === 'system' ? (
-                <div className="bg-[#FFF3CD] text-[#664D03] text-[12px] px-3 py-1.5 rounded-full shadow-sm">
-                  ⚠️ {msg.text}
-                </div>
-              ) : (
-                <div
-                  className={`max-w-[80%] px-3 py-2 rounded-lg text-[13px] leading-relaxed whitespace-pre-line ${
-                    msg.role === 'customer'
-                      ? 'bg-[#DCF8C6] text-[#111] rounded-tr-none'
-                      : 'bg-white text-[#111] rounded-tl-none'
-                  }`}
-                >
-                  {msg.text}
-                  {msg.notice && (
-                    <div className="mt-1 text-[11px] leading-snug text-muted-stone">{msg.notice}</div>
-                  )}
-                  <div className={`text-[10px] mt-1 text-right ${msg.role === 'customer' ? 'text-[#6B7C6B]' : 'text-muted-stone'}`}>
-                    {msg.at}
-                  </div>
-                </div>
-              )}
-            </motion.div>
-          ))}
-        </AnimatePresence>
-
-        {/* Typing indicator */}
-        {isTyping && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex justify-start">
-            <div className="bg-white rounded-lg rounded-tl-none px-4 py-2.5 shadow-sm">
-              <div className="flex gap-1">
-                {[0, 1, 2].map((i) => (
-                  <motion.span
-                    key={i}
-                    animate={{ opacity: [0.3, 1, 0.3] }}
-                    transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
-                    className="w-1.5 h-1.5 rounded-full bg-[#075E54]/50"
-                  />
-                ))}
-              </div>
-            </div>
-          </motion.div>
-        )}
-
-        {/* Sugestões de primeira mensagem */}
-        {mostrarChips && !isTyping && (
-          <div className={`flex flex-wrap gap-2 justify-end pt-2 ${compact ? 'ml-auto max-w-[420px]' : ''}`}>
-            {t.chips.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                onClick={() => send(chip)}
-                className="bg-white/90 hover:bg-white text-[#075E54] text-[12px] font-medium px-3 py-1.5 rounded-full border border-[#075E54]/20 shadow-sm transition-colors"
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Input bar */}
-      <div className="bg-[#F0F0F0] rounded-b-xl px-3 py-2.5 border-t border-[#D6D3D1]">
-        <form
-          onSubmit={(e) => { e.preventDefault(); send(input); }}
-          className="flex items-center gap-2"
+      ) : (
+        // Um iPhone: a altura segue a tela, para caber inteiro num notebook.
+        // Abaixo de `sm` a moldura some: telefone dentro de telefone rouba
+        // largura da conversa e não acrescenta nada.
+        <div
+          aria-label={t.title}
+          data-testid="whatsapp-phone"
+          className="relative mx-auto w-full sm:w-[330px] h-[clamp(440px,calc(100svh-250px),620px)] sm:h-[clamp(500px,calc(100svh-270px),660px)] rounded-[22px] sm:rounded-[46px] sm:bg-[#111] sm:p-[9px] sm:shadow-[0_0_0_1.5px_#3A3A3C,0_0_0_3px_#1C1C1E,0_30px_60px_rgba(28,25,23,0.28),0_8px_18px_rgba(28,25,23,0.18)]"
         >
-          <input
-            ref={inputRef}
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={t.placeholder}
-            maxLength={500}
-            className="flex-1 bg-white rounded-full px-4 py-2 text-[13px] outline-none border border-transparent focus:border-[#075E54]/30"
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || isTyping}
-            aria-label="Enviar"
-            className="w-9 h-9 rounded-full bg-[#075E54] text-white flex items-center justify-center disabled:opacity-40 transition-opacity"
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
-            </svg>
-          </button>
-        </form>
-        <div className="text-[10px] text-muted-stone text-center mt-1.5">{t.live}</div>
-      </div>
+          <span aria-hidden="true" className="hidden sm:block absolute -right-[4px] top-[26%] w-[3px] h-[11%] rounded-sm bg-[#2C2C2E]" />
+          <span aria-hidden="true" className="hidden sm:block absolute -left-[4px] top-[22%] w-[3px] h-[7%] rounded-sm bg-[#2C2C2E]" />
+          <span aria-hidden="true" className="hidden sm:block absolute -left-[4px] top-[32%] w-[3px] h-[7%] rounded-sm bg-[#2C2C2E]" />
+          <div className="relative h-full rounded-[22px] sm:rounded-[38px] border border-deep-charcoal/10 sm:border-0 overflow-hidden bg-[#EFE7DE] flex flex-col">
+            <span aria-hidden="true" className="hidden sm:block absolute top-[9px] left-1/2 -translate-x-1/2 w-[92px] h-[24px] rounded-full bg-black z-10" />
+            <div aria-hidden="true" className="hidden sm:flex h-[42px] shrink-0 bg-[#F6F5F3] items-end justify-between px-7 pb-1 text-[12px] font-semibold text-[#111]">
+              <span>{horaDoTelefone}</span>
+              <span>5G</span>
+            </div>
+            {header}
+            {thread}
+            {composer}
+            <span aria-hidden="true" className="hidden sm:block absolute bottom-[6px] left-1/2 -translate-x-1/2 w-[34%] h-[4px] rounded-full bg-[#111]/85" />
+          </div>
+        </div>
+      )}
 
       {/* Logo abaixo da conversa: o chat prova a IA na TELA; isto põe o produto
           no telefone do dono, que é o argumento que fecha. */}
