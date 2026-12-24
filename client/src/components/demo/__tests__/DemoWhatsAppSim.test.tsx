@@ -9,7 +9,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import DemoWhatsAppSim from '../DemoWhatsAppSim';
 
-vi.mock('../TestarNoMeuWhatsApp', () => ({ default: () => null }));
+vi.mock('../TestarNoMeuWhatsApp', () => ({ default: () => <div data-testid="cartao-meu-whatsapp" /> }));
 
 const BOOKING = {
   reservation_id: 'R-123',
@@ -181,5 +181,13 @@ describe('DemoWhatsAppSim — moldura', () => {
     cheio.unmount();
     const compacto = render(<DemoWhatsAppSim restaurantName="Cantina" lang="pt-BR" compact />);
     expect(compacto.queryByTestId('whatsapp-phone')).toBeNull();
+  });
+
+  it('no demo o telefone fica sozinho; o cartão "no meu WhatsApp" só aparece na prévia', () => {
+    const cheio = render(<DemoWhatsAppSim restaurantName="Cantina" lang="pt-BR" demoToken="tok-1" />);
+    expect(cheio.queryByTestId('cartao-meu-whatsapp')).toBeNull();
+    cheio.unmount();
+    const compacto = render(<DemoWhatsAppSim restaurantName="Cantina" lang="pt-BR" demoToken="tok-1" compact />);
+    expect(compacto.queryByTestId('cartao-meu-whatsapp')).not.toBeNull();
   });
 });

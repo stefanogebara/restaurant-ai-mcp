@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ConversaPrimeiro from '../ConversaPrimeiro';
 import type { DemoChatBooking } from '../DemoWhatsAppSim';
 import type { DemoStrings } from '../../../hooks/useDemoLocale';
@@ -99,7 +99,9 @@ describe('ConversaPrimeiro', () => {
     expect(await screen.findByText(/Reserva confirmada/)).toBeInTheDocument();
     // O botão nasce abaixo do telefone: ele rola para a tela, sem roubar o foco.
     const cta = await screen.findByRole('button', { name: t.convBookedCta });
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }));
+    // A rolagem espera o bloco assentar; a folga (scroll-mb) mantém o botão inteiro.
+    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' })), { timeout: 2000 });
+    expect(cta.className).toContain('scroll-mb-8');
     expect(cta).not.toHaveFocus();
     fireEvent.click(cta);
     expect(onDone).toHaveBeenCalledWith(BOOKING);
