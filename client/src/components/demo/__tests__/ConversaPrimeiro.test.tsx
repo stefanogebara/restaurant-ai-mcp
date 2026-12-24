@@ -97,10 +97,10 @@ describe('ConversaPrimeiro', () => {
     // findBy*: o AnimatePresence (mode="wait") só monta o bloco de payoff
     // depois da animação de saída do link de pular.
     expect(await screen.findByText(/Reserva confirmada/)).toBeInTheDocument();
-    // O botão nasce abaixo do telefone: ele vem para a tela e recebe o foco.
+    // O botão nasce abaixo do telefone: ele rola para a tela, sem roubar o foco.
     const cta = await screen.findByRole('button', { name: t.convBookedCta });
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
-    expect(cta).toHaveFocus();
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }));
+    expect(cta).not.toHaveFocus();
     fireEvent.click(cta);
     expect(onDone).toHaveBeenCalledWith(BOOKING);
   });

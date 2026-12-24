@@ -75,12 +75,13 @@ describe('DemoWhatsAppSim — demo com token', () => {
   });
 
   it('o negrito do WhatsApp aparece em negrito, sem asteriscos na bolha', async () => {
-    fetchMock.mockImplementation(() => jsonResponse(200, { reply: 'Tudo certo!\n*Confirmação: RES-1*\nAté sábado', booking: null, test_mode_notice: null }));
+    fetchMock.mockImplementation(() => jsonResponse(200, { reply: 'Tudo certo!\n*Confirmação: RES-1*\nAté **sábado**', booking: null, test_mode_notice: null }));
     render(<DemoWhatsAppSim restaurantName="Cantina" lang="pt-BR" restaurantId="r1" demoToken="tok-1" />);
     type('confirma');
     const forte = await screen.findByText('Confirmação: RES-1');
     expect(forte.tagName).toBe('STRONG');
     expect(forte.parentElement!.textContent).not.toContain('*');
+    expect(screen.getByText('sábado').tagName).toBe('STRONG');
   });
 
   it('mostra test_mode_notice como uma linha de texto sob a resposta, nunca como HTML', async () => {

@@ -51,13 +51,14 @@ export default function ConversaPrimeiro({
   }, [booking, onDone]);
 
   // A reserva fechou: o botão que leva ao painel nasce abaixo do telefone, e
-  // numa tela de notebook ficava fora da vista. Ele vem para a tela e recebe o foco.
+  // numa tela de notebook ficava fora da vista. Ele rola para a tela, o mínimo
+  // necessário, para a confirmação que o dono está lendo não sair de cena. O
+  // foco fica onde estava: quem segue digitando não fecha a conversa sem querer.
   const verNoPainel = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!booking) return;
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    verNoPainel.current?.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'center' });
-    verNoPainel.current?.focus({ preventScroll: true });
+    verNoPainel.current?.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'nearest' });
   }, [booking]);
 
   return (

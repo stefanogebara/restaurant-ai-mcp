@@ -113,9 +113,10 @@ const labels = {
 const agora = () =>
   new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
-/** O negrito do WhatsApp (`*texto*`) vira negrito na bolha, como no aplicativo. */
+/** O negrito do WhatsApp (`*texto*`) vira negrito na bolha, como no aplicativo.
+ *  Aceita também `**texto**`: o chat antigo (/api/demo-chat) não passa pelo motor. */
 function comNegrito(text: string): ReactNode {
-  const partes = text.split(/\*([^*\n]+)\*/g);
+  const partes = text.split(/\*{1,2}([^*\n]+)\*{1,2}/g);
   if (partes.length === 1) return text;
   return partes.map((parte, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold">{parte}</strong> : parte));
 }
