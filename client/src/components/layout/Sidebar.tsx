@@ -102,8 +102,7 @@ export default function Sidebar() {
       <aside
         id="dashboard-sidebar"
         className={`
-          app-sidebar fixed top-0 left-0 h-full z-40 bg-warm-white lg:overflow-hidden
-          lg:bg-white/60 lg:backdrop-blur-xl
+          app-sidebar fixed top-0 left-0 h-full z-40 bg-white lg:overflow-hidden
           border-r border-deep-charcoal/[0.08]
           transition-[transform,width] duration-300 ease-in-out
           ${isCollapsed ? 'w-20' : 'w-[244px]'}
@@ -347,7 +346,7 @@ export default function Sidebar() {
 
       {/* Mobile Bottom Navigation Bar */}
       <nav
-        className="app-sidebar lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-warm-white/95 backdrop-blur-xl border-t border-deep-charcoal/[0.08] safe-area-bottom"
+        className="app-sidebar lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-deep-charcoal/[0.08] safe-area-bottom"
         aria-label="Mobile navigation"
       >
         <div className="flex items-center justify-around px-2 py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">

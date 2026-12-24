@@ -127,8 +127,7 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
   const sidebar = (
     <aside
       className={`
-        app-sidebar fixed top-0 left-0 h-full z-40 bg-warm-white lg:overflow-hidden
-        lg:bg-white/60 lg:backdrop-blur-xl
+        app-sidebar fixed top-0 left-0 h-full z-40 bg-white lg:overflow-hidden
         border-r border-deep-charcoal/[0.08]
         transition-all duration-300 ease-in-out
         ${collapsed ? 'w-20' : 'w-[244px]'}
