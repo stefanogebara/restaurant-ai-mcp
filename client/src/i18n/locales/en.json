@@ -1583,6 +1583,18 @@
     }
   },
   "settings": {
+    "coverPhotoInvalidType": "Choose an image (JPEG, PNG or WebP).",
+    "coverPhotoSaved": "Photo saved. It now shows on your booking page.",
+    "coverPhotoFailed": "The photo could not be updated.",
+    "coverPhotoRemoved": "Photo removed.",
+    "coverPhotoPreviewAlt": "Current cover photo",
+    "coverPhotoTitle": "Cover photo for your booking page",
+    "coverPhotoHint": "It shows at the top of your public booking page. Use a photo of the dining room or your best dish. JPEG, PNG or WebP; we resize it for you.",
+    "coverPhotoUploading": "Uploading…",
+    "coverPhotoReplace": "Change photo",
+    "coverPhotoUpload": "Upload photo",
+    "coverPhotoRemoving": "Removing…",
+    "coverPhotoRemove": "Remove",
     "title": "Settings",
     "tab": {
       "setup": "Setup & status",
@@ -2028,6 +2040,7 @@
     "faleConosco": "Talk to us"
   },
   "team": {
+    "emptyHint": "Invite your hosts, managers and servers to manage bookings as a team. Each member gets dashboard access with the permissions of the role you choose.",
     "title": "Team",
     "subtitle": "Manage who has access to your restaurant dashboard.",
     "inviteTitle": "Invite team member",

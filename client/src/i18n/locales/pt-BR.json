@@ -1584,6 +1584,18 @@
     }
   },
   "settings": {
+    "coverPhotoInvalidType": "Escolha uma imagem (JPEG, PNG ou WebP).",
+    "coverPhotoSaved": "Foto salva! Ela já aparece na sua página de reservas.",
+    "coverPhotoFailed": "Não foi possível atualizar a foto.",
+    "coverPhotoRemoved": "Foto removida.",
+    "coverPhotoPreviewAlt": "Foto de capa atual",
+    "coverPhotoTitle": "Foto de capa da página de reservas",
+    "coverPhotoHint": "Aparece no topo da sua página pública de reservas. Use uma foto do salão ou do prato mais bonito. JPEG, PNG ou WebP; ela é redimensionada automaticamente.",
+    "coverPhotoUploading": "Enviando…",
+    "coverPhotoReplace": "Trocar foto",
+    "coverPhotoUpload": "Enviar foto",
+    "coverPhotoRemoving": "Removendo…",
+    "coverPhotoRemove": "Remover",
     "title": "Configurações",
     "tab": {
       "setup": "Configuração e status",
@@ -2034,6 +2046,7 @@
     "faleConosco": "Fale conosco"
   },
   "team": {
+    "emptyHint": "Convide seus anfitriões, gerentes e garçons para gerenciar reservas em equipe. Cada membro recebe acesso ao painel com as permissões do papel escolhido.",
     "title": "Equipe",
     "subtitle": "Gerencie quem tem acesso ao painel do seu restaurante.",
     "inviteTitle": "Convidar membro da equipe",
