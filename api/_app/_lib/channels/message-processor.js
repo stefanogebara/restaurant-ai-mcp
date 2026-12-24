@@ -34,6 +34,7 @@ const { randomUUID } = require('node:crypto');
 const { lerNota } = require('../rating-reply');
 const { verifyTestPhoneOnReply } = require('../test-mode');
 const { confirmKeepOnReply } = require('../keep-proof');
+const { confirmManagerPhoneOnReply } = require('../manager-phone-proof');
 const { isDemoOver } = require('../demo-expiry');
 
 const logger = createSecureLogger('MessageProcessor');
@@ -82,6 +83,15 @@ const DEMO_OVER_REPLY = {
 };
 const inLanguage = (reply, language) => reply[String(language || 'pt').toLowerCase().slice(0, 2)] || reply.pt;
 const keepReply = (language) => inLanguage(KEEP_REPLY, language);
+
+const MANAGER_PHONE_REPLY = {
+  pt: 'Pronto, número confirmado. Os briefings, os alertas e o relatório semanal{casa} chegam aqui a partir de agora.',
+  es: 'Listo, número confirmado. Los informes diarios, las alertas y el informe semanal{casa} llegan aquí a partir de ahora.',
+  en: 'Done, number confirmed. Briefings, alerts and the weekly report{casa} arrive here from now on.',
+};
+const FOR_HOUSE = { pt: ' de', es: ' de', en: ' for' };
+const managerPhoneReply = ({ language, restaurantName }) => inLanguage(MANAGER_PHONE_REPLY, language)
+  .replace('{casa}', () => (restaurantName ? `${inLanguage(FOR_HOUSE, language)} ${restaurantName}` : ''));
 
 /**
  * The fixed answer to the first code of the demo page, in the test restaurant's language. A demo is
@@ -288,19 +298,23 @@ async function processMessage(adapter, msg, options = {}) {
   // code is never a keyword, so an opt-out is not affected. The saved answer
   // carries no restaurant, so a repeated delivery replays it from any conversation.
   // The confirmation is written before the answer is saved: a crash between the two loses the answer, not the confirmation.
+  // The owner's code for the phone that gets the briefings works the same way.
   if (VERIFYING_PROVIDERS.includes(providerName)) {
     const kept = await confirmKeepOnReply(from, text);
-    if (kept) {
+    const managerPhone = kept ? null : await confirmManagerPhoneOnReply(from, text);
+    if (kept || managerPhone) {
+      const [reply, purpose, name] = kept
+        ? [keepReply(kept.language), 'codigo_conta', 'keep']
+        : [managerPhoneReply(managerPhone), 'codigo_gerente', 'manager_phone'];
       try {
-        const sent = await enviarComGuarda(adapter, from, keepReply(kept.language),
-          'codigo_conta', receiverContext, sendAttempt);
+        const sent = await enviarComGuarda(adapter, from, reply, purpose, receiverContext, sendAttempt);
         return { handled: sent.entregue, retryable: !sent.entregue && !sent.uncertain,
-          skipped: sent.entregue ? 'keep_confirmed' : 'keep_reply_failed' };
+          skipped: sent.entregue ? `${name}_confirmed` : `${name}_reply_failed` };
       } catch (err) {
         // The code is spent and the page already shows the confirmation. A retry
         // would find no code and send the picker, so none is asked for.
-        logger.error(`[${providerName}] Keep answer could not be reserved:`, err.message);
-        return { handled: false, retryable: false, skipped: 'keep_reply_failed' };
+        logger.error(`[${providerName}] Code answer could not be reserved:`, err.message);
+        return { handled: false, retryable: false, skipped: `${name}_reply_failed` };
       }
     }
   }

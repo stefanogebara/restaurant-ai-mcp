@@ -3,6 +3,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ManagerNotificationsPanel from '../ManagerNotificationsPanel';
 
+// Tem hook e teste próprios
+vi.mock('../ManagerPhonePanel', () => ({ default: () => null }));
+
 // Mock hooks
 const mockMutate = vi.fn();
 
