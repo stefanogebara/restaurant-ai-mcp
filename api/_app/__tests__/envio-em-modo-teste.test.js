@@ -175,7 +175,6 @@ const ALLOW = {
   '_crons/analytics-briefing.js': 'site report to the owner who switched it on; never a guest',
   '_services/pdfReportService.js': 'report to the manager phone; report-pdf.js requires manager_whatsapp_verified and a logged-in owner',
   'manager-whatsapp.js': 'answers the verified manager who wrote in (lookup by manager_whatsapp_verified), not a guest path',
-  'manager-whatsapp-verify.js': 'verification code to the manager phone being verified',
   'team-members.js': 'invite sent by a logged-in owner to a staff member; no guest-reachable path',
   // --- internal transactional mail to the account owner
   'stripe-webhook.js': 'receipts and trial mail to the paying account owner, triggered by Stripe; a test restaurant has no subscription',

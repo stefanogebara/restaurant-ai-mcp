@@ -4,6 +4,7 @@ import { useManagerPreferences, useSaveManagerPreferences } from '../../hooks/us
 import type { NotificationPreferences } from '../../hooks/useManagerPreferences';
 import { useToast } from '../../contexts/ToastContext';
 import PhoneInput from '../common/PhoneInput';
+import ManagerPhonePanel from './ManagerPhonePanel';
 
 type BriefingChannel = 'text' | 'voice_note' | 'phone_call';
 
@@ -63,6 +64,8 @@ export default function ManagerNotificationsPanel() {
           {saveMutation.isPending ? t('common.loading') : t('common.save')}
         </button>
       </div>
+
+      <ManagerPhonePanel />
 
       {/* Briefing channel */}
       <div>

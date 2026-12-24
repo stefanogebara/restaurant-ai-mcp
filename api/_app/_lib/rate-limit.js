@@ -59,6 +59,13 @@ const RATE_LIMITS = {
     message: 'Too many verification code requests. Please wait 15 minutes before requesting again.',
   },
 
+  // "O código do dono já chegou?": a tela pergunta a cada 3 segundos, talvez em duas abas.
+  manager_phone_check: {
+    windowMs: 60 * 1000,
+    maxRequests: 60,
+    message: 'Too many checks. Please wait a moment.',
+  },
+
   // Demo restaurant creation
   'demo-create': {
     windowMs: 15 * 60 * 1000, // 15 minutes

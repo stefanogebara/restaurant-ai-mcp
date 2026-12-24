@@ -5,6 +5,8 @@ const mockVerify = jest.fn(async () => 'not_a_code');
 jest.mock('../_lib/test-mode', () => ({ verifyTestPhoneOnReply: (...a) => mockVerify(...a) }));
 const mockConfirm = jest.fn(async () => null);
 jest.mock('../_lib/keep-proof', () => ({ confirmKeepOnReply: (...a) => mockConfirm(...a) }));
+const mockManagerPhone = jest.fn(async () => null);
+jest.mock('../_lib/manager-phone-proof', () => ({ confirmManagerPhoneOnReply: (...a) => mockManagerPhone(...a) }));
 const mockDemoConfigLookup = jest.fn(async () => ({ data: {
   is_demo: true, demo_expires_at: new Date(Date.now() + 86400000).toISOString() }, error: null }));
 jest.mock('../_lib/supabase', () => ({ supabaseAdmin: { schema: () => ({
@@ -679,6 +681,24 @@ describe('verification is skipped when it must not count', () => {
     expect(result.skipped).toBe('invalid_receiver');
     expect(mockVerify).not.toHaveBeenCalled();
     expect(mockConfirm).not.toHaveBeenCalled();
+    expect(mockManagerPhone).not.toHaveBeenCalled();
+  });
+});
+
+describe('the code of the manager phone', () => {
+  test.each([
+    ['pt-BR', 'Pronto, número confirmado. Os briefings, os alertas e o relatório semanal de Casa $& chegam aqui a partir de agora.'],
+    ['es-ES', 'Listo, número confirmado. Los informes diarios, las alertas y el informe semanal de Casa $& llegan aquí a partir de ahora.'],
+    ['en', 'Done, number confirmed. Briefings, alerts and the weekly report for Casa $& arrive here from now on.'],
+  ])('answers in the language of the restaurant (%s), without the AI or a session', async (language, answer) => {
+    mockManagerPhone.mockResolvedValueOnce({ language, restaurantName: 'Casa $&' });
+    const channel = adapter();
+    const result = await processMessage(channel, { ...message('11111111111', `gerente-${language}`), text: '482913' });
+    expect(result).toMatchObject({ handled: true, skipped: 'manager_phone_confirmed' });
+    expect(mockManagerPhone).toHaveBeenCalledWith(from, '482913');
+    expect(channel.sendMessage.mock.calls.map(c => c[1])).toEqual([answer]);
+    expect(mockAI).not.toHaveBeenCalled();
+    expect(mockGetOrCreate).not.toHaveBeenCalled();
   });
 });
 

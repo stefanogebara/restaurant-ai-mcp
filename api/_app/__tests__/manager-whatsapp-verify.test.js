@@ -1,268 +1,182 @@
-// mockSupabaseAdmin must be declared with var so it is hoisted above jest.mock() calls
-// (jest.mock factories run before const/let declarations are initialized)
-var mockSupabaseAdmin = { from: jest.fn() };
+'use strict';
 
-const verify = require('../manager-whatsapp-verify');
+/**
+ * Troca do número do gerente. Uma tabela falsa que aplica os filtros fica sob
+ * as duas pontas reais: a rota que a tela chama e a mensagem do dono.
+ */
 
-jest.mock('../_lib/auth', () => ({ verifyJWT: jest.fn().mockReturnValue({ restaurant_id: 'rest-1' }) }));
-// whatsapp-sender.js lives in api/_lib/ (not api/_services/)
-jest.mock('../_lib/whatsapp-sender', () => ({ sendWhatsAppMessage: jest.fn().mockResolvedValue({ success: true }) }));
-jest.mock('../_lib/supabase', () => ({ supabaseAdmin: mockSupabaseAdmin }));
+const mockLogs = [];
+const mockLog = (...args) => { mockLogs.push(args); };
 jest.mock('../_lib/secure-logger', () => ({
-  createSecureLogger: () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }),
+  createSecureLogger: () => ({ info: mockLog, warn: mockLog, error: mockLog, debug: mockLog }),
 }));
-jest.mock('../_lib/rate-limit', () => ({
-  checkAndApplyRateLimit: jest.fn().mockResolvedValue(false), // false = not blocked
-  checkRateLimit: jest.fn().mockResolvedValue({ allowed: true, remaining: 2, limit: 3, resetSeconds: 900 }),
+jest.mock('../_lib/auth', () => ({ verifyJWT: jest.fn() }));
+jest.mock('../_lib/rate-limit', () => ({ checkRateLimit: jest.fn() }));
+
+const mockDb = { rows: [], writeError: null, beforeWrite: null };
+jest.mock('../_lib/supabase', () => ({
+  supabaseAdmin: { schema: () => ({ from: () => {
+    const filters = [];
+    let values = null;
+    const run = () => {
+      if (values && mockDb.beforeWrite) mockDb.beforeWrite();
+      if (values && mockDb.writeError) return { data: null, error: mockDb.writeError };
+      const found = mockDb.rows.filter(row => filters.every(matches => matches(row)));
+      if (values) found.forEach(row => Object.assign(row, values));
+      return { data: found.map(row => ({ ...row })), error: null };
+    };
+    const chain = {
+      select: () => chain,
+      update: next => { values = next; return chain; },
+      eq: (k, v) => { filters.push(row => row[k] === v); return chain; },
+      neq: (k, v) => { filters.push(row => row[k] !== v); return chain; },
+      in: (k, list) => { filters.push(row => list.includes(row[k])); return chain; },
+      like: (k, v) => { filters.push(row => String(row[k] ?? '').startsWith(v.slice(0, -1))); return chain; },
+      limit: () => chain,
+      single: async () => { const { data, error } = run(); return { data: data?.[0] ?? null, error }; },
+      then: (resolve, reject) => Promise.resolve().then(run).then(resolve, reject),
+    };
+    return chain;
+  } }) },
 }));
 
-function mockRes() {
-  const r = {};
-  r.status = jest.fn().mockReturnValue(r);
-  r.json = jest.fn().mockReturnValue(r);
-  r.setHeader = jest.fn();
-  return r;
+const { verifyJWT } = require('../_lib/auth');
+const { checkRateLimit } = require('../_lib/rate-limit');
+const handler = require('../manager-whatsapp-verify');
+const { confirmManagerPhoneOnReply } = require('../_lib/manager-phone-proof');
+
+const OLD = '+34600002963';
+const NEW = '+5511987654321';
+const row = (id = 'rest-1') => mockDb.rows.find(r => r.id === id);
+
+async function call(body, method = 'POST') {
+  const res = {
+    statusCode: 200, headers: {},
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = value; return this; },
+    setHeader(k, v) { this.headers[k] = v; },
+  };
+  await handler({ method, headers: { authorization: 'Bearer tok' }, body }, res);
+  return res;
 }
+const start = async (phone = NEW) => (await call({ action: 'start', phone })).body.pending.code;
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockSupabaseAdmin.schema = jest.fn().mockReturnValue(mockSupabaseAdmin);
+  mockLogs.length = 0;
+  verifyJWT.mockReset().mockReturnValue({ restaurant_id: 'rest-1' });
+  checkRateLimit.mockReset().mockResolvedValue({ allowed: true, limit: 3, remaining: 2, resetSeconds: 900 });
+  const empty = { manager_whatsapp_code: null, manager_whatsapp_code_expires_at: null, agent_language: 'pt-BR' };
+  Object.assign(mockDb, { writeError: null, beforeWrite: null, rows: [
+    { ...empty, id: 'rest-1', restaurant_name: 'Cantina', manager_phone: OLD, manager_whatsapp_verified: true },
+    { ...empty, id: 'rest-2', restaurant_name: 'Outro', manager_phone: null, manager_whatsapp_verified: false },
+  ] });
 });
 
-describe('action=send', () => {
-  it('saves code and sends WhatsApp message', async () => {
-    const updateEq = jest.fn().mockResolvedValue({ error: null });
-    const chain = { select: jest.fn(), update: jest.fn(), eq: jest.fn(), single: jest.fn() };
-    chain.update.mockReturnValue({ eq: updateEq });
-    mockSupabaseAdmin.from.mockReturnValue(chain);
-
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'send', phone: '+15551234567' } };
-    const res = mockRes();
-    await verify(req, res);
-
-    const { sendWhatsAppMessage } = require('../_lib/whatsapp-sender');
-    expect(sendWhatsAppMessage).toHaveBeenCalledWith('+15551234567', expect.stringContaining('verification code'));
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ sent: true }));
+describe('the screen', () => {
+  test('shows the current number masked, never whole', async () => {
+    const { body } = await call({ action: 'status' });
+    expect(body).toEqual({ phone_masked: '+34 •••• 2963', verified: true, pending: null });
   });
 
-  it('returns 502 when WhatsApp send fails', async () => {
-    const { sendWhatsAppMessage } = require('../_lib/whatsapp-sender');
-    sendWhatsAppMessage.mockResolvedValueOnce({ success: false, error: 'Invalid phone number' });
-
-    const updateEq = jest.fn().mockResolvedValue({ error: null });
-    const updateChain = { update: jest.fn().mockReturnValue({ eq: updateEq }) };
-    mockSupabaseAdmin.from.mockReturnValueOnce(updateChain);
-
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'send', phone: '+15551234567' } };
-    const res = mockRes();
-    await verify(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(502);
+  test('a restaurant without a number', async () => {
+    verifyJWT.mockReturnValue({ restaurant_id: 'rest-2' });
+    expect((await call({ action: 'status' })).body).toEqual({ phone_masked: null, verified: false, pending: null });
   });
 
-  it('returns 400 for invalid phone format', async () => {
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'send', phone: '555-1234' } };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: expect.stringContaining('E.164') }));
+  test('asking for a change keeps the current number active', async () => {
+    const { body } = await call({ action: 'start', phone: NEW });
+    expect(body).toMatchObject({ phone_masked: '+34 •••• 2963', verified: true,
+      pending: { code: expect.stringMatching(/^[4-9]\d{5}$/), phone_masked: '+55 •••• 4321' } });
+    expect(row()).toMatchObject({ manager_phone: OLD, manager_whatsapp_verified: true });
+    expect((await call({ action: 'status' })).body).toEqual(body);
   });
 
-  it('returns 400 when phone is missing', async () => {
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'send' } };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.status).toHaveBeenCalledWith(400);
-  });
-});
-
-describe('action=confirm', () => {
-  it('marks verified when code matches', async () => {
-    const chain = { select: jest.fn(), update: jest.fn(), eq: jest.fn(), single: jest.fn() };
-    chain.select.mockReturnValue(chain);
-    chain.eq.mockReturnValue(chain);
-    chain.single.mockResolvedValue({ data: { manager_whatsapp_code: '123456', manager_whatsapp_code_expires_at: new Date(Date.now() + 60000).toISOString() }, error: null });
-    chain.update.mockReturnValue({ eq: jest.fn().mockResolvedValue({ error: null }) });
-    mockSupabaseAdmin.from.mockReturnValue(chain);
-
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'confirm', code: '123456' } };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ verified: true }));
+  test('giving up leaves everything as it was, and the code dies', async () => {
+    const code = await start();
+    expect((await call({ action: 'cancel' })).body.pending).toBeNull();
+    expect(await confirmManagerPhoneOnReply(NEW, code)).toBeNull();
+    expect(row()).toMatchObject({ manager_phone: OLD, manager_whatsapp_verified: true });
   });
 
-  it('returns 400 for wrong code', async () => {
-    const chain = { select: jest.fn(), eq: jest.fn(), single: jest.fn() };
-    chain.select.mockReturnValue(chain);
-    chain.eq.mockReturnValue(chain);
-    chain.single.mockResolvedValue({ data: { manager_whatsapp_code: '999999', manager_whatsapp_code_expires_at: new Date(Date.now() + 60000).toISOString() }, error: null });
-    mockSupabaseAdmin.from.mockReturnValue(chain);
-
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'confirm', code: '000000' } };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.status).toHaveBeenCalledWith(400);
+  test.each([undefined, '555-1234', '+55 11 98765-4321', { a: 1 }])('refuses the phone %p', async phone => {
+    expect((await call({ action: 'start', phone })).statusCode).toBe(400);
+    expect(row().manager_whatsapp_code).toBeNull();
   });
 
-  it('returns 400 when code is expired', async () => {
-    const chain = { select: jest.fn(), eq: jest.fn(), single: jest.fn() };
-    chain.select.mockReturnValue(chain);
-    chain.eq.mockReturnValue(chain);
-    chain.single.mockResolvedValue({ data: { manager_whatsapp_code: '123456', manager_whatsapp_code_expires_at: new Date(Date.now() - 60000).toISOString() }, error: null });
-    mockSupabaseAdmin.from.mockReturnValue(chain);
-
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'confirm', code: '123456' } };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ error: 'Verification code expired' }));
+  test('a number verified by another restaurant is refused, with or without the ninth digit', async () => {
+    Object.assign(row('rest-2'), { manager_phone: '+551187654321', manager_whatsapp_verified: true });
+    const res = await call({ action: 'start', phone: NEW });
+    expect(res.statusCode).toBe(409);
+    expect(res.body.code).toBe('manager_phone_taken');
+    expect(row().manager_whatsapp_code).toBeNull();
   });
 
-  it('returns 400 when code is missing from request', async () => {
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'confirm' } };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.status).toHaveBeenCalledWith(400);
+  test('limits, methods, login and unknown actions', async () => {
+    expect((await call({}, 'GET')).statusCode).toBe(405);
+    expect((await call({ action: 'send', phone: NEW })).statusCode).toBe(400);
+    checkRateLimit.mockResolvedValue({ allowed: false, limit: 3, remaining: 0, resetSeconds: 60 });
+    const limited = await call({ action: 'start', phone: NEW });
+    expect(limited.statusCode).toBe(429);
+    expect(limited.headers['Retry-After']).toBe(60);
+    verifyJWT.mockReturnValue(null);
+    expect((await call({ action: 'status' })).statusCode).toBe(401);
   });
 });
 
-// ---------------------------------------------------------------------------
-// Cross-tenant phone collision guard (Phase Q)
-//
-// Before this guard, two restaurants could each verify the same phone — the
-// second confirm() silently overwrote the first restaurant's manager_phone
-// link, locking out the original manager with no audit trail. The new
-// pre-check + 23505 mapping rejects the second confirm with 409.
-// ---------------------------------------------------------------------------
-describe('action=confirm — phone collision guard', () => {
-  it('returns 409 when phone is already verified by another restaurant', async () => {
-    // First .from() call → SELECT own OTP row (returns manager_phone too now)
-    // Second .from() call → SELECT duplicate-phone check (returns the OTHER tenant)
-    const ownChain = { select: jest.fn(), eq: jest.fn(), single: jest.fn() };
-    ownChain.select.mockReturnValue(ownChain);
-    ownChain.eq.mockReturnValue(ownChain);
-    ownChain.single.mockResolvedValue({
-      data: {
-        manager_phone: '+5511999999999',
-        manager_whatsapp_code: '123456',
-        manager_whatsapp_code_expires_at: new Date(Date.now() + 60000).toISOString(),
-      },
-      error: null,
-    });
-
-    const dupChain = { select: jest.fn(), eq: jest.fn(), neq: jest.fn(), maybeSingle: jest.fn() };
-    dupChain.select.mockReturnValue(dupChain);
-    dupChain.eq.mockReturnValue(dupChain);
-    dupChain.neq.mockReturnValue(dupChain);
-    // Existing rest-A owns the verified phone.
-    dupChain.maybeSingle.mockResolvedValue({ data: { id: 'rest-A' }, error: null });
-
-    let fromCall = 0;
-    mockSupabaseAdmin.from.mockImplementation(() => {
-      fromCall += 1;
-      return fromCall === 1 ? ownChain : dupChain;
-    });
-
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'confirm', code: '123456' } };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.status).toHaveBeenCalledWith(409);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      code: 'manager_phone_taken',
-      error: expect.stringMatching(/already linked/i),
-    }));
+describe("the owner's message", () => {
+  test('the code from the new number swaps it, once', async () => {
+    const code = await start();
+    expect(await confirmManagerPhoneOnReply('5511987654321', `${code.slice(0, 3)} ${code.slice(3)}`))
+      .toEqual({ language: 'pt-BR', restaurantName: 'Cantina' });
+    expect(row()).toMatchObject({ manager_phone: NEW, manager_whatsapp_verified: true, manager_whatsapp_code: null });
+    expect(await confirmManagerPhoneOnReply('5511987654321', code)).toBeNull();
   });
 
-  it('proceeds with UPDATE when phone is NOT already verified elsewhere', async () => {
-    const ownChain = { select: jest.fn(), eq: jest.fn(), single: jest.fn() };
-    ownChain.select.mockReturnValue(ownChain);
-    ownChain.eq.mockReturnValue(ownChain);
-    ownChain.single.mockResolvedValue({
-      data: {
-        manager_phone: '+5511999999999',
-        manager_whatsapp_code: '123456',
-        manager_whatsapp_code_expires_at: new Date(Date.now() + 60000).toISOString(),
-      },
-      error: null,
-    });
-
-    const dupChain = { select: jest.fn(), eq: jest.fn(), neq: jest.fn(), maybeSingle: jest.fn() };
-    dupChain.select.mockReturnValue(dupChain);
-    dupChain.eq.mockReturnValue(dupChain);
-    dupChain.neq.mockReturnValue(dupChain);
-    dupChain.maybeSingle.mockResolvedValue({ data: null, error: null });
-
-    const updateEq = jest.fn().mockResolvedValue({ error: null });
-    const updateChain = { update: jest.fn().mockReturnValue({ eq: updateEq }) };
-
-    let fromCall = 0;
-    mockSupabaseAdmin.from.mockImplementation(() => {
-      fromCall += 1;
-      if (fromCall === 1) return ownChain;
-      if (fromCall === 2) return dupChain;
-      return updateChain;
-    });
-
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'confirm', code: '123456' } };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ verified: true }));
+  test('Meta may report a Brazilian mobile without the ninth digit', async () => {
+    expect(await confirmManagerPhoneOnReply('551187654321', await start())).not.toBeNull();
+    expect(row().manager_phone).toBe(NEW);
   });
 
-  it('maps Postgres 23505 from the unique index to 409 manager_phone_taken', async () => {
-    // Race condition: pre-check found no collision, but a concurrent confirm
-    // landed first and the UPDATE itself hits the partial unique index.
-    const ownChain = { select: jest.fn(), eq: jest.fn(), single: jest.fn() };
-    ownChain.select.mockReturnValue(ownChain);
-    ownChain.eq.mockReturnValue(ownChain);
-    ownChain.single.mockResolvedValue({
-      data: {
-        manager_phone: '+5511999999999',
-        manager_whatsapp_code: '123456',
-        manager_whatsapp_code_expires_at: new Date(Date.now() + 60000).toISOString(),
-      },
-      error: null,
-    });
-
-    const dupChain = { select: jest.fn(), eq: jest.fn(), neq: jest.fn(), maybeSingle: jest.fn() };
-    dupChain.select.mockReturnValue(dupChain);
-    dupChain.eq.mockReturnValue(dupChain);
-    dupChain.neq.mockReturnValue(dupChain);
-    dupChain.maybeSingle.mockResolvedValue({ data: null, error: null });
-
-    const updateEq = jest.fn().mockResolvedValue({ error: { code: '23505', message: 'duplicate key value violates unique constraint "manager_phone_verified_unique"' } });
-    const updateChain = { update: jest.fn().mockReturnValue({ eq: updateEq }) };
-
-    let fromCall = 0;
-    mockSupabaseAdmin.from.mockImplementation(() => {
-      fromCall += 1;
-      if (fromCall === 1) return ownChain;
-      if (fromCall === 2) return dupChain;
-      return updateChain;
-    });
-
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'confirm', code: '123456' } };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.status).toHaveBeenCalledWith(409);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      code: 'manager_phone_taken',
-    }));
-  });
-});
-
-describe('general', () => {
-  it('returns 405 for non-POST methods', async () => {
-    const req = { method: 'GET', headers: {}, body: {} };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.status).toHaveBeenCalledWith(405);
+  test('the right code from another phone changes nothing', async () => {
+    expect(await confirmManagerPhoneOnReply('5511900000000', await start())).toBeNull();
+    expect(row()).toMatchObject({ manager_phone: OLD, manager_whatsapp_verified: true });
   });
 
-  it('returns 400 for unknown action', async () => {
-    const req = { method: 'POST', headers: { authorization: 'Bearer tok' }, body: { action: 'unknown' } };
-    const res = mockRes();
-    await verify(req, res);
-    expect(res.status).toHaveBeenCalledWith(400);
+  test('an expired code changes nothing and leaves the screen', async () => {
+    const code = await start();
+    row().manager_whatsapp_code_expires_at = new Date(Date.now() - 1000).toISOString();
+    expect(await confirmManagerPhoneOnReply(NEW, code)).toBeNull();
+    expect((await call({ action: 'status' })).body.pending).toBeNull();
+  });
+
+  test('a code replaced while the message was read changes nothing', async () => {
+    const code = await start();
+    mockDb.beforeWrite = () => { row().manager_whatsapp_code = `400000:${OLD}`; };
+    expect(await confirmManagerPhoneOnReply(NEW, code)).toBeNull();
+    expect(row().manager_phone).toBe(OLD);
+  });
+
+  test('another restaurant took the number meanwhile: seen before the write or by the index', async () => {
+    const code = await start();
+    mockDb.writeError = { code: '23505', message: 'duplicate key' };
+    expect(await confirmManagerPhoneOnReply(NEW, code)).toBeNull();
+    mockDb.writeError = null;
+    Object.assign(row('rest-2'), { manager_phone: NEW, manager_whatsapp_verified: true });
+    expect(await confirmManagerPhoneOnReply(NEW, code)).toBeNull();
+    expect(row().manager_phone).toBe(OLD);
+  });
+
+  test('an ordinary message costs no read, and no log has the code or the phone', async () => {
+    const from = jest.spyOn(require('../_lib/supabase').supabaseAdmin, 'schema');
+    for (const text of ['oi', '19:30', '123456', '4821', null]) expect(await confirmManagerPhoneOnReply(NEW, text)).toBeNull();
+    expect(from).not.toHaveBeenCalled();
+    from.mockRestore();
+    const code = await start();
+    mockDb.writeError = { code: 'XX000', message: `row ${code} ${NEW}` };
+    await confirmManagerPhoneOnReply(NEW, code);
+    await call({ action: 'cancel' });
+    const logged = JSON.stringify(mockLogs);
+    expect(logged).not.toContain(code);
+    expect(logged).not.toContain('987654321');
   });
 });
