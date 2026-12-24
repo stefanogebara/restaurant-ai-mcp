@@ -179,10 +179,10 @@ describe('text document upload', () => {
     // Verify first call args: (restaurantId, type, category, content, source, importance)
     expect(mockWriteMemory).toHaveBeenCalledWith(
       'rest-1',
-      'fact',
+      'insight',
       'ops',
       expect.any(String),
-      'policy.txt',
+      'document_upload',
       8
     );
   });
@@ -231,10 +231,10 @@ describe('PDF upload', () => {
     expect(body.success).toBe(true);
     expect(mockWriteMemory).toHaveBeenCalledWith(
       'rest-1',
-      'fact',
+      'insight',
       'ops',
       expect.any(String),
-      'menu.pdf',
+      'document_upload',
       8
     );
   });

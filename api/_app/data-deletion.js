@@ -141,8 +141,8 @@ module.exports = async function handler(req, res) {
     if (waitErr) logger.warn('Waitlist deletion error:', waitErr.message);
 
     // 6. Delete manager_memory references containing this phone
+    // `manager_memory` só existe em `public`; com `.schema('restaurant')` nada era apagado.
     const { data: memData, error: memErr } = await supabaseAdmin
-      .schema('restaurant')
       .from('manager_memory')
       .delete()
       .eq('restaurant_id', restaurantId)
@@ -150,7 +150,10 @@ module.exports = async function handler(req, res) {
       .select('id');
 
     deletionResults.memory_records_deleted = memData?.length || 0;
-    if (memErr) logger.warn('Memory deletion error:', memErr.message);
+    if (memErr) {
+      logger.error('Memory deletion error:', memErr.message);
+      deletionResults.memory_deletion_failed = memErr.message;
+    }
 
     logger.info('Customer data deletion completed', {
       restaurant_id: restaurantId,

@@ -92,10 +92,10 @@ describe('POST /api/import-history', () => {
     expect(supabaseAdmin.schema).toHaveBeenCalledWith('restaurant');
     expect(writeMemory).toHaveBeenCalledWith(
       'rest-123',
-      'fact',
-      'customer_intelligence',
+      'insight',
+      'guest',
       expect.stringContaining('2'),
-      'csv_import',
+      'system',
       7
     );
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ imported: 2, skipped: 0 }));

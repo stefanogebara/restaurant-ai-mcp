@@ -151,7 +151,9 @@ module.exports = async (req, res) => {
     const regularCount = ltvRecords.filter(r => r.customer_tier === 'regular').length;
     const avgSpend = Math.round(ltvRecords.reduce((s, r) => s + r.avg_revenue_per_visit, 0) / ltvRecords.length);
     const summary = `Imported ${ltvRecords.length} past customers from historical CSV. ${vipCount} VIPs, ${regularCount} regulars. Average spend: R$${avgSpend}/visit.`;
-    await writeMemory(restaurantId, 'fact', 'customer_intelligence', summary, 'csv_import', 7).catch(() => {});
+    // 'insight': número do negócio, não é para a recepcionista contar ao cliente.
+    await writeMemory(restaurantId, 'insight', 'guest', summary, 'system', 7)
+      .catch((err) => logger.warn('import-history memory write failed', { restaurantId, error: err.message }));
 
     logger.info('import-history success', { restaurantId, imported: ltvRecords.length, skipped });
 
