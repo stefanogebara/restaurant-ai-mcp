@@ -8,7 +8,7 @@
  *   1. Find restaurants with pre_reservation_upsell enabled
  *   2. Fetch tomorrow's confirmed reservations (with phone numbers)
  *   3. Dedup via upsell_messages_log (skip already-sent)
- *   4. Enrich with customer history + menu memories
+ *   4. Skip without a taught menu, or when the guest has an allergy or diet on file
  *   5. Generate AI-personalized message (Claude Haiku) with template fallback
  *   6. Send via WhatsApp + log to upsell_messages_log
  *
@@ -26,6 +26,7 @@ const { logCronRun } = require('../_lib/cron-tracker');
 const { isCronEnabled } = require('../_lib/cron-config');
 const { getLocalDate } = require('../_lib/timezone');
 const { bearerEquals } = require('../_lib/secure-compare');
+const { phoneForms } = require('../_lib/normalize-phone');
 
 initSentry();
 const logger = createSecureLogger('CronPreReservationUpsell');
@@ -161,38 +162,38 @@ module.exports = async (req, res) => {
         continue;
       }
 
-      // 3c. Batch-fetch customer context
-      const phones = [...new Set(newReservations.map((r) => r.customer_phone))];
-
-      const { data: customerHistory } = await supabaseAdmin
-        .from('customer_history')
-        .select('customer_phone, visit_count, preferences, favorite_dishes')
-        .eq('restaurant_id', restaurantId)
-        .in('customer_phone', phones);
-
-      const { data: customerLtv } = await supabaseAdmin
-        .from('customer_ltv')
-        .select('customer_phone, customer_tier')
-        .eq('restaurant_id', restaurantId)
-        .in('customer_phone', phones);
-
-      const historyMap = {};
-      for (const ch of customerHistory || []) {
-        historyMap[ch.customer_phone] = ch;
-      }
-      const ltvMap = {};
-      for (const cl of customerLtv || []) {
-        ltvMap[cl.customer_phone] = cl;
-      }
-
-      // 3d. Fetch menu memories from manager_memory
-      const { data: menuMemories } = await supabaseAdmin
+      // 3c. O cardápio que o gerente ensinou. Só 'fact': 'insight' é interno.
+      // Sem ele a IA inventaria pratos, então não há o que sugerir.
+      const { data: menuMemories, error: menuError } = await supabaseAdmin
         .from('manager_memory')
         .select('content')
         .eq('restaurant_id', restaurantId)
+        .eq('type', 'fact')
         .eq('category', 'menu')
         .order('importance', { ascending: false })
         .limit(10);
+
+      if (menuError || !menuMemories?.length) {
+        if (menuError) logger.error(`Error fetching menu for ${restaurantId}:`, menuError);
+        results.skipped += newReservations.length;
+        continue;
+      }
+
+      // 3d. O histórico do cliente, com e sem o nono dígito e o "+".
+      const formsOf = (phone) => phoneForms(phone).flatMap((digits) => [digits, `+${digits}`]);
+      const { data: profiles, error: profileError } = await supabaseAdmin
+        .schema('restaurant')
+        .from('customer_ltv')
+        .select('customer_phone, customer_tier, total_visits, allergies, dietary_restrictions, dietary_preferences')
+        .eq('restaurant_id', restaurantId)
+        .in('customer_phone', [...new Set(newReservations.flatMap((r) => formsOf(r.customer_phone)))]);
+
+      if (profileError) {
+        // Sem saber das alergias, não se sugere prato.
+        logger.error(`Error fetching guest profiles for ${restaurantId}:`, profileError);
+        results.skipped += newReservations.length;
+        continue;
+      }
 
       // 3e. Generate + send for each reservation
       for (const reservation of newReservations) {
@@ -220,8 +221,14 @@ module.exports = async (req, res) => {
         }
 
         const lang = detectLangFromPhone(customer_phone);
-        const history = historyMap[customer_phone] || {};
-        const ltv = ltvMap[customer_phone] || {};
+        const forms = formsOf(customer_phone);
+        const guest = (profiles || []).filter((p) => forms.includes(p.customer_phone));
+        // O cardápio não diz os alérgenos: com alergia ou dieta anotada, nenhuma sugestão.
+        if (guest.some((p) => p.allergies?.length || p.dietary_restrictions?.length || p.dietary_preferences?.length)) {
+          results.skipped++;
+          await logToUpsellMessages(restaurantId, reservation_id, customer_phone, null, null, 'skipped');
+          continue;
+        }
 
         let message = null;
         let usedAI = false;
@@ -232,12 +239,10 @@ module.exports = async (req, res) => {
             customerName: customer_name,
             partySize: party_size,
             time,
-            visitCount: history.visit_count || 0,
-            preferences: history.preferences,
-            favoriteDishes: history.favorite_dishes,
-            customerTier: ltv.customer_tier,
+            visitCount: Math.max(0, ...guest.map((p) => p.total_visits || 0)),
+            customerTier: guest[0]?.customer_tier,
             signatureDishes,
-            menuMemories: menuMemories || [],
+            menuMemories,
             restaurantName,
             lang,
           });

@@ -36,6 +36,7 @@ function buildSystemPrompt(lang) {
     `recommending 2-3 dishes for tomorrow's visit. ` +
     `${langInstructions[lang] || langInstructions.en} ` +
     `Rules:\n` +
+    `- Recommend ONLY dishes named in the menu notes or signature dishes. Never invent a dish; if fewer than 2 are named, recommend just those\n` +
     `- Max 400 characters\n` +
     `- Use WhatsApp bold (*text*) for dish names only\n` +
     `- Start with a greeting using the customer's first name\n` +
