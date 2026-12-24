@@ -196,9 +196,13 @@ export default function DemoDashboard() {
   };
 
   // Quando o dono assume (reabre a conversa, liga, troca de aba), ela sai de vez.
+  // É o melhor fim do passeio, então fica registrado: sem o evento, ele seria
+  // igual a uma aba fechada.
   useEffect(() => {
-    if (showGuia && (showConversa || callActive || activeView !== 'dashboard')) setShowGuia(false);
-  }, [showGuia, showConversa, callActive, activeView]);
+    if (!showGuia || !(showConversa || callActive || activeView !== 'dashboard')) return;
+    setShowGuia(false);
+    trackDemoFunnel({ step: 'guide_acted', preset: presetKey });
+  }, [showGuia, showConversa, callActive, activeView, presetKey]);
 
   const handleConversaDone = (booking: DemoChatBooking | null) => {
     // The chat door reopens the conversation: the panel is only "revealed" once.
@@ -583,7 +587,7 @@ export default function DemoDashboard() {
         {realScrapedData?.manual ? (
           /* Demo manual (restaurante novo, F4): nada de espelho vazio do
              Google — o card celebra o que o dono acabou de configurar. */
-          <div data-guia="conhece" className="liquid-capsule p-6">
+          <div data-guia="configurou" className="liquid-capsule p-6">
             <p className="text-[11px] font-semibold tracking-wide uppercase text-emerald-700 mb-1.5">
               {t.manualCardTitle}
             </p>
@@ -670,7 +674,9 @@ export default function DemoDashboard() {
                 onGoToDoor={tokenSession?.restaurant?.id ? goToWhatsAppDoor : undefined}
               />
             )}
-            <div data-guia={chatBooking ? undefined : 'reservas'}>
+            {/* Alvo do passeio só quando há reserva de hoje para mostrar: sobre uma
+                lista vazia, "vira reserva aqui" apontaria para o nada. */}
+            <div data-guia={!chatBooking && demo.todayReservations.length > 0 ? 'reservas' : undefined}>
             <ReservationsList
               todayReservations={demo.todayReservations}
               tomorrowReservations={demo.tomorrowReservations}

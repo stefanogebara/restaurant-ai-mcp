@@ -16,11 +16,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
  *  - Com "reduzir movimento" ligado, nada desliza: o foco pula de lugar.
  *
  * Cada passo aponta para um elemento marcado com `data-guia="<alvo>"`. Um
- * passo cujo alvo não está na tela é pulado (um demo manual não tem a ficha
- * do Google, por exemplo), então o roteiro nunca aponta para o vazio.
+ * passo cujo alvo não está na tela é pulado, então o roteiro nunca aponta para
+ * o vazio nem diz o que não é verdade: um demo sem ficha do Google marca
+ * `configurou` no lugar de `conhece`, e a lista de reservas só é alvo quando
+ * tem reserva para mostrar.
  */
 
 export type GuiaLang = 'pt-BR' | 'en' | 'es';
+/** `guide_acted` vem do painel: o dono largou o passeio para usar o produto. */
 export type GuiaEvento = 'guide_offered' | 'guide_started' | 'guide_finished' | 'guide_dismissed';
 
 interface Passo {
@@ -52,6 +55,7 @@ const TEXTOS: Record<GuiaLang, Textos> = {
     rotulo: 'Passeio com a Olímpia',
     passos: [
       { alvo: 'conhece', fala: ({ nome }) => `Eu já li o ${nome}: horários, cozinha e o que os clientes elogiam. É com isso que respondo, não com frases prontas.` },
+      { alvo: 'configurou', fala: () => 'O que você acabou de configurar já está comigo. É com isso que respondo ao seu primeiro cliente.' },
       { alvo: 'reservas', fala: ({ fezReserva }) => (fezReserva
         ? 'A reserva que você acabou de fazer comigo já está aqui. Toda conversa termina assim, sem ninguém digitar nada.'
         : 'Cada conversa no WhatsApp ou no telefone vira uma reserva aqui, sem ninguém digitar nada.') },
@@ -71,6 +75,7 @@ const TEXTOS: Record<GuiaLang, Textos> = {
     rotulo: 'Tour with Olímpia',
     passos: [
       { alvo: 'conhece', fala: ({ nome }) => `I already read ${nome}: hours, kitchen and what guests praise. That is what I answer with, not canned lines.` },
+      { alvo: 'configurou', fala: () => 'What you just set up is already with me. That is what I answer your first guest with.' },
       { alvo: 'reservas', fala: ({ fezReserva }) => (fezReserva
         ? 'The booking you just made with me is already here. Every conversation ends like this, with nobody typing it in.'
         : 'Every conversation on WhatsApp or the phone becomes a booking here, with nobody typing it in.') },
@@ -90,6 +95,7 @@ const TEXTOS: Record<GuiaLang, Textos> = {
     rotulo: 'Recorrido con Olímpia',
     passos: [
       { alvo: 'conhece', fala: ({ nome }) => `Ya leí ${nome}: horarios, cocina y lo que elogian los clientes. Con eso respondo, no con frases hechas.` },
+      { alvo: 'configurou', fala: () => 'Lo que acabas de configurar ya está conmigo. Con eso respondo a tu primer cliente.' },
       { alvo: 'reservas', fala: ({ fezReserva }) => (fezReserva
         ? 'La reserva que acabas de hacer conmigo ya está aquí. Toda conversación termina así, sin que nadie escriba nada.'
         : 'Cada conversación por WhatsApp o teléfono se convierte en una reserva aquí, sin que nadie escriba nada.') },

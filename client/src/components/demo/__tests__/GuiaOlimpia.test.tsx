@@ -93,6 +93,13 @@ describe('GuiaOlimpia', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent(/The day in one line/);
   });
 
+  it('a restaurant with no Google listing gets its own line, never "I already read"', () => {
+    montar(['configurou', 'numeros']);
+    fireEvent.click(screen.getByRole('button', { name: /show me/i }));
+    expect(screen.getByRole('dialog')).toHaveTextContent(/What you just set up is already with me/);
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/I already read/);
+  });
+
   it('with no target at all she leaves instead of pointing at nothing', () => {
     const { onClose } = montar([]);
     fireEvent.click(screen.getByRole('button', { name: /show me/i }));
