@@ -16,7 +16,12 @@ jest.mock('openai', () => ({
   })),
 }));
 
-const { writeMemory, retrieveRelevantMemories } = require('../_services/managerMemory');
+const fs = require('fs');
+const path = require('path');
+const {
+  writeMemory, retrieveRelevantMemories, seedManagerMemoryFromInterview,
+  MEMORY_TYPES, MEMORY_CATEGORIES, MEMORY_SOURCES,
+} = require('../_services/managerMemory');
 
 const mockSupabaseAdmin = require('../_lib/supabase').supabaseAdmin;
 const mockOpenAI = { embeddings: { create: mockEmbeddingsCreate } };
@@ -81,5 +86,78 @@ describe('retrieveRelevantMemories', () => {
 
     const results = await retrieveRelevantMemories('rest-1', 'anything');
     expect(results).toEqual([]);
+  });
+});
+
+/** O banco de mentira recusa o que o de verdade recusa: os CHECK saem da migração. */
+const MIGRATION = fs.readFileSync(
+  path.join(__dirname, '../../../supabase/migrations/20260301_manager_agent.sql'), 'utf8',
+);
+const aceitos = (coluna) => MIGRATION
+  .match(new RegExp(`CHECK \\(${coluna} IN \\(([^)]*)\\)`))[1]
+  .split(',').map((v) => v.trim().replace(/'/g, ''));
+
+function bancoComChecks() {
+  const linhas = [];
+  mockEmbeddingsCreate.mockResolvedValue({ data: [{ embedding: [0.1] }] });
+  mockFrom.mockImplementation(() => ({
+    select: () => ({ eq: () => ({ eq: async () => ({ count: 0 }) }) }),
+    insert: async (linha) => {
+      const ruim = ['type', 'category', 'source'].find((c) => !aceitos(c).includes(linha[c]));
+      if (ruim) return { error: { message: `violates check constraint ${ruim}` } };
+      linhas.push(linha);
+      return { error: null };
+    },
+  }));
+  return linhas;
+}
+
+describe('rótulos aceitos pela tabela', () => {
+  it('as listas do código são as mesmas da migração', () => {
+    expect(MEMORY_TYPES).toEqual(aceitos('type'));
+    expect(MEMORY_CATEGORIES).toEqual(aceitos('category'));
+    expect(MEMORY_SOURCES).toEqual(aceitos('source'));
+  });
+
+  it.each([
+    ['type', ['nota', 'ops', 'system']],
+    ['category', ['fact', 'strategy', 'system']],
+    ['source', ['fact', 'ops', 'menu.pdf']],
+  ])('%s desconhecido falha antes de gastar um embedding', async (campo, [type, category, source]) => {
+    await expect(writeMemory('rest-1', type, category, 'x', source)).rejects.toThrow(`manager_memory.${campo}`);
+    expect(mockEmbeddingsCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe('seedManagerMemoryFromInterview', () => {
+  const { INTERVIEW_TOPICS } = require('../_services/learningInterview');
+  const topicos = INTERVIEW_TOPICS.map((t) => t.id);
+
+  it('todo tópico da entrevista é gravado', async () => {
+    const linhas = bancoComChecks();
+    const saber = Object.fromEntries(topicos.map((id) => [id, [`fato de ${id}`]]));
+    const r = await seedManagerMemoryFromInterview('rest-1', saber, {
+      persona_summary: 'Casa de bairro', cuisine_identity: { philosophy: 'Massa fresca' },
+    });
+    expect(topicos.length).toBeGreaterThan(10);
+    expect(r.seeded).toBe(topicos.length + 2);
+    expect(linhas).toHaveLength(topicos.length + 2);
+  });
+
+  it('o que é interno não vira "fact", que a recepcionista por voz lê', async () => {
+    const linhas = bancoComChecks();
+    await seedManagerMemoryFromInterview('rest-1', {
+      business_goals: ['dobrar a margem'], team_culture: ['equipe nova'],
+      operations_philosophy: ['compra na terça'], topico_novo: ['não classificado'],
+      signature_dishes: ['cacio e pepe'],
+    }, null);
+    expect(linhas.filter((l) => l.type === 'fact').map((l) => l.content)).toEqual(['cacio e pepe']);
+  });
+
+  it('conta só o que o banco aceitou', async () => {
+    bancoComChecks();
+    mockEmbeddingsCreate.mockRejectedValueOnce(new Error('sem embedding'));
+    const r = await seedManagerMemoryFromInterview('rest-1', { signature_dishes: ['a', 'b'] }, null);
+    expect(r.seeded).toBe(1);
   });
 });

@@ -185,7 +185,8 @@ module.exports = async function handler(req, res) {
 
     await Promise.all(
       facts.map((fact) =>
-        writeMemory(restaurantId, 'fact', 'ops', fact, filename || 'upload', 8)
+        // 'insight': o documento pode ter fornecedor, equipe e custo. Só o gerente vê.
+        writeMemory(restaurantId, 'insight', 'ops', fact, 'document_upload', 8)
       )
     );
 

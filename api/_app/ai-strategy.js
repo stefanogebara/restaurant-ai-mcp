@@ -210,11 +210,12 @@ Format as numbered list. Be specific and data-driven. Under 250 words total.`;
   try {
     const { writeMemory } = require('./_services/managerMemory');
     if (writeMemory) {
-      await writeMemory(restaurantId, 'insight', 'strategy',
-        `[AI STRATEGY SUGGESTION]\n${suggestions}`, 'ai_strategy', 6);
+      await writeMemory(restaurantId, 'insight', 'general',
+        `[AI STRATEGY SUGGESTION]\n${suggestions}`, 'system', 6);
     }
-  } catch (_) {
+  } catch (err) {
     // non-blocking — memory write failure should not break suggestion generation
+    logger.warn('ai-strategy memory write failed', { restaurantId, error: err.message });
   }
 
   return res.status(200).json({
