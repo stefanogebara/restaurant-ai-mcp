@@ -54,11 +54,20 @@ export default function ConversaPrimeiro({
   // numa tela de notebook ficava fora da vista. Ele rola para a tela, o mínimo
   // necessário, para a confirmação que o dono está lendo não sair de cena. O
   // foco fica onde estava: quem segue digitando não fecha a conversa sem querer.
+  //
+  // A rolagem espera o bloco terminar de entrar (ele sobe 10 px ao aparecer) e
+  // a resposta da IA terminar de crescer: medida ao vivo em 24/12, a rolagem
+  // feita no instante da reserva deixava 16 px do botão cortados. Por isso ela
+  // roda no fim da animação e de novo logo depois, e o botão pede uma folga.
   const verNoPainel = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!booking) return;
+  const mostrarBotao = () => {
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
     verNoPainel.current?.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'nearest' });
+  };
+  useEffect(() => {
+    if (!booking) return undefined;
+    const depois = window.setTimeout(mostrarBotao, 600);
+    return () => window.clearTimeout(depois);
   }, [booking]);
 
   return (
@@ -109,6 +118,7 @@ export default function ConversaPrimeiro({
                 key="booked"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
+                onAnimationComplete={mostrarBotao}
                 className="mt-5 text-center"
               >
                 <p className="text-sm text-emerald-300 font-medium mb-3">
@@ -118,7 +128,7 @@ export default function ConversaPrimeiro({
                   ref={verNoPainel}
                   type="button"
                   onClick={() => onDone(booking)}
-                  className="px-8 py-3.5 bg-burgundy hover:bg-burgundy-dark text-white text-[15px] font-semibold rounded-full transition-colors shadow-lg"
+                  className="scroll-mb-8 px-8 py-3.5 bg-burgundy hover:bg-burgundy-dark text-white text-[15px] font-semibold rounded-full transition-colors shadow-lg"
                 >
                   {t.convBookedCta}
                 </button>

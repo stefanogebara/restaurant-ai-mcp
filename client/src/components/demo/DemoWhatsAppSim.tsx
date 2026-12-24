@@ -397,7 +397,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
         <div
           aria-label={t.title}
           data-testid="whatsapp-phone"
-          className="relative mx-auto w-full sm:w-[330px] h-[clamp(440px,calc(100svh-250px),620px)] sm:h-[clamp(500px,calc(100svh-270px),660px)] rounded-[22px] sm:rounded-[46px] sm:bg-[#111] sm:p-[9px] sm:shadow-[0_0_0_1.5px_#3A3A3C,0_0_0_3px_#1C1C1E,0_30px_60px_rgba(28,25,23,0.28),0_8px_18px_rgba(28,25,23,0.18)]"
+          className="relative mx-auto w-full sm:w-[330px] h-[clamp(440px,calc(100svh-210px),620px)] sm:h-[clamp(500px,calc(100svh-230px),680px)] rounded-[22px] sm:rounded-[46px] sm:bg-[#111] sm:p-[9px] sm:shadow-[0_0_0_1.5px_#3A3A3C,0_0_0_3px_#1C1C1E,0_30px_60px_rgba(28,25,23,0.28),0_8px_18px_rgba(28,25,23,0.18)]"
         >
           <span aria-hidden="true" className="hidden sm:block absolute -right-[4px] top-[26%] w-[3px] h-[11%] rounded-sm bg-[#2C2C2E]" />
           <span aria-hidden="true" className="hidden sm:block absolute -left-[4px] top-[22%] w-[3px] h-[7%] rounded-sm bg-[#2C2C2E]" />
@@ -416,16 +416,19 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
         </div>
       )}
 
-      {/* Logo abaixo da conversa: o chat prova a IA na TELA; isto põe o produto
-          no telefone do dono, que é o argumento que fecha. */}
-      <div className="mt-4">
-        <TestarNoMeuWhatsApp
-          demoToken={demoToken}
-          restaurantId={restaurantId}
-          restaurantName={restaurantName}
-          lang={lang}
-        />
-      </div>
+      {/* Só na prévia: lá o chat prova a IA na TELA e este cartão põe o produto
+          no telefone do dono. No demo o telefone fica sozinho (pedido do Stefano,
+          24/12): o painel já oferece o mesmo envio em "Teste agora". */}
+      {compact && (
+        <div className="mt-4">
+          <TestarNoMeuWhatsApp
+            demoToken={demoToken}
+            restaurantId={restaurantId}
+            restaurantName={restaurantName}
+            lang={lang}
+          />
+        </div>
+      )}
     </div>
   );
 }
