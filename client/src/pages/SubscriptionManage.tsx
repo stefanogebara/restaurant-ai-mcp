@@ -14,6 +14,7 @@ import { useAuth } from '../contexts/AuthContext';
 import {
   BILLING_PLANS, hasRecentVerifiedCheckout, parseBillingPlan, readBillingPlan, rememberBillingPlan, type BillingPlan,
 } from '../lib/billingHandoff';
+import DashboardLayout from '../components/layout/DashboardLayout';
 
 const planTiers = Object.keys(BILLING_PLANS);
 
@@ -146,19 +147,10 @@ export default function SubscriptionManage() {
   const currentPlanPrice = plans.find(p => p.key === (planTiers[currentTierIndex] ?? ''))?.price;
 
   return (
-    <div className="min-h-screen flex flex-col">
-      {/* Top Bar */}
-      <header className="flex justify-between items-center px-6 sm:px-10 py-4 border-b border-glass-border-dark bg-glass-panel backdrop-blur-glass-nav">
-        <div className="font-serif text-lg text-deep-charcoal">
-          seatable<span className="text-burgundy">.</span>
-        </div>
-        <button type="button" onClick={() => navigate('/host-dashboard/simple')} className="text-[13px] text-warm-stone hover:text-stone-gray flex items-center gap-1.5 transition-colors">
-          &larr; {t('subscription.backToDashboard')}
-        </button>
-      </header>
+    <DashboardLayout>
 
-      <div className="flex-1 px-6 sm:px-16 py-12">
-        <div className="max-w-[1100px] mx-auto">
+      <div className="page-frame">
+        <div className="max-w-[1100px]">
           {/* Header */}
           <div className="mb-10">
             <h1 className="font-serif text-[32px] text-deep-charcoal tracking-tight mb-2">{t('subscription.title')}</h1>
@@ -293,7 +285,7 @@ export default function SubscriptionManage() {
           </p>
         </div>
       </div>
-    </div>
+    </DashboardLayout>
   );
 }
 

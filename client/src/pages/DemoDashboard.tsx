@@ -444,9 +444,12 @@ export default function DemoDashboard() {
           />
         )}
 
-        {/* The three doors of the test. Outside the views, so a call survives a change of view. */}
+        {/* The three doors of the test. Outside the views, so a call survives a change of view.
+            Shown on the dashboard only (24/12): on the other views it pushed the view's own
+            content to y=319 on a laptop and past the first screen on a phone. It stays
+            mounted, and stays visible while a call is on, so the caller can still hang up. */}
         {tokenSession?.restaurant?.id && (
-          <div data-guia="portas">
+          <div data-guia="portas" className={activeView === 'dashboard' || callActive ? undefined : 'hidden'}>
             <TesteAgora
               demoToken={demoToken}
               restaurantId={tokenSession.restaurant.id}
@@ -514,6 +517,7 @@ export default function DemoDashboard() {
               </p>
             </div>
             <DemoAIInsightsBar
+              tall
               restaurantName={restaurantName}
               restaurantId={tokenSession?.restaurant?.id}
               occupiedTables={demo.stats.occupiedTables}
@@ -733,8 +737,9 @@ export default function DemoDashboard() {
       </>)}
       </div>
 
-      {/* FAB: Add Walk-in (only on dashboard and tables views) */}
-      {(activeView === 'dashboard' || activeView === 'tables') && (
+      {/* FAB: Add Walk-in. Tables view only: on the dashboard it repeated the header
+          button and sat on top of "Seat" and of the closing call to action. */}
+      {activeView === 'tables' && (
         <button
           type="button"
           onClick={() => setShowWalkInModal(true)}

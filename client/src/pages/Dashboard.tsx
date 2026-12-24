@@ -236,7 +236,7 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout>
-      <div className={`dashboard min-h-screen px-4 sm:px-6 lg:px-10 pt-20 lg:pt-10 pb-24 sm:pb-20${isNight ? ' service-mode' : ''}`}>
+      <div className={`dashboard page-frame min-h-screen${isNight ? ' service-mode' : ''}`}>
         <div className="max-w-[1240px]">
 
           {/* ---- Stripe Connect Adoption Nudge ---- */}
@@ -317,8 +317,8 @@ export default function Dashboard() {
           })()}
 
           {/* ---- Header Section ---- */}
-          <header className="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-8 sm:mb-14 mt-14 lg:mt-0 gap-3 sm:gap-4">
-            <div className="pl-12 lg:pl-0">
+          <header className="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-8 sm:mb-14 gap-3 sm:gap-4">
+            <div>
               {/* Greeting line — Bom dia / boa tarde / boa noite. Audit found
                   the dashboard read as "task-oriented, no warmth" — a
                   hospitality product should at least say hello. Time-of-day
@@ -347,7 +347,7 @@ export default function Dashboard() {
                 <StripeConnectStatusBadge />
               </div>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3 pl-12 lg:pl-0">
+            <div className="flex items-center gap-2 sm:gap-3">
               {/* Modo Serviço — automático às 18h, toggle manual aqui. O selo
                   mostra POR QUE a tela escureceu; de dia é só o ícone de lua. */}
               <button

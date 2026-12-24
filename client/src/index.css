@@ -179,11 +179,13 @@
     box-sizing: border-box;
     width: 100%;
     max-width: 1320px; /* 1240 de conteúdo + 2 x 40 de margem */
-    margin-top: 3.5rem; /* livra o botão de menu no telefone */
-    padding: 1.5rem 1rem 6rem;
+    /* Sem margem de topo no telefone: o painel real navega pela barra de
+       baixo, não há botão flutuante em cima. Os `mt-14` antigos eram 56 px
+       de vazio herdados de um menu que não existe mais. */
+    padding: 1.5rem 1rem 2rem;
   }
-  @media (min-width: 640px) { .page-frame { padding: 1.5rem 1.5rem 4rem; } }
-  @media (min-width: 1024px) { .page-frame { margin-top: 0; padding: 2rem 2.5rem 4rem; } }
+  @media (min-width: 640px) { .page-frame { padding: 1.5rem 1.5rem 3rem; } }
+  @media (min-width: 1024px) { .page-frame { padding: 2rem 2.5rem 4rem; } }
 
   /* Painel branco (24/12/2026, pedido do Stefano): nas telas com barra
      lateral, a página e a barra são o MESMO branco, sem os orbes quentes.

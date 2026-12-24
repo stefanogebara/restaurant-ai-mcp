@@ -143,12 +143,12 @@ export default function DemoAnalyticsPanel({ restaurantName, lang, presetKey }: 
   return (
     <div className="space-y-6">
       {/* Header + period toggle */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
         <div>
           <h1 className="font-serif text-[22px] text-deep-charcoal tracking-tight">{restaurantName}</h1>
           <p className="text-warm-stone text-[13px] mt-0.5">{ui.heading}</p>
         </div>
-        <div className="flex items-center gap-1 bg-soft-gray rounded-lg p-1 flex-shrink-0">
+        <div className="flex items-center gap-1 bg-soft-gray rounded-lg p-1 flex-shrink-0 self-start">
           {(['7', '30'] as const).map(p => (
             <button
               key={p}

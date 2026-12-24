@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 
 interface DemoAIInsightsBarProps {
   restaurantName: string;
+  /** Página inteira do gerente: a conversa ocupa a altura da tela, não 320 px. */
+  tall?: boolean;
   /**
    * id do restaurante de demo (restaurant_config.id). Obrigatório para demos
    * por token: sem ele o backend responde 400 e o chat degrada pro enlatado.
@@ -118,6 +120,7 @@ function injectStats(text: string): string {
 
 export default function DemoAIInsightsBar({
   restaurantName,
+  tall = false,
   restaurantId,
   occupiedTables,
   totalTables,
@@ -216,7 +219,7 @@ export default function DemoAIInsightsBar({
           </div>
 
           {/* Messages area */}
-          <div ref={messagesRef} className="flex-1 px-4 py-4 space-y-3 min-h-[160px] max-h-[320px] overflow-y-auto scrollbar-thin">
+          <div ref={messagesRef} className={`flex-1 px-4 py-4 space-y-3 overflow-y-auto scrollbar-thin ${tall ? 'h-[max(240px,calc(100svh-360px))]' : 'min-h-[160px] max-h-[320px]'}`}>
             {messages.length === 0 && (
               <div className="text-center py-4">
                 <p className="text-xs text-muted-stone/70 italic">

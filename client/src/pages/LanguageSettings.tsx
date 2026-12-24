@@ -14,32 +14,16 @@ export default function LanguageSettings() {
     <DashboardLayout>
       <div className="page-frame max-w-4xl">
         <div>
-          {/* Back button */}
-          <button
-            onClick={() => navigate(-1)}
-            className="mb-6 bg-soft-gray hover:bg-border-gray px-3 py-1.5 rounded-xl transition-colors inline-flex items-center gap-1"
-          >
-            <ThiingsIcon name="arrow-left" size="sm" />
-            <span className="text-stone-gray">{t('common.back')}</span>
-          </button>
-
           {/* Settings card */}
-          <div className="glass-panel p-8">
-            {/* Header */}
-            <div className="flex items-center gap-3 mb-8">
-              <div className="p-3 bg-burgundy/10 rounded-xl">
-                <ThiingsIcon name="globe" pxSize={32} />
-              </div>
-              <div>
-                <h1 className="font-serif text-2xl sm:text-3xl text-deep-charcoal tracking-tight flex items-center">
-                  <span className="w-2 h-2 rounded-full bg-burgundy inline-block mr-2" />
-                  {t('settings.languageSettings')}
-                </h1>
-                <p className="text-stone-gray mt-1">
-                  {t('onboarding.languageDescription')}
-                </p>
-              </div>
-            </div>
+          <div>
+            <header className="mb-8">
+              <h1 className="font-serif text-3xl sm:text-4xl text-deep-charcoal tracking-tight">
+                {t('settings.languageSettings')}
+              </h1>
+              <p className="text-[15px] text-stone-gray mt-2">
+                {t('onboarding.languageDescription')}
+              </p>
+            </header>
 
             {/* Language selector */}
             <div className="space-y-6">
