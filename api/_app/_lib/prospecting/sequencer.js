@@ -93,6 +93,29 @@ async function pickTemplate(touchNumber, campanha = null) {
   return all[Math.floor(Math.random() * all.length)];
 }
 
+// Meta: "Number of parameters does not match the expected number of params".
+const META_PARAMETROS_NAO_BATEM = 132000;
+
+/**
+ * Manda o template com o nome do restaurante em {{1}}; se a Meta disser que o
+ * template não tem essa variável, manda sem ela.
+ *
+ * O cadastro não sabe quantas variáveis cada template tem: `body_preview` é
+ * texto livre, às vezes vazio ou resumido (o do `olimpia_toque3` não mostra o
+ * {{1}} e o envio com nome passa). Quem sabe é a Meta. A segunda tentativa não
+ * arrisca duplicar: 132000 é recusa explícita, nada saiu. Resultado AMBÍGUO não
+ * traz `errorCode` e por isso nunca cai aqui.
+ */
+async function enviarTemplateAoLead(lead, tpl) {
+  const enviar = (parametros) => sendTemplateMessage(
+    lead.whatsapp_phone, tpl.meta_template_name, tpl.template_lang, parametros,
+    { phoneNumberId: getProspectingPhoneNumberId() },
+  );
+  const comNome = await enviar([lead.name || '']);
+  if (comNome.success || comNome.errorCode !== META_PARAMETROS_NAO_BATEM) return comNome;
+  return enviar([]);
+}
+
 /**
  * Dispatch cold intros to leads that have never been contacted.
  * @param {{limit?: number}} [opts]
@@ -155,10 +178,7 @@ async function dispatchIntros({ limit = 20, territorio = null, force = false, ca
     // Per-lead variant assignment at send time (coherent A/B experience).
     const tpl = await pickTemplate(1, campanha);
     // {{1}} in the intro templates is the RESTAURANT name ("Vi o restaurante {{1}}").
-    const res = await sendTemplateMessage(
-      lead.whatsapp_phone, tpl.meta_template_name, tpl.template_lang, [lead.name || ''],
-      { phoneNumberId: getProspectingPhoneNumberId() },
-    );
+    const res = await enviarTemplateAoLead(lead, tpl);
 
     if (res.success) {
       await markIntro(lead.id, { status: 'sent', wamid: res.messageId });
@@ -234,10 +254,7 @@ async function dispatchReferralIntros({ limit = 3, leadId = null, nowMs = Date.n
       if (!claimed) { summary.skipped++; continue; }
 
       // {{1}} is the restaurant name — for a referral that's still exactly right.
-      const res = await sendTemplateMessage(
-        lead.whatsapp_phone, tpl.meta_template_name, tpl.template_lang, [lead.name || ''],
-        { phoneNumberId: getProspectingPhoneNumberId() },
-      );
+      const res = await enviarTemplateAoLead(lead, tpl);
       if (res.success) {
         await markIntro(lead.id, { status: 'sent', wamid: res.messageId });
         await patchLead(lead.id, {
@@ -331,10 +348,7 @@ async function dispatchFollowups({ limit = 10, nowMs = Date.now() } = {}) {
         .select('id');
       if (!Array.isArray(claimed) || claimed.length === 0) { summary.skipped++; continue; }
 
-      const res = await sendTemplateMessage(
-        lead.whatsapp_phone, tpl.meta_template_name, tpl.template_lang, [lead.name || ''],
-        { phoneNumberId: getProspectingPhoneNumberId() },
-      );
+      const res = await enviarTemplateAoLead(lead, tpl);
       if (res.success) {
         await storeMessage({
           leadId: lead.id, direcao: 'out', wamid: res.messageId || null,
@@ -439,10 +453,7 @@ async function dispatchReengages({ limit = 5, nowMs = Date.now() } = {}) {
       const slot = await consumeSendSlot();
       if (!slot.allowed) { summary.blocked++; summary.capHit = true; break; }
 
-      const res = await sendTemplateMessage(
-        lead.whatsapp_phone, tpl.meta_template_name, tpl.template_lang, [lead.name || ''],
-        { phoneNumberId: getProspectingPhoneNumberId() },
-      );
+      const res = await enviarTemplateAoLead(lead, tpl);
       if (res.success) {
         await storeMessage({
           leadId: lead.id, direcao: 'out', wamid: res.messageId || null,
