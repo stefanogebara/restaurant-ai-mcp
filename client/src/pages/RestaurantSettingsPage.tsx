@@ -241,7 +241,7 @@ export default function RestaurantSettingsPage() {
   if (isLoading) {
     return (
       <DashboardLayout>
-        <div className="p-6 sm:p-10 max-w-3xl mx-auto space-y-6 mt-14 lg:mt-0">
+        <div className="page-frame max-w-4xl space-y-6">
           {[1, 2, 3].map((i) => (
             <div key={i} className="border-b hairline py-5 animate-pulse space-y-3">
               <div className="h-5 w-40 rounded bg-soft-gray" />
@@ -257,7 +257,7 @@ export default function RestaurantSettingsPage() {
   if (error) {
     return (
       <DashboardLayout>
-        <div className="p-6 sm:p-10 max-w-3xl mx-auto mt-14 lg:mt-0 text-center">
+        <div className="page-frame max-w-4xl text-center">
           <p className="mb-3 text-sm text-red-700">{t('settings.loadError', 'Failed to load restaurant settings.')}</p>
           <button
             type="button"
@@ -273,7 +273,7 @@ export default function RestaurantSettingsPage() {
 
   return (
     <DashboardLayout>
-      <div className="p-4 sm:p-6 lg:p-10 max-w-3xl mx-auto mt-14 lg:mt-0 pb-24 sm:pb-10 overflow-x-hidden">
+      <div className="page-frame max-w-4xl overflow-x-hidden">
         <div className="pl-10 lg:pl-0 mb-8">
           <h1 className="font-serif text-3xl sm:text-4xl text-deep-charcoal tracking-tight">
             {t('settings.title', 'Restaurant Settings')}

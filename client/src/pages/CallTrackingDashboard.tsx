@@ -126,8 +126,8 @@ export default function CallTrackingDashboard() {
 
   return (
     <DashboardLayout>
-      <div className="min-h-screen p-4 sm:p-6 md:p-8 lg:px-10 lg:py-8">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 sm:gap-12">
+      <div className="page-frame min-h-screen">
+        <div className="flex flex-col gap-3 sm:gap-12">
 
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

@@ -12,8 +12,8 @@ export default function LanguageSettings() {
 
   return (
     <DashboardLayout>
-      <div className="py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-3xl mx-auto">
+      <div className="page-frame max-w-4xl">
+        <div>
           {/* Back button */}
           <button
             onClick={() => navigate(-1)}
@@ -31,7 +31,7 @@ export default function LanguageSettings() {
                 <ThiingsIcon name="globe" pxSize={32} />
               </div>
               <div>
-                <h1 className="text-2xl text-deep-charcoal tracking-tight flex items-center">
+                <h1 className="font-serif text-2xl sm:text-3xl text-deep-charcoal tracking-tight flex items-center">
                   <span className="w-2 h-2 rounded-full bg-burgundy inline-block mr-2" />
                   {t('settings.languageSettings')}
                 </h1>

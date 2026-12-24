@@ -303,10 +303,10 @@ export default function CouponsPage() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
+      <div className="page-frame max-w-5xl">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-xl text-deep-charcoal">
+          <h1 className="font-serif text-3xl sm:text-4xl text-deep-charcoal tracking-tight">
             {t('coupons.title', 'Cupons e Promoções')}
           </h1>
           {!showForm && (

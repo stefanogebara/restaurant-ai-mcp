@@ -198,7 +198,7 @@ export default function VoiceSettingsPage() {
   if (isAccessError) {
     return (
       <DashboardLayout>
-        <section className="p-6 mt-14 lg:mt-0 lg:p-8 max-w-5xl" role="alert">
+        <section className="page-frame max-w-5xl" role="alert">
           <h1 className="font-serif text-3xl text-deep-charcoal">{t('voiceSettings.accessCheckFailedTitle')}</h1>
           <p className="mt-3 max-w-2xl text-[15px] text-muted-stone">{t('voiceSettings.accessCheckFailedHint')}</p>
           <button
@@ -220,7 +220,7 @@ export default function VoiceSettingsPage() {
   if (isLoadingConfig || isLoadingAccess || isLoadingEngine) {
     return (
       <DashboardLayout>
-        <div className="p-6 mt-14 lg:mt-0 lg:p-8 max-w-5xl" role="status" aria-label={t('voiceSettings.loadingAriaLabel', 'Loading voice settings')}>
+        <div className="page-frame max-w-5xl" role="status" aria-label={t('voiceSettings.loadingAriaLabel', 'Loading voice settings')}>
           <Skeleton className="h-4 w-48 mb-2" />
           <Skeleton className="h-8 w-64 mb-1" />
           <Skeleton className="h-4 w-80 mb-6" />
@@ -256,7 +256,7 @@ export default function VoiceSettingsPage() {
   if (isConfigError || isEngineError) {
     return (
       <DashboardLayout>
-        <div className="p-6 mt-14 lg:mt-0 lg:p-8 max-w-5xl">
+        <div className="page-frame max-w-5xl">
           <div className="mt-8 text-center py-16">
             <div className="max-w-md mx-auto">
               <ThiingsIcon name="alert-circle" pxSize={28} className="text-red-700 mx-auto mb-3" />
@@ -285,7 +285,7 @@ export default function VoiceSettingsPage() {
 
   return (
     <DashboardLayout>
-      <div className="p-6 mt-14 lg:mt-0 lg:p-8 max-w-5xl">
+      <div className="page-frame max-w-5xl">
         <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between mb-8">
           <div>
             <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone mb-2">

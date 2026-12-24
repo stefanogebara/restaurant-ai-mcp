@@ -116,9 +116,9 @@ export default function TeamPage() {
 
   return (
     <DashboardLayout>
-    <div className="max-w-2xl mx-auto px-4 py-8 pb-24">
+    <div className="page-frame max-w-4xl">
       <div className="mb-8">
-        <h1 className="pl-12 lg:pl-0 font-serif text-3xl text-deep-charcoal sm:text-4xl">{t('team.title')}</h1>
+        <h1 className="font-serif text-3xl sm:text-4xl text-deep-charcoal tracking-tight">{t('team.title')}</h1>
         <p className="mt-3 text-[15px] text-muted-stone">{t('team.subtitle')}</p>
       </div>
 
