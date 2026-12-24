@@ -210,7 +210,7 @@ export function trackShareClicked(props: { location: 'demo_dashboard' | 'landing
   safeCapture('share_clicked', props);
 }
 
-export function trackDemoFunnel(props: { step: 'demo_started' | 'demo_interacted' | 'demo_share_clicked' | 'signup_started' | 'match_confirmed' | 'match_rejected' | 'suggestion_picked' | 'new_restaurant_path' | 'demo_chat_opened' | 'demo_chat_booking_confirmed' | 'demo_dashboard_revealed' | 'demo_contact_captured'; preset?: string }): void {
+export function trackDemoFunnel(props: { step: 'demo_started' | 'demo_interacted' | 'demo_share_clicked' | 'signup_started' | 'match_confirmed' | 'match_rejected' | 'suggestion_picked' | 'new_restaurant_path' | 'demo_chat_opened' | 'demo_chat_booking_confirmed' | 'demo_dashboard_revealed' | 'demo_contact_captured' | 'guide_offered' | 'guide_started' | 'guide_finished' | 'guide_dismissed'; preset?: string }): void {
   safeCapture('demo_funnel', props);
 }
 

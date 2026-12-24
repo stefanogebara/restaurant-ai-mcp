@@ -9,6 +9,7 @@ import DemoWhatsAppSim, { type DemoChatBooking } from '../components/demo/DemoWh
 import ConversaPrimeiro from '../components/demo/ConversaPrimeiro';
 import CapturaPosAha from '../components/demo/CapturaPosAha';
 import TesteAgora from '../components/demo/TesteAgora';
+import GuiaOlimpia from '../components/demo/GuiaOlimpia';
 import QuemFicaComEla from '../components/demo/QuemFicaComEla';
 import TesteTerminou, { ParteFechada } from '../components/demo/TesteTerminou';
 import TestarNoMeuWhatsApp from '../components/demo/TestarNoMeuWhatsApp';
@@ -179,6 +180,26 @@ export default function DemoDashboard() {
     }
   }, [toWhatsAppDoor, conversaKey, isEmbed, expired, tokenSession?.restaurant?.id, presetKey]);
 
+  // ---- Olímpia: o passeio roteirizado, oferecido uma vez por token ----
+  // Aparece quando a conversa de abertura termina, como um convite pequeno
+  // no pé da tela. Nunca cobre a conversa, uma ligação ou outra aba do painel.
+  const guiaKey = demoToken ? `seatable-guia-vista:${demoToken}` : null;
+  const [showGuia, setShowGuia] = useState(false);
+  const offerGuia = () => {
+    if (!guiaKey || isEmbed || expired) return;
+    try {
+      if (sessionStorage.getItem(guiaKey)) return;
+      sessionStorage.setItem(guiaKey, '1');
+    } catch { /* private mode: oferece mesmo assim, uma vez por carga */ }
+    setActiveView('dashboard');
+    setShowGuia(true);
+  };
+
+  // Quando o dono assume (reabre a conversa, liga, troca de aba), ela sai de vez.
+  useEffect(() => {
+    if (showGuia && (showConversa || callActive || activeView !== 'dashboard')) setShowGuia(false);
+  }, [showGuia, showConversa, callActive, activeView]);
+
   const handleConversaDone = (booking: DemoChatBooking | null) => {
     // The chat door reopens the conversation: the panel is only "revealed" once.
     let reopened = false;
@@ -201,7 +222,10 @@ export default function DemoDashboard() {
       setChatBooking(booking);
       trackDemoFunnel({ step: 'demo_chat_booking_confirmed', preset: presetKey });
     }
-    if (!reopened) trackDemoFunnel({ step: 'demo_dashboard_revealed', preset: presetKey });
+    if (!reopened) {
+      trackDemoFunnel({ step: 'demo_dashboard_revealed', preset: presetKey });
+      offerGuia();
+    }
   };
 
   // The booking card points to the WhatsApp door instead of repeating its form.
@@ -342,7 +366,7 @@ export default function DemoDashboard() {
                     {!refused && (
                       <>
                         {' · '}
-                        <Link to={conversionHref} onClick={stashDemoToken} className="underline underline-offset-2 hover:text-white">
+                        <Link to={conversionHref} onClick={stashDemoToken} data-guia="ficar" className="underline underline-offset-2 hover:text-white">
                           {t.keepData}
                         </Link>
                       </>
@@ -418,15 +442,17 @@ export default function DemoDashboard() {
 
         {/* The three doors of the test. Outside the views, so a call survives a change of view. */}
         {tokenSession?.restaurant?.id && (
-          <TesteAgora
-            demoToken={demoToken}
-            restaurantId={tokenSession.restaurant.id}
-            restaurantName={restaurantName}
-            lang={lang}
-            closed={expired}
-            onOpenChat={() => setShowConversa(true)}
-            onCallActiveChange={setCallActive}
-          />
+          <div data-guia="portas">
+            <TesteAgora
+              demoToken={demoToken}
+              restaurantId={tokenSession.restaurant.id}
+              restaurantName={restaurantName}
+              lang={lang}
+              closed={expired}
+              onOpenChat={() => setShowConversa(true)}
+              onCallActiveChange={setCallActive}
+            />
+          </div>
         )}
 
         {/* A preview made for a lead: only that lead may keep it. */}
@@ -537,6 +563,7 @@ export default function DemoDashboard() {
         </div>
 
         {/* Stats Row */}
+        <div data-guia="numeros">
         <StatsBar
           occupiedTables={demo.stats.occupiedTables}
           totalTables={demo.stats.totalTables}
@@ -548,6 +575,7 @@ export default function DemoDashboard() {
           predictedRevenue={demo.stats.totalRevenue > 0 ? demo.stats.totalRevenue : undefined}
           isLoading={false}
         />
+        </div>
 
         {/* Real Google Places data card — only for users who came through
             /demo/setup with a real scrape. Falls back to preset info for
@@ -555,7 +583,7 @@ export default function DemoDashboard() {
         {realScrapedData?.manual ? (
           /* Demo manual (restaurante novo, F4): nada de espelho vazio do
              Google — o card celebra o que o dono acabou de configurar. */
-          <div className="liquid-capsule p-6">
+          <div data-guia="conhece" className="liquid-capsule p-6">
             <p className="text-[11px] font-semibold tracking-wide uppercase text-emerald-700 mb-1.5">
               {t.manualCardTitle}
             </p>
@@ -568,7 +596,9 @@ export default function DemoDashboard() {
                 que o dono ainda não conhece do próprio restaurante. O card
                 de dados do Google vira material de apoio, reenquadrado como
                 "o que a sua IA usou para te responder". */}
-            <AIKnowsCard menu={realScrapedData.menu} insights={realScrapedData.insights} />
+            <div data-guia="conhece" className="empty:hidden">
+              <AIKnowsCard menu={realScrapedData.menu} insights={realScrapedData.insights} />
+            </div>
             <RealRestaurantCard
               data={realScrapedData}
               conversionHref={conversionHref}
@@ -611,6 +641,7 @@ export default function DemoDashboard() {
                 initial={{ opacity: 0, y: -12, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }}
+                data-guia="reservas"
                 className="liquid-capsule px-6 py-4 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
@@ -639,6 +670,7 @@ export default function DemoDashboard() {
                 onGoToDoor={tokenSession?.restaurant?.id ? goToWhatsAppDoor : undefined}
               />
             )}
+            <div data-guia={chatBooking ? undefined : 'reservas'}>
             <ReservationsList
               todayReservations={demo.todayReservations}
               tomorrowReservations={demo.tomorrowReservations}
@@ -650,6 +682,7 @@ export default function DemoDashboard() {
               isLoading={false}
               language={lang as 'en' | 'es' | 'pt-BR'}
             />
+            </div>
           </div>
 
           {/* Right Column: Waitlist */}
@@ -717,6 +750,18 @@ export default function DemoDashboard() {
           onRefreshDemo={refreshDemo}
           t={t}
           onDone={handleConversaDone}
+        />
+      )}
+
+      {/* Olímpia: só no painel principal, e dá passagem a qualquer outra janela. */}
+      {showGuia && !expired && (
+        <GuiaOlimpia
+          restaurantName={restaurantName}
+          lang={lang}
+          fezReserva={!!chatBooking}
+          pausada={showLangPopup || showExitPopup || showWalkInModal || !!selectedCustomer}
+          onClose={() => setShowGuia(false)}
+          onEvent={(step) => trackDemoFunnel({ step, preset: presetKey })}
         />
       )}
 
