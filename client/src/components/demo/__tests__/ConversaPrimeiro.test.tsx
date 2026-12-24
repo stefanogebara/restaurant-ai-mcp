@@ -7,7 +7,7 @@
  *     booking para o painel inserir a reserva.
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import ConversaPrimeiro from '../ConversaPrimeiro';
 import type { DemoChatBooking } from '../DemoWhatsAppSim';
@@ -55,6 +55,8 @@ function renderOverlay(onDone = vi.fn()) {
 }
 
 describe('ConversaPrimeiro', () => {
+  beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
+
   it('repassa o token e o pedido de atualização do painel ao chat', () => {
     const onRefreshDemo = vi.fn();
     render(
@@ -95,7 +97,11 @@ describe('ConversaPrimeiro', () => {
     // findBy*: o AnimatePresence (mode="wait") só monta o bloco de payoff
     // depois da animação de saída do link de pular.
     expect(await screen.findByText(/Reserva confirmada/)).toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: t.convBookedCta }));
+    // O botão nasce abaixo do telefone: ele rola para a tela, sem roubar o foco.
+    const cta = await screen.findByRole('button', { name: t.convBookedCta });
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'nearest' }));
+    expect(cta).not.toHaveFocus();
+    fireEvent.click(cta);
     expect(onDone).toHaveBeenCalledWith(BOOKING);
   });
 });

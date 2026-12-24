@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, screen, waitFor } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { BrowserRouter, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { renderWithProviders } from '../../test/renderWithProviders';
@@ -29,6 +29,11 @@ const request = vi.fn<typeof fetch>();
 // between 23:29 and 23:59 (CI did, at 23:53 UTC on 2026-11-11). Pin "now" to
 // midday, faking only Date so React Query and waitFor keep real timers.
 const MIDDAY = new Date(2027, 1, 26, 12, 0, 0);
+// The clock was not the last cause. Each first render here loads the booking
+// page cold, and with the whole suite running in parallel on a busy machine
+// that took over the default 1 s wait (2026-12-23: 2.4 s, slot not found).
+// The suite's own limit for a test is 15 s; a wait may use 5 of them.
+configure({ asyncUtilTimeout: 5000 });
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(MIDDAY);

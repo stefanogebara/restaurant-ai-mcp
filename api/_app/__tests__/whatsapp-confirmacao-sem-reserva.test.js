@@ -163,7 +163,8 @@ describe('a second booking in a chat that already holds a real code', () => {
     ['an example of the format', 'Quero cancelar', 'Me manda o código? Ele é assim: RES-20261220-XXXX'],
   ])('%s is left alone', async (_n, message, final) => {
     mockCreate.mockResolvedValueOnce(text(final));
-    expect(await run(message, history)).toBe(final);
+    // "Left alone" is about the words: Markdown bold still becomes WhatsApp bold.
+    expect(await run(message, history)).toBe(final.replace(/\*\*/g, '*'));
     expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 });

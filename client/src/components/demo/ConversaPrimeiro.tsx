@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import DemoWhatsAppSim, { type DemoChatBooking } from './DemoWhatsAppSim';
 import type { DemoStrings } from '../../hooks/useDemoLocale';
@@ -49,6 +49,17 @@ export default function ConversaPrimeiro({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [booking, onDone]);
+
+  // A reserva fechou: o botão que leva ao painel nasce abaixo do telefone, e
+  // numa tela de notebook ficava fora da vista. Ele rola para a tela, o mínimo
+  // necessário, para a confirmação que o dono está lendo não sair de cena. O
+  // foco fica onde estava: quem segue digitando não fecha a conversa sem querer.
+  const verNoPainel = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!booking) return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    verNoPainel.current?.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'nearest' });
+  }, [booking]);
 
   return (
     <div
@@ -104,6 +115,7 @@ export default function ConversaPrimeiro({
                   ✓ {t.convBooked}
                 </p>
                 <button
+                  ref={verNoPainel}
                   type="button"
                   onClick={() => onDone(booking)}
                   className="px-8 py-3.5 bg-burgundy hover:bg-burgundy-dark text-white text-[15px] font-semibold rounded-full transition-colors shadow-lg"

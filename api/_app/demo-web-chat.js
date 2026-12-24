@@ -132,12 +132,15 @@ async function handler(req, res) {
       averageDiningDurationMinutes: config.average_dining_duration_minutes,
     };
     const externalId = bookingExternalId(inboundContext, restaurantId);
-    const notice = (booking) => (booking ? NOTICE[language] : null);
+    // The notices are ours, not the AI's: they follow the language of the page
+    // the visitor is reading. The AI itself answers in the language it is written to.
+    const pageLanguage = ['pt', 'en', 'es'].find(l => l === String(req.body?.lang || '').toLowerCase().split(/[-_]/)[0]) || language;
+    const notice = (booking) => (booking ? NOTICE[pageLanguage] : null);
 
     // Mesmo message_id de novo: o motor não roda outra vez.
     const earlier = await findBooking(restaurantId, externalId).catch(() => null);
     if (earlier) {
-      return res.json({ reply: ALREADY[language], booking: earlier, test_mode_notice: notice(earlier) });
+      return res.json({ reply: ALREADY[pageLanguage], booking: earlier, test_mode_notice: notice(earlier) });
     }
 
     let session = await getOrCreateSession(identity.senderPhone, `web:${restaurantId}`, identity);
