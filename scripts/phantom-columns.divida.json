@@ -26,11 +26,6 @@
     "customer_history.vip_status",
     "customer_history.vip_status"
   ],
-  "_crons/pre-reservation-upsell.js": [
-    "customer_history.favorite_dishes",
-    "customer_history.preferences",
-    "customer_history.visit_count"
-  ],
   "ml-outcomes.js": [
     "customer_history.last_visit_date",
     "customer_history.total_no_shows",

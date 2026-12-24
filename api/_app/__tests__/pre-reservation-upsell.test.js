@@ -172,9 +172,8 @@ describe('pre-reservation-upsell cron', () => {
       { id: '1', reservation_id: 'res-001', customer_name: 'Alice', customer_phone: '+1555000001', date: '2026-03-15', time: '20:00', party_size: 2 },
     ]);
     setTableData('upsell_messages_log', []);
-    setTableData('customer_history', []);
     setTableData('customer_ltv', []);
-    setTableData('manager_memory', []);
+    setTableData('manager_memory', [{ content: 'Cacio e pepe' }]);
 
     const req = mockReq('Bearer test-secret');
     const res = mockRes();
@@ -199,9 +198,8 @@ describe('pre-reservation-upsell cron', () => {
       { id: '1', reservation_id: 'res-001', customer_name: 'Alice', customer_phone: '+1555000001', date: '2026-03-15', time: '20:00', party_size: 2 },
     ]);
     setTableData('upsell_messages_log', []);
-    setTableData('customer_history', []);
     setTableData('customer_ltv', []);
-    setTableData('manager_memory', []);
+    setTableData('manager_memory', [{ content: 'Cacio e pepe' }]);
 
     mockGuestAllowed = false;
     try {
@@ -228,9 +226,8 @@ describe('pre-reservation-upsell cron', () => {
       { id: '1', reservation_id: 'res-001', customer_name: 'Alice', customer_phone: '+1555000001', date: '2026-03-15', time: '20:00', party_size: 2 },
     ]);
     setTableData('upsell_messages_log', []);
-    setTableData('customer_history', []);
     setTableData('customer_ltv', []);
-    setTableData('manager_memory', []);
+    setTableData('manager_memory', [{ content: 'Cacio e pepe' }]);
     const upserts = [];
     const base = mockFrom.getMockImplementation();
     mockFrom.mockImplementation((table) => {
@@ -268,6 +265,48 @@ describe('pre-reservation-upsell cron', () => {
     await handler(req, res);
 
     expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+  });
+
+  describe('o que não pode chegar ao cliente', () => {
+    const { generateUpsellMessage } = require('../_lib/upsell-generator');
+    beforeEach(() => {
+      setTableData('restaurant_config', [{ id: 'r1', restaurant_name: 'Cantina', notification_preferences: { pre_reservation_upsell: true } }]);
+      setTableData('reservations', [
+        { id: '1', reservation_id: 'res-1', customer_name: 'Ana', customer_phone: '+5511987654321', time: '20:00', party_size: 2 },
+      ]);
+      setTableData('manager_memory', [{ content: 'Cacio e pepe' }]);
+    });
+    const run = () => handler(mockReq('Bearer test-secret'), mockRes());
+
+    it('sem cardápio ensinado, a IA não é chamada: ela inventaria pratos', async () => {
+      setTableData('manager_memory', []);
+      await run();
+      expect(generateUpsellMessage).not.toHaveBeenCalled();
+      expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+    });
+
+    it.each(['allergies', 'dietary_restrictions', 'dietary_preferences'])('com %s anotada, nenhuma sugestão', async (campo) => {
+      setTableData('customer_ltv', [{ customer_phone: '+551187654321', [campo]: ['camarão'] }]); // sem o nono dígito
+      await run();
+      expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+    });
+
+    it('se o histórico não pôde ser lido, não arrisca', async () => {
+      setTableData('customer_ltv', null, { message: 'timeout' });
+      await run();
+      expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+    });
+
+    it('o histórico vem do schema restaurant e chega à IA', async () => {
+      setTableData('customer_ltv', [{ customer_phone: '+5511987654321', customer_tier: 'vip', total_visits: 7, allergies: [] }]);
+      const abertos = [];
+      const { supabaseAdmin } = require('../_lib/supabase');
+      mockSchema.mockImplementation((s) => ({ from: (t) => { abertos.push(`${s}.${t}`); return supabaseAdmin.from(t); } }));
+      await run();
+      expect(abertos).toContain('restaurant.customer_ltv');
+      expect(generateUpsellMessage).toHaveBeenCalledWith(expect.objectContaining({ visitCount: 7, customerTier: 'vip' }));
+      expect(mockSendWhatsAppMessage).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('logs to cron tracker on success', async () => {
