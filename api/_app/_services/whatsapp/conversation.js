@@ -484,6 +484,15 @@ async function compressOldHistory(history) {
 /**
  * Process a message with AI (OpenAI-compatible API)
  */
+/**
+ * The model sometimes writes Markdown bold (`**text**`). WhatsApp's bold is one
+ * asterisk on each side, so the guest saw the raw marks. Same words, one asterisk.
+ */
+function whatsappBold(text) {
+  if (typeof text !== 'string') return text;
+  return text.replace(/\*\*([^*\n]+?)\*\*/g, '*$1*');
+}
+
 async function processWithAI(userMessage, session, conversationHistory = [], inboundContext = {}) {
   const language = session?.restaurant?.agent_language || session?.restaurant?.language || session?.language || 'pt';
 
@@ -716,7 +725,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
       choice = data.choices?.[0];
       }
 
-      return correctWeekdays(choice?.message?.content, currentDateTime.date) || (mutationAttempted ? mutationFallback(language, lastMutation)
+      return whatsappBold(correctWeekdays(choice?.message?.content, currentDateTime.date)) || (mutationAttempted ? mutationFallback(language, lastMutation)
         : 'Desculpe, tive dificuldade em processar isso. Pode tentar novamente?');
 
     } catch (error) {
@@ -740,6 +749,7 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
 
 module.exports = {
   processWithAI,
+  whatsappBold,
   callChatCompletions,
   cleanHistoryForStorage,
   compressOldHistory,

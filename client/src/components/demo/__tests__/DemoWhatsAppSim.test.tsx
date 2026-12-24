@@ -55,7 +55,7 @@ describe('DemoWhatsAppSim — demo com token', () => {
 
     expect(fetchMock.mock.calls[0][0]).toBe('/api/demo/web-chat');
     const first = lastBody(0);
-    expect(first).toEqual({ token: 'tok-1', message: 'Mesa pra 4 sexta', message_id: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(first).toEqual({ token: 'tok-1', message: 'Mesa pra 4 sexta', message_id: expect.stringMatching(/^[0-9a-f-]{36}$/), lang: 'pt-BR' });
     expect(first).not.toHaveProperty('history');
     expect(lastBody(1).message_id).not.toBe(first.message_id);
   });
@@ -72,6 +72,15 @@ describe('DemoWhatsAppSim — demo com token', () => {
       reservation_id: 'R-123', date: '2026-12-26', time: '20:00', party_size: 4, name: 'Marina Souza',
     });
     expect(onRefreshDemo).toHaveBeenCalledTimes(1);
+  });
+
+  it('o negrito do WhatsApp aparece em negrito, sem asteriscos na bolha', async () => {
+    fetchMock.mockImplementation(() => jsonResponse(200, { reply: 'Tudo certo!\n*Confirmação: RES-1*\nAté sábado', booking: null, test_mode_notice: null }));
+    render(<DemoWhatsAppSim restaurantName="Cantina" lang="pt-BR" restaurantId="r1" demoToken="tok-1" />);
+    type('confirma');
+    const forte = await screen.findByText('Confirmação: RES-1');
+    expect(forte.tagName).toBe('STRONG');
+    expect(forte.parentElement!.textContent).not.toContain('*');
   });
 
   it('mostra test_mode_notice como uma linha de texto sob a resposta, nunca como HTML', async () => {

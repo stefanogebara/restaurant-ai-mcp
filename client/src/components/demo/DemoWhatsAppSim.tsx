@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import TestarNoMeuWhatsApp from './TestarNoMeuWhatsApp';
 
@@ -113,6 +113,13 @@ const labels = {
 const agora = () =>
   new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
+/** O negrito do WhatsApp (`*texto*`) vira negrito na bolha, como no aplicativo. */
+function comNegrito(text: string): ReactNode {
+  const partes = text.split(/\*([^*\n]+)\*/g);
+  if (partes.length === 1) return text;
+  return partes.map((parte, i) => (i % 2 === 1 ? <strong key={i} className="font-semibold">{parte}</strong> : parte));
+}
+
 export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, presetKey, demoToken, onBooking, onRefreshDemo, compact = false }: DemoWhatsAppSimProps) {
   const t = labels[lang as keyof typeof labels] ?? labels.en;
   const [messages, setMessages] = useState<ChatMsg[]>([
@@ -141,7 +148,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
         res = await fetch('/api/demo/web-chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: demoToken, message: text, message_id: messageId }),
+          body: JSON.stringify({ token: demoToken, message: text, message_id: messageId, lang }),
         });
       } catch (err) {
         console.warn('[demo-whatsapp] chamada falhou:', (err as Error)?.name);
@@ -293,7 +300,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
                     : 'bg-white text-[#111] rounded-tl-[4px]'
                 }`}
               >
-                {msg.text}
+                {comNegrito(msg.text)}
                 {msg.notice && (
                   <div className="mt-1 text-[11px] leading-snug text-muted-stone">{msg.notice}</div>
                 )}

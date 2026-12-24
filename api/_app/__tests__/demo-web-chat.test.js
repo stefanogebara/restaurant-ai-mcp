@@ -198,6 +198,19 @@ test('the notice is always set with a booking (placeholder or verified phone), n
   expect((await chamar()).body.test_mode_notice).toMatch(/In production/);
 });
 
+test('our notice follows the language of the page the visitor reads, not the restaurant, and ignores an unknown one', async () => {
+  const ctx = { providerName: 'web', receiver: RECEIVER, messageId: MSG };
+  processWithAI.mockImplementation(async () => { global.__reservas.set(bookingExternalId(ctx, RID), RESERVA); return 'ok'; });
+  // The restaurant is Portuguese; the visitor reads the demo in English.
+  expect((await chamar({ lang: 'en' })).body.test_mode_notice).toMatch(/In production/);
+  global.__reservas.clear();
+  expect((await chamar({ lang: 'es-ES' })).body.test_mode_notice).toMatch(/producción/);
+  global.__reservas.clear();
+  expect((await chamar({ lang: 'fr' })).body.test_mode_notice).toMatch(/Em produção/);
+  // The engine still gets the restaurant's language.
+  expect(processWithAI.mock.calls[0][3].language).toBe('pt');
+});
+
 test('the same message_id twice yields one booking and one engine call', async () => {
   const ctx = { providerName: 'web', receiver: RECEIVER, messageId: MSG };
   processWithAI.mockImplementation(async () => { global.__reservas.set(bookingExternalId(ctx, RID), RESERVA); return 'Reservado!'; });
