@@ -445,6 +445,7 @@ function Closing() {
         <footer className="lgx-foot">
           <span>© 2026 Seatable</span>
           <Link to="/precos">Planos</Link>
+          <Link to="/login">Entrar</Link>
           <Link to="/privacy">Privacidade</Link>
           <Link to="/terms">Termos</Link>
           <a href="mailto:hello@seatable.one">hello@seatable.one</a>

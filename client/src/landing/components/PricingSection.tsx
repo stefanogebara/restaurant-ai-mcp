@@ -48,7 +48,7 @@ export default function PricingSection() {
             const planName = t(`landing.pricing.${tierKey}.name`, tier.name);
             const featureCount = FEATURE_COUNTS[tierKey] || tier.features.length;
             return (
-              <div key={tierKey} className={`relative px-8 sm:px-9 py-12 ${isFeatured ? 'bg-deep-charcoal' : 'bg-white/45 backdrop-blur-[18px]'}`}>
+              <div key={tierKey} className={`relative flex flex-col px-8 sm:px-9 py-12 ${isFeatured ? 'bg-deep-charcoal' : 'bg-white/45 backdrop-blur-[18px]'}`}>
                 {/* "Mais popular" badge on the featured tier — anchors the
                     visitor's eye to the recommended plan. The audit found
                     the dark-charcoal background was doing all the work to
@@ -101,7 +101,7 @@ export default function PricingSection() {
                   to={withBillingPlan(user ? '/welcome' : '/login', tierKey)}
                   onClick={() => trackPricingPlanClicked({ plan: tier.name, price: 0 })}
                   aria-label={`${planName} — ${tierPrice(tier, currency)} /${t('landing.pricing.perMonth')}`}
-                  className={`w-full py-3.5 rounded-full text-sm font-semibold transition-colors flex items-center justify-center ${
+                  className={`mt-auto w-full py-3.5 rounded-full text-sm font-semibold transition-colors flex items-center justify-center ${
                     isFeatured
                       ? 'bg-burgundy text-white hover:bg-burgundy-dark'
                       : 'border border-stone-300 text-deep-charcoal hover:border-muted-stone'

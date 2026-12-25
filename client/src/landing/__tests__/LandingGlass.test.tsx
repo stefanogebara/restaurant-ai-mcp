@@ -54,7 +54,7 @@ describe('LandingGlass (home page)', () => {
   it('keeps pricing, sign-in and legal links reachable', () => {
     renderPage();
     expect(screen.getAllByRole('link', { name: 'Planos' })[0]).toHaveAttribute('href', '/precos');
-    expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login');
+    expect(screen.getAllByRole('link', { name: 'Entrar' })[0]).toHaveAttribute('href', '/login');
     expect(screen.getByRole('link', { name: 'Privacidade' })).toHaveAttribute('href', '/privacy');
   });
 

@@ -246,8 +246,8 @@
 .lgx-ask input:focus-visible { outline: none; }
 .lgx-ask:focus-within { border-color: rgba(255, 255, 255, 0.5); box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.10); }
 .lgx-end .lgx-fine { margin-top: 16px; }
-.lgx-foot { display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--lgx-ink-3); font-size: 13px; }
-.lgx-foot a { color: inherit; text-decoration: none; }
+.lgx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 22px; color: var(--lgx-ink-3); font-size: 13px; }
+.lgx-foot a { display: inline-flex; align-items: center; min-height: 40px; color: inherit; text-decoration: none; }
 .lgx-foot a:hover { color: var(--lgx-ink); }
 
 /* ------------------------------------------------------------- a espinha */

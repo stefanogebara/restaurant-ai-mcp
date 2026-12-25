@@ -34,9 +34,12 @@ export default function PricingPage() {
       <SiteNav showLanguage />
       <div aria-hidden="true" className={SITE_NAV_OFFSET} />
 
+      <PricingSection />
+
       {/* Trust strip — the LGPD / encryption / human-support reassurance the
-          Brazilian SMB owner always asks about right before seeing prices. */}
-      <div className="pt-12 pb-2">
+          Brazilian SMB owner always asks about right before choosing a plan. Sits below the plan
+          cards so the prices are the first thing on the page. */}
+      <div className="-mt-10 pb-20">
         <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 px-6 mb-3">
           <span className="inline-flex items-center gap-1.5 text-[11px] text-warm-stone">
             <ThiingsIcon name="lock" pxSize={15} className="text-warm-stone" />
@@ -60,8 +63,6 @@ export default function PricingPage() {
           </p>
         </div>
       </div>
-
-      <PricingSection />
 
       <Footer />
     </div>
