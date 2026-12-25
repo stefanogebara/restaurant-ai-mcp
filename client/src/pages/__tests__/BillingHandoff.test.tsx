@@ -22,6 +22,8 @@ vi.mock('../../contexts/AuthContext', () => ({
 vi.mock('../../contexts/ToastContext', () => ({ useToast: () => ({ error: mocks.toastError }) }));
 vi.mock('../../lib/analytics', () => ({ trackPricingPlanClicked: vi.fn(), trackSignupStarted: vi.fn() }));
 vi.mock('../../components/auth/LoginBrandPanel', () => ({ default: () => null }));
+// O Plano vive dentro do painel desde 24/12 (não perde mais a barra lateral).
+vi.mock('../../components/layout/DashboardLayout', () => ({ default: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock('../../lib/supabase', () => ({
   supabase: { auth: { onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) } },
 }));

@@ -60,41 +60,41 @@ export default function Footer() {
       <div className="border-t border-glass-border-dark">
         <div className="max-w-3xl mx-auto px-6 sm:px-16 py-12 grid grid-cols-1 sm:grid-cols-3 gap-8">
           <div>
-            <h4 className="text-xs tracking-wider uppercase text-deep-charcoal mb-3">
+            <h4 className="text-xs tracking-wider uppercase text-deep-charcoal mb-1">
               {t('landing.footer.contact', 'Contact')}
             </h4>
             <a
               href="mailto:hello@seatable.one"
-              className="block text-[13px] text-warm-stone hover:text-burgundy transition-colors"
+              className="flex min-h-[40px] items-center text-[13px] text-warm-stone hover:text-burgundy transition-colors"
             >
               hello@seatable.one
             </a>
-            <p className="text-[13px] text-warm-stone mt-1">
+            <p className="text-[13px] text-warm-stone">
               {t('landing.footer.responseTime', 'Reply within 24h')}
             </p>
           </div>
           <div>
-            <h4 className="text-xs tracking-wider uppercase text-deep-charcoal mb-3">
+            <h4 className="text-xs tracking-wider uppercase text-deep-charcoal mb-1">
               {t('landing.footer.product', 'Product')}
             </h4>
-            <Link to="/live-demo" className="block text-[13px] text-warm-stone hover:text-burgundy transition-colors">
+            <Link to="/live-demo" className="flex min-h-[40px] items-center text-[13px] text-warm-stone hover:text-burgundy transition-colors">
               {t('landing.nav.demo', 'Demo')}
             </Link>
-            <Link to="/demo/setup" className="block text-[13px] text-warm-stone hover:text-burgundy transition-colors mt-1">
+            <Link to="/demo/setup" className="flex min-h-[40px] items-center text-[13px] text-warm-stone hover:text-burgundy transition-colors">
               {t('landing.nav.tryFree', 'Try free demo')}
             </Link>
-            <Link to="/login" className="block text-[13px] text-warm-stone hover:text-burgundy transition-colors mt-1">
+            <Link to="/login" className="flex min-h-[40px] items-center text-[13px] text-warm-stone hover:text-burgundy transition-colors">
               {t('landing.nav.signIn', 'Sign in')}
             </Link>
           </div>
           <div>
-            <h4 className="text-xs tracking-wider uppercase text-deep-charcoal mb-3">
+            <h4 className="text-xs tracking-wider uppercase text-deep-charcoal mb-1">
               {t('landing.footer.legal', 'Legal')}
             </h4>
-            <Link to="/privacy" className="block text-[13px] text-warm-stone hover:text-burgundy transition-colors">
+            <Link to="/privacy" className="flex min-h-[40px] items-center text-[13px] text-warm-stone hover:text-burgundy transition-colors">
               {t('landing.footer.privacy')}
             </Link>
-            <Link to="/terms" className="block text-[13px] text-warm-stone hover:text-burgundy transition-colors mt-1">
+            <Link to="/terms" className="flex min-h-[40px] items-center text-[13px] text-warm-stone hover:text-burgundy transition-colors">
               {t('landing.footer.terms')}
             </Link>
           </div>

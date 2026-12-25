@@ -284,7 +284,7 @@ export default function Login() {
       />
 
       {/* Right Panel - Login Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12 relative">
+      <div className="w-full lg:w-auto lg:flex-1 min-w-0 flex items-center justify-center px-6 py-12 relative">
         {/* Back Button */}
         <motion.div
           initial={{ opacity: 0, x: -20 }}

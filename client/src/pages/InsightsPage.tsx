@@ -127,9 +127,9 @@ export default function InsightsPage() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+      <div className="page-frame">
         {/* Header */}
-        <header className="mb-8 mt-14 lg:mt-0">
+        <header className="mb-8">
           <h1 className="font-serif text-3xl sm:text-4xl text-deep-charcoal tracking-tight">
             {t('insights.pageTitle', 'Insights')}
           </h1>

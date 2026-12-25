@@ -35,18 +35,26 @@ function SliderField({
           {prefix}{value}{suffix}
         </span>
       </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="calculator-slider w-full h-2 rounded-full appearance-none cursor-pointer"
-        style={{
-          background: `linear-gradient(to right, #9F1239 0%, #9F1239 ${pct}%, #E7E5E4 ${pct}%, #E7E5E4 100%)`,
-        }}
-      />
+      {/* O trilho visível tem 8 px; o controle por cima tem 40 px de altura e fundo
+          transparente, para o dedo acertar sem mudar o desenho. */}
+      <div className="relative h-2">
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 rounded-full"
+          style={{
+            background: `linear-gradient(to right, #9F1239 0%, #9F1239 ${pct}%, #E7E5E4 ${pct}%, #E7E5E4 100%)`,
+          }}
+        />
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="calculator-slider absolute inset-x-0 top-1/2 h-10 w-full -translate-y-1/2 appearance-none bg-transparent cursor-pointer"
+        />
+      </div>
       <div className="flex justify-between text-xs text-warm-stone">
         <span>{prefix}{min}{suffix}</span>
         <span>{prefix}{max}{suffix}</span>

@@ -169,6 +169,32 @@
   .service-mode .bg-white { background-color: rgba(250, 250, 249, 0.14); }
   .service-mode .bg-white\/60 { background-color: rgba(250, 250, 249, 0.06); }
 
+  /* Moldura única das páginas do painel (24/12/2026). Cada página trazia a
+     sua largura, o seu padding e o seu `mx-auto`: o título começava em 268,
+     276, 284, 326, 398, 462, 534, 558 ou 595 px conforme a aba, e a tela
+     pulava a cada clique. Agora toda página começa na mesma borda esquerda
+     (a das abas de seção) e na mesma altura. Conteúdo estreito (formulário)
+     limita a própria largura com um `max-w-*` junto da moldura, sem centrar. */
+  .page-frame {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1320px; /* 1240 de conteúdo + 2 x 40 de margem */
+    /* Sem margem de topo no telefone: o painel real navega pela barra de
+       baixo, não há botão flutuante em cima. Os `mt-14` antigos eram 56 px
+       de vazio herdados de um menu que não existe mais. */
+    padding: 1.5rem 1rem 2rem;
+  }
+  @media (min-width: 640px) { .page-frame { padding: 1.5rem 1.5rem 3rem; } }
+  @media (min-width: 1024px) { .page-frame { padding: 2rem 2.5rem 4rem; } }
+
+  /* Painel branco (24/12/2026, pedido do Stefano): nas telas com barra
+     lateral, a página e a barra são o MESMO branco, sem os orbes quentes.
+     As páginas públicas (home, reserva, onboarding) seguem com o fundo delas.
+     No branco o vidro perde a borda clara, então a borda vira um fio de tinta. */
+  body:has(.app-sidebar) { background-color: #FFFFFF; background-image: none; }
+  body:has(.app-sidebar) .liquid-capsule,
+  body:has(.app-sidebar) .glass-card { border-color: rgba(28, 25, 23, 0.07); }
+
   /* The night reaches past the page: the canvas behind the floating sidebar
      and the group tabs above the page (menu of five) go dark with it, so the
      screen has no light strip at the edges. */

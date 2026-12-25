@@ -127,8 +127,7 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
   const sidebar = (
     <aside
       className={`
-        app-sidebar fixed top-0 left-0 h-full z-40 bg-warm-white lg:overflow-hidden
-        lg:bg-white/60 lg:backdrop-blur-xl
+        app-sidebar fixed top-0 left-0 h-full z-40 bg-white lg:overflow-hidden
         border-r border-deep-charcoal/[0.08]
         transition-all duration-300 ease-in-out
         ${collapsed ? 'w-20' : 'w-[244px]'}
@@ -283,8 +282,8 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
 
       {/* Toast notification */}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <div className="flex items-center gap-3 bg-deep-charcoal text-white px-5 py-3 rounded-xl shadow-lg border border-charcoal-dark">
+        <div className="pointer-events-none fixed bottom-6 inset-x-4 lg:left-[260px] z-[80] flex justify-center animate-in fade-in slide-in-from-bottom-4 duration-200">
+          <div className="pointer-events-auto flex max-w-full items-center gap-3 bg-deep-charcoal text-white px-5 py-3 rounded-xl shadow-lg border border-charcoal-dark">
             <ThiingsIcon name="lock" pxSize={14} className="text-burgundy" />
             <span className="text-sm">
               <strong>{toast}</strong> &mdash; {signupText}

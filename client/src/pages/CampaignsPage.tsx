@@ -12,7 +12,7 @@ export default function CampaignsPage() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-5xl mx-auto px-4 sm:px-8 mt-14 lg:mt-0 pt-6 lg:pt-12 pb-16">
+      <div className="page-frame max-w-5xl">
         <div className="flex flex-wrap items-end justify-between gap-5 mb-12">
           <div>
             <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone mb-3">

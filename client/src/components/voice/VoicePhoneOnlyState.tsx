@@ -7,7 +7,7 @@ import PhoneIntegrationPanel from './PhoneIntegrationPanel';
 export default function VoicePhoneOnlyState({ accessRestricted = false }: { accessRestricted?: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="p-6 mt-14 lg:mt-0 lg:p-8 max-w-5xl">
+    <div className="page-frame max-w-5xl">
       <div className="mb-8 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <p className="mb-2 text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">

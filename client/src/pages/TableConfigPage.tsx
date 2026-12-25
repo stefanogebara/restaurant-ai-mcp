@@ -187,7 +187,7 @@ export default function TableConfigPage() {
 
   return (
     <DashboardLayout>
-    <div className="dashboard p-6 lg:p-8 max-w-[1240px]">
+    <div className="dashboard page-frame">
       {/* Header */}
       <div className="flex items-center justify-between mb-8">
         <h1 className="font-serif text-3xl sm:text-4xl text-deep-charcoal tracking-tight">

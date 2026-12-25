@@ -261,7 +261,8 @@ When shipping a new UI surface, design asset, or social post, check:
 - [ ] Section labels use the one token: `text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone`
 - [ ] No weight class (`font-medium`, `font-semibold`, `font-bold`) on a title or `font-serif` — titles stay at Coconat 400; the guard test fails otherwise
 - [ ] WCAG contrast met (use the WebAIM Contrast Checker for borderline cases)
-- [ ] Page background is `#FAFAF9`, never pure `#FFFFFF`
+- [ ] Page background is `#FAFAF9`, never pure `#FFFFFF`. **Exception (2026-12-24): the app shell.** Any screen with the sidebar (the signed-in panel and the demo) is flat `#FFFFFF`, the same white as the sidebar, with no orb gradient; see "Painel branco e moldura única"
+- [ ] A signed-in page wraps its content in `.page-frame` (never its own padding, `mx-auto` or `mt-14`). A narrow page adds `max-w-4xl` or `max-w-5xl` and stays left-aligned
 - [ ] No mixed font sizes within the same hierarchy level
 - [ ] If illustration: 3 references attached + warm palette
 - [ ] If social post: `S.` mark top-left, `seatable.one` watermark bottom-right
@@ -365,6 +366,17 @@ A régua compacta do dashboard e a Partitura de página inteira compartilham
 sobre quem ocupa qual mesa até que horas.
 
 ---
+
+## Painel branco e moldura única (2026-12-24)
+
+Decisão do Stefano: **barra lateral e página são o mesmo branco** (`#FFFFFF`). Vale para toda tela com a barra lateral (`body:has(.app-sidebar)`): o painel logado e a demo. As páginas públicas continuam com a base quente e a camada fotográfica. O Modo Serviço (18h–6h) continua vencendo no Painel.
+
+**Moldura única (`.page-frame`, em `client/src/index.css`).** Medido em produção antes da mudança: o título de cada página começava em 268, 276, 284, 326, 398, 462, 534, 558 ou 595 px, e a tela pulava a cada aba. Agora:
+
+- toda página logada envolve o conteúdo em `.page-frame`: mesma borda esquerda das abas de seção (284 px com a barra aberta) e mesma altura do título (99 px com abas);
+- página estreita (formulário) soma `max-w-4xl` ou `max-w-5xl` e fica **à esquerda**, nunca centrada com `mx-auto`;
+- nada de `mt-14` / `pt-20` / `pl-12` "para o telefone": eram sobra de um menu flutuante que não existe mais; no telefone a navegação é a barra de baixo;
+- título de página: `font-serif text-3xl sm:text-4xl text-deep-charcoal tracking-tight`, direto no canvas (nunca dentro de um card, nunca com botão "voltar" acima: as abas de seção já são o caminho).
 
 ## Camada fotográfica das páginas públicas (2026-12-20)
 

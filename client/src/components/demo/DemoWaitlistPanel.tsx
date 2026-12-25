@@ -27,7 +27,7 @@ export default function DemoWaitlistPanel({ entries, onSeat, lang }: DemoWaitlis
   const t = labels[lang as keyof typeof labels] ?? labels.en;
 
   return (
-    <div className="bg-warm-white border border-glass-border-dark rounded-2xl overflow-hidden">
+    <div className="liquid-capsule overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-soft-gray">
         <div className="flex items-center gap-2.5">

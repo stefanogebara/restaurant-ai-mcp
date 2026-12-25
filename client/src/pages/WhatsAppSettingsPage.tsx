@@ -49,7 +49,7 @@ export function WhatsAppWorkspace() {
     : provision.data?.estado === 'aguardando_codigo' ? copy.pending
       : provision.data?.pode_iniciar === true ? copy.disconnected : copy.assistedStatus;
   const refresh = () => { void status.refetch(); void provision.refetch(); };
-  return <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8 sm:py-12 text-[15px] text-deep-charcoal">
+  return <div className="page-frame max-w-4xl text-[15px] text-deep-charcoal">
     <header className="mb-10 sm:mb-12">
       <p className="text-[12px] uppercase tracking-[0.14em] text-muted-stone mb-3">WhatsApp</p>
       <h1 className="font-serif text-3xl sm:text-4xl">{registered ? copy.test : numberUnknown ? copy.verifyNumber : copy.connect}</h1>

@@ -10,7 +10,7 @@ import SiteNav from '../components/site/SiteNav';
 export default function NotFound() {
   const { t } = useTranslation();
   const chip =
-    'inline-flex min-h-[40px] items-center rounded-[46px] border border-white/15 bg-white/[0.08] px-4 text-[13px] text-warm-white/85 backdrop-blur-md transition-colors hover:bg-white/15';
+    'inline-flex min-h-[40px] items-center rounded-[46px] border border-white/15 bg-white/[0.08] px-3.5 text-[13px] text-warm-white/85 backdrop-blur-md transition-colors hover:bg-white/15';
 
   return (
     <div className="relative min-h-[100svh] overflow-hidden bg-[#0a0908] text-warm-white">
@@ -59,7 +59,7 @@ export default function NotFound() {
         </div>
 
         <div className="mt-8 flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-[13px] text-warm-white/55">{t('notFound.suggestionsLabel', 'Procurando algo?')}</span>
+          <span className="basis-full text-[13px] text-warm-white/55 sm:mr-1 sm:basis-auto">{t('notFound.suggestionsLabel', 'Procurando algo?')}</span>
           <Link to="/host-dashboard/simple" className={chip}>{t('notFound.suggestDashboard', 'Painel')}</Link>
           <Link to="/host-dashboard/settings" className={chip}>{t('notFound.suggestSettings', 'Configurações')}</Link>
           <Link to="/login" className={chip}>{t('notFound.suggestSignIn', 'Entrar')}</Link>

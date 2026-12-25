@@ -22,7 +22,7 @@ export default function LTVPage() {
   if (isLoading) {
     return (
       <DashboardLayout>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        <div className="page-frame">
           <div className="space-y-3 mb-8">
             <Skeleton className="h-10 w-72" />
             <Skeleton className="h-4 w-96 max-w-full" />
@@ -38,7 +38,7 @@ export default function LTVPage() {
 
   return (
     <DashboardLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 overflow-x-hidden pb-24 sm:pb-6 mt-14 lg:mt-0">
+      <div className="page-frame overflow-x-hidden">
         <div className="mb-8">
           <h1 className="font-serif text-3xl sm:text-4xl text-deep-charcoal tracking-tight">
             {t('ltv.pageTitle', 'Customer Lifetime Value')}

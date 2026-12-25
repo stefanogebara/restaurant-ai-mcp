@@ -391,7 +391,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
               onClick={() => setDatePageStart(Math.max(0, datePageStart - DATE_PAGE_SIZE))}
               disabled={!canPageBack}
               aria-label={t('booking.previousDates', 'Previous dates')}
-              className="w-8 h-8 flex items-center justify-center rounded-lg border border-glass-border-dark text-stone-gray hover:text-deep-charcoal hover:border-muted-stone disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="w-10 h-10 flex items-center justify-center rounded-lg border border-glass-border-dark text-stone-gray hover:text-deep-charcoal hover:border-muted-stone disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5}>
                 <polyline points="15 18 9 12 15 6" />
@@ -402,7 +402,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
               onClick={() => setDatePageStart(Math.min(availableDates.length - DATE_PAGE_SIZE, datePageStart + DATE_PAGE_SIZE))}
               disabled={!canPageForward}
               aria-label={t('booking.nextDates', 'Next dates')}
-              className="w-8 h-8 flex items-center justify-center rounded-lg border border-glass-border-dark text-stone-gray hover:text-deep-charcoal hover:border-muted-stone disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+              className="w-10 h-10 flex items-center justify-center rounded-lg border border-glass-border-dark text-stone-gray hover:text-deep-charcoal hover:border-muted-stone disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
             >
               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5}>
                 <polyline points="9 18 15 12 9 6" />
@@ -523,7 +523,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
         <div className="text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone mb-3">
           {t('booking.partySize')}
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="grid grid-cols-[repeat(4,3rem)] gap-2 sm:flex sm:flex-wrap">
           {Array.from({ length: Math.min(restaurant.max_party_size, 7) }, (_, i) => i + 1).map(n => (
             <button
               type="button"
@@ -552,7 +552,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
             </button>
           )}
           {showPartySizeInput && (
-            <div className="flex items-center gap-2">
+            <div className="col-span-full flex items-center gap-2">
               <input
                 type="number"
                 min={8}

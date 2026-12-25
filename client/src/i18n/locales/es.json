@@ -1583,6 +1583,18 @@
     "passwordsDoNotMatch": "Las contraseñas no coinciden."
   },
   "settings": {
+    "coverPhotoInvalidType": "Elige una imagen (JPEG, PNG o WebP).",
+    "coverPhotoSaved": "Foto guardada. Ya aparece en tu página de reservas.",
+    "coverPhotoFailed": "No se pudo actualizar la foto.",
+    "coverPhotoRemoved": "Foto eliminada.",
+    "coverPhotoPreviewAlt": "Foto de portada actual",
+    "coverPhotoTitle": "Foto de portada de la página de reservas",
+    "coverPhotoHint": "Aparece en la parte superior de tu página pública de reservas. Usa una foto del salón o de tu mejor plato. JPEG, PNG o WebP; la ajustamos por ti.",
+    "coverPhotoUploading": "Subiendo…",
+    "coverPhotoReplace": "Cambiar foto",
+    "coverPhotoUpload": "Subir foto",
+    "coverPhotoRemoving": "Eliminando…",
+    "coverPhotoRemove": "Eliminar",
     "title": "Configuración",
     "tab": {
       "setup": "Configuración y estado",
@@ -2947,6 +2959,7 @@
     "gridView": "Vista de Cuadrícula"
   },
   "team": {
+    "emptyHint": "Invita a tus anfitriones, gerentes y camareros para gestionar las reservas en equipo. Cada miembro recibe acceso al panel con los permisos del rol elegido.",
     "title": "Equipo",
     "subtitle": "Administra quién tiene acceso al panel de tu restaurante.",
     "inviteTitle": "Invitar miembro del equipo",

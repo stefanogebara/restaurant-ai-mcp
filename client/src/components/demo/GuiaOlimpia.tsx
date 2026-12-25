@@ -255,7 +255,7 @@ export default function GuiaOlimpia({ restaurantName, lang, fezReserva, pausada 
         role="dialog"
         aria-label={t.rotulo}
         data-testid="guia-olimpia"
-        className="liquid-capsule fixed bottom-20 sm:bottom-6 left-1/2 z-[65] w-[min(92vw,560px)] -translate-x-1/2 px-5 py-4"
+        className="liquid-capsule fixed bottom-4 sm:bottom-6 left-1/2 lg:left-[calc(50%+122px)] z-[65] w-[min(92vw,560px)] -translate-x-1/2 px-5 py-4"
       >
         <div className="flex items-start gap-3">
           <span aria-hidden="true" className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-deep-charcoal font-serif text-[17px] text-white">O</span>
