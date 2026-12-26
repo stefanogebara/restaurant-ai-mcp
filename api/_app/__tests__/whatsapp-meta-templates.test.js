@@ -62,6 +62,7 @@ describe('text that fits in one template variable', () => {
     expect(toTemplateParameter('*Relatório*\n\n🎮 *Funil:*\n  Iniciado:\t3\n  Completo:     1\r\n\nBoa noite.\nAté amanhã'))
       .toBe('*Relatório* · 🎮 *Funil:* Iniciado: 3 · Completo: 1 · Boa noite. Até amanhã');
     expect(toTemplateParameter(null)).toBe('');
+    expect(toTemplateParameter('**Resumo do dia**\n- **Reservas:** 3')).toBe('*Resumo do dia* · - *Reservas:* 3');
   });
 
   test('shortens at the end of a word', () => {
