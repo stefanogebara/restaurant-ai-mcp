@@ -72,6 +72,12 @@ describe('sendWhatsAppMessage', () => {
     expect(result.error).toMatch(/not configured/i);
   });
 
+  test('Markdown bold leaves as WhatsApp bold, whoever wrote the text', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ messages: [{ id: 'wamid.1' }] }) });
+    await sendWhatsAppMessage('+5511999999999', '• **Data:** quinta\n*Pessoas:* 2');
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body).text.body).toBe('• *Data:* quinta\n*Pessoas:* 2');
+  });
+
   test('sends message and returns messageId on success', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
