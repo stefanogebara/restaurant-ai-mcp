@@ -14,6 +14,7 @@ const { HANDOFF_TOOL, isHandoffEnabled } = require('./handoff');
 
 // AI provider: OpenRouter (or direct Anthropic fallback)
 const { getAI, AI_MODEL, AI_MODEL_FAST } = require('../../_lib/ai-client');
+const { whatsappBold } = require('../../_lib/whatsapp-bold');
 
 const MAX_TOOL_ROUNDS = 6;
 const BOOKING_MUTATIONS = new Set(['create_reservation', 'modify_reservation', 'cancel_reservation']);
@@ -484,15 +485,6 @@ async function compressOldHistory(history) {
 /**
  * Process a message with AI (OpenAI-compatible API)
  */
-/**
- * The model sometimes writes Markdown bold (`**text**`). WhatsApp's bold is one
- * asterisk on each side, so the guest saw the raw marks. Same words, one asterisk.
- */
-function whatsappBold(text) {
-  if (typeof text !== 'string') return text;
-  return text.replace(/\*\*([^*\n]+?)\*\*/g, '*$1*');
-}
-
 async function processWithAI(userMessage, session, conversationHistory = [], inboundContext = {}) {
   const language = session?.restaurant?.agent_language || session?.restaurant?.language || session?.language || 'pt';
 
@@ -749,7 +741,6 @@ async function processWithAI(userMessage, session, conversationHistory = [], inb
 
 module.exports = {
   processWithAI,
-  whatsappBold,
   callChatCompletions,
   cleanHistoryForStorage,
   compressOldHistory,

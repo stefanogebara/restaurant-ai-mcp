@@ -17,6 +17,7 @@
  * nunca escreveu) só sai por template aprovado. Texto livre funciona apenas
  * dentro da janela de 24h após o cliente falar.
  */
+const { whatsappBold } = require('./whatsapp-bold');
 
 const GRAPH_VERSION = 'v19.0';
 const DIAGNOSTIC_TEMPLATE = 'seatable_connection_test';
@@ -113,7 +114,7 @@ function buildMetaTemplateAttempts({ templates, restaurantLanguage, restaurantNa
  * seguidos (132018). Vira uma linha só: frase segue frase, item de lista ganha " · ".
  */
 function toTemplateParameter(text) {
-  return String(text || '')
+  return whatsappBold(String(text || ''))
     .split(/\r?\n/)
     .map(line => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean)

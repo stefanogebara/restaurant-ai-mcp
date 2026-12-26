@@ -11,6 +11,7 @@
 
 const { getTemplate } = require('./whatsapp-templates');
 const { createSecureLogger } = require('./secure-logger');
+const { whatsappBold } = require('./whatsapp-bold');
 
 const logger = createSecureLogger('WhatsAppSender');
 
@@ -180,10 +181,12 @@ async function sendViaTwilio(to, message) {
 async function sendWhatsAppMessage(to, message, options = {}) {
   const provider = options.provider || 'meta';
 
+  // Here and not in each caller: the Manager AI, the briefings and the campaigns all pass through.
+  const body = whatsappBold(message);
   if (provider === 'twilio') {
-    return sendViaTwilio(to, message);
+    return sendViaTwilio(to, body);
   }
-  return sendViaMeta(to, message, options);
+  return sendViaMeta(to, body, options);
 }
 
 /**

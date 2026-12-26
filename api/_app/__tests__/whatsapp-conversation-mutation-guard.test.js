@@ -215,7 +215,7 @@ test('after a booking the weekday is corrected in place, with no extra round', a
 });
 
 describe('whatsappBold', () => {
-  const { whatsappBold } = require('../_services/whatsapp/conversation');
+  const { whatsappBold } = require('../_lib/whatsapp-bold');
   test('Markdown bold becomes WhatsApp bold; the words do not change', () => {
     expect(whatsappBold('All set!\n**Confirmation: RES-1**\nSee you')).toBe('All set!\n*Confirmation: RES-1*\nSee you');
     expect(whatsappBold('**a** and **b**')).toBe('*a* and *b*');
