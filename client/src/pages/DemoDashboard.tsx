@@ -585,62 +585,12 @@ export default function DemoDashboard() {
         />
         </div>
 
-        {/* Real Google Places data card — only for users who came through
-            /demo/setup with a real scrape. Falls back to preset info for
-            users hitting hardcoded preset URLs (e.g. /demo?preset=italian). */}
-        {realScrapedData?.manual ? (
-          /* Demo manual (restaurante novo, F4): nada de espelho vazio do
-             Google — o card celebra o que o dono acabou de configurar. */
-          <div data-guia="configurou" className="liquid-capsule p-6">
-            <p className="text-[11px] font-semibold tracking-wide uppercase text-emerald-700 mb-1.5">
-              {t.manualCardTitle}
-            </p>
-            <p className="text-sm text-stone-gray leading-relaxed">{t.manualCardBody}</p>
-          </div>
-        ) : realScrapedData ? (
-          <>
-            {/* Ordem invertida na F2 (Demo em Conversa): a síntese ("o que a
-                IA já sabe") vem ANTES da foto/dados crus — é a única parte
-                que o dono ainda não conhece do próprio restaurante. O card
-                de dados do Google vira material de apoio, reenquadrado como
-                "o que a sua IA usou para te responder". */}
-            <div data-guia="conhece" className="empty:hidden">
-              <AIKnowsCard menu={realScrapedData.menu} insights={realScrapedData.insights} />
-            </div>
-            <RealRestaurantCard
-              data={realScrapedData}
-              conversionHref={conversionHref}
-              onConversionClick={() => {
-                trackDemoFunnel({ step: 'signup_started', preset: presetKey });
-                stashDemoToken();
-              }}
-            />
-          </>
-        ) : presetInfo && (
-          <DemoRestaurantInfoCard info={presetInfo} lang={lang} />
-        )}
-
-        {/* AI Insights Bar. Closed with the test: offline, it answers with invented numbers. */}
-        {!expired && (
-          <DemoAIInsightsBar
-            restaurantName={restaurantName}
-            restaurantId={tokenSession?.restaurant?.id}
-            occupiedTables={demo.stats.occupiedTables}
-            totalTables={demo.stats.totalTables}
-            reservationsToday={demo.stats.reservationsToday}
-            waitlistCount={demo.stats.waitlistCount}
-            totalGuests={demo.stats.totalGuests}
-            completedCount={demo.stats.completedCount}
-            totalRevenue={demo.stats.totalRevenue}
-            lang={lang}
-            presetKey={presetKey}
-          />
-        )}
-
-        {/* Main Content: Unified container with 2px dividers */}
+        {/* Main content, directly under the numbers (26/12, Stefano's call): the
+            reservations sat at y=2165 on a laptop and y=3648 on a phone, below
+            the AI cards. The cards and the manager chat now follow it. */}
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_400px] gap-8">
           {/* Left Column: Reservations — spans all right-column rows */}
-          <div className="space-y-6">
+          <div className="space-y-6 lg:row-span-2">
             {/* Payoff do Ato 1: a reserva que a recepcionista IA acabou de
                 fechar na conversa. Card próprio (não só a linha na lista)
                 porque a data reservada pode cair fora das abas Hoje/Amanhã. */}
@@ -714,6 +664,58 @@ export default function DemoDashboard() {
           </div>
 
         </div>
+
+        {/* Real Google Places data card — only for users who came through
+            /demo/setup with a real scrape. Falls back to preset info for
+            users hitting hardcoded preset URLs (e.g. /demo?preset=italian). */}
+        {realScrapedData?.manual ? (
+          /* Demo manual (restaurante novo, F4): nada de espelho vazio do
+             Google — o card celebra o que o dono acabou de configurar. */
+          <div data-guia="configurou" className="liquid-capsule p-6">
+            <p className="text-[11px] font-semibold tracking-wide uppercase text-emerald-700 mb-1.5">
+              {t.manualCardTitle}
+            </p>
+            <p className="text-sm text-stone-gray leading-relaxed">{t.manualCardBody}</p>
+          </div>
+        ) : realScrapedData ? (
+          <>
+            {/* Ordem invertida na F2 (Demo em Conversa): a síntese ("o que a
+                IA já sabe") vem ANTES da foto/dados crus — é a única parte
+                que o dono ainda não conhece do próprio restaurante. O card
+                de dados do Google vira material de apoio, reenquadrado como
+                "o que a sua IA usou para te responder". */}
+            <div data-guia="conhece" className="empty:hidden">
+              <AIKnowsCard menu={realScrapedData.menu} insights={realScrapedData.insights} />
+            </div>
+            <RealRestaurantCard
+              data={realScrapedData}
+              conversionHref={conversionHref}
+              onConversionClick={() => {
+                trackDemoFunnel({ step: 'signup_started', preset: presetKey });
+                stashDemoToken();
+              }}
+            />
+          </>
+        ) : presetInfo && (
+          <DemoRestaurantInfoCard info={presetInfo} lang={lang} />
+        )}
+
+        {/* AI Insights Bar. Closed with the test: offline, it answers with invented numbers. */}
+        {!expired && (
+          <DemoAIInsightsBar
+            restaurantName={restaurantName}
+            restaurantId={tokenSession?.restaurant?.id}
+            occupiedTables={demo.stats.occupiedTables}
+            totalTables={demo.stats.totalTables}
+            reservationsToday={demo.stats.reservationsToday}
+            waitlistCount={demo.stats.waitlistCount}
+            totalGuests={demo.stats.totalGuests}
+            completedCount={demo.stats.completedCount}
+            totalRevenue={demo.stats.totalRevenue}
+            lang={lang}
+            presetKey={presetKey}
+          />
+        )}
 
         {/* Footer CTA — hidden inside embed (landing page has its own CTA below the iframe) */}
         {!isEmbed && (
