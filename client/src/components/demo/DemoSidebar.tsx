@@ -150,7 +150,7 @@ export default function DemoSidebar({ lang, activeView = 'dashboard', onNavigate
           )}
           <button
             onClick={() => setIsMobileOpen(false)}
-            className="lg:hidden p-1.5 hover:bg-deep-charcoal/[0.05] rounded-lg text-warm-stone"
+            className="lg:hidden w-10 h-10 flex items-center justify-center hover:bg-deep-charcoal/[0.05] rounded-lg text-warm-stone"
             aria-label={aria.closeMenu}
           >
             <ThiingsIcon name="close" pxSize={18} />

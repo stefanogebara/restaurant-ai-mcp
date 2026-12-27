@@ -166,7 +166,7 @@ export default function ReservationsList({
               <button
                 type="button"
                 onClick={() => setDayFilter('today')}
-                className={`px-4 py-1.5 transition-all border-r border-glass-border-dark ${
+                className={`px-4 py-1.5 min-h-[40px] sm:min-h-0 transition-all border-r border-glass-border-dark ${
                   dayFilter === 'today' ? 'bg-white text-deep-charcoal' : 'text-[#A8A29E] hover:text-deep-charcoal'
                 }`}
               >
@@ -175,7 +175,7 @@ export default function ReservationsList({
               <button
                 type="button"
                 onClick={() => setDayFilter('tomorrow')}
-                className={`px-4 py-1.5 transition-all border-r border-glass-border-dark ${
+                className={`px-4 py-1.5 min-h-[40px] sm:min-h-0 transition-all border-r border-glass-border-dark ${
                   dayFilter === 'tomorrow' ? 'bg-white text-deep-charcoal' : 'text-[#A8A29E] hover:text-deep-charcoal'
                 }`}
               >
@@ -184,7 +184,7 @@ export default function ReservationsList({
               <button
                 type="button"
                 onClick={() => setDayFilter('week')}
-                className={`px-4 py-1.5 transition-all ${
+                className={`px-4 py-1.5 min-h-[40px] sm:min-h-0 transition-all ${
                   dayFilter === 'week' ? 'bg-white text-deep-charcoal' : 'text-[#A8A29E] hover:text-deep-charcoal'
                 }`}
                 title={tl('thisWeekHint')}
@@ -201,7 +201,7 @@ export default function ReservationsList({
               <button
                 type="button"
                 onClick={onAdd}
-                className="text-xs font-semibold px-3 py-1 rounded-lg bg-[#9F1239]/[8%] text-[#9F1239] hover:bg-[#9F1239]/[14%] transition-colors"
+                className="text-xs font-semibold px-3 py-1 min-h-[40px] sm:min-h-0 rounded-lg bg-[#9F1239]/[8%] text-[#9F1239] hover:bg-[#9F1239]/[14%] transition-colors"
               >
                 {tl('addReservation')}
               </button>
@@ -259,7 +259,7 @@ export default function ReservationsList({
                 key={key}
                 type="button"
                 onClick={() => setStatusFilter(key)}
-                className={`text-[11px] font-medium px-3 py-1 rounded-full transition-colors whitespace-nowrap flex-shrink-0 inline-flex items-center gap-1.5 ${
+                className={`text-[11px] font-medium px-3 py-1 min-h-[40px] sm:min-h-0 rounded-full transition-colors whitespace-nowrap flex-shrink-0 inline-flex items-center gap-1.5 ${
                   isActive ? activeClasses : inactiveClasses
                 }`}
               >

@@ -370,7 +370,7 @@ export default function DemoDashboard() {
                     {!refused && (
                       <>
                         {' · '}
-                        <Link to={conversionHref} onClick={stashDemoToken} data-guia="ficar" className="underline underline-offset-2 hover:text-white">
+                        <Link to={conversionHref} onClick={stashDemoToken} data-guia="ficar" className="underline underline-offset-2 hover:text-white py-[13px] sm:py-0">
                           {t.keepData}
                         </Link>
                       </>
@@ -383,7 +383,7 @@ export default function DemoDashboard() {
               <button
                 type="button"
                 onClick={() => setLang(lang === 'en' ? 'es' : lang === 'es' ? 'pt-BR' : 'en')}
-                className="text-xs font-medium text-white/70 hover:text-white transition-colors flex items-center gap-1.5"
+                className="text-xs font-medium text-white/70 hover:text-white transition-colors flex items-center gap-1.5 min-h-[40px] min-w-[40px] justify-center sm:min-h-0 sm:min-w-0"
                 aria-label={t.toggleLanguage}
               >
                 <ThiingsIcon name="globe" pxSize={12} className="text-white/70" />
@@ -391,7 +391,7 @@ export default function DemoDashboard() {
               </button>
               <Link
                 to="/"
-                className="whitespace-nowrap text-xs font-semibold text-white/80 hover:text-white underline underline-offset-2 transition-colors"
+                className="whitespace-nowrap text-xs font-semibold text-white/80 hover:text-white underline underline-offset-2 transition-colors inline-flex items-center min-h-[40px] sm:min-h-0"
               >
                 {t.backToHome}
               </Link>
