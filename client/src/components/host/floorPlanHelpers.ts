@@ -127,7 +127,7 @@ export const hasPositionData = (tables: Table[]) =>
     (t.position_x !== 0 || t.position_y !== 0),
   );
 
-export const autoLayoutTables = (tables: Table[], canvasWidth: number) => {
+export const autoLayoutTables = (tables: Table[], canvasWidth: number, rowGap = 32) => {
   const GAP = 32;
   const PAD = 20;
   const W = canvasWidth;
@@ -140,7 +140,7 @@ export const autoLayoutTables = (tables: Table[], canvasWidth: number) => {
   sorted.forEach(table => {
     const size = getTableSize(table);
     if (curX + size.w + PAD > W && curX > PAD) {
-      curX = PAD; curY += rowH + GAP; rowH = 0;
+      curX = PAD; curY += rowH + rowGap; rowH = 0;
     }
     out.push({ table, x: curX, y: curY, w: size.w, h: size.h });
     curX += size.w + GAP;

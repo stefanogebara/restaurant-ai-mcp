@@ -2075,6 +2075,62 @@
     "removeConfirm": "Are you sure you want to remove this team member? They will lose access to the dashboard.",
     "removeFailed": "We could not remove this member. Their access has not changed."
   },
+  "liveRoom": {
+    "title": "The room, live",
+    "hint": "Tap a table to see who is there.",
+    "table": "Table {{n}}",
+    "summary": {
+      "seated": "Seated",
+      "late": "Late",
+      "free": "Free"
+    },
+    "label": {
+      "seatedAt": "seated at {{time}}",
+      "seatedFor": "seated {{count}} min",
+      "soon": "frees up soon",
+      "late": "{{count}} min late",
+      "freeUntil": "free until {{time}}",
+      "minutes": "{{count}} min",
+      "soonShort": "soon",
+      "untilShort": "til {{time}}"
+    },
+    "card": {
+      "freeNow": "Free now",
+      "people_one": "{{count}} guest",
+      "people_other": "{{count}} guests",
+      "seats": "{{count}} seats",
+      "seated": "Seated at {{time}}, {{count}} min ago.",
+      "seatedNow": "Seated at {{time}}, just now.",
+      "seatedNoClock": "At the table for {{count}} min.",
+      "soon": "Should free up soon.",
+      "late": "Booked for {{time}}. {{count}} min late.",
+      "next": "Next at this table: {{name}}, {{people}}, at {{time}}.",
+      "noNext": "No more bookings for this table today.",
+      "complete": "Complete service",
+      "checkIn": "Check in"
+    },
+    "next": {
+      "title": "Up next",
+      "of": "{{shown}} of {{total}}",
+      "none": "No more arrivals today.",
+      "noTable": "no table yet"
+    },
+    "location": {
+      "outdoor": "Outdoor",
+      "main": "Main",
+      "indoor": "Indoor",
+      "patio": "Patio",
+      "bar": "Bar",
+      "terrace": "Terrace",
+      "main room": "Main room",
+      "main floor": "Main floor",
+      "wine bar": "Wine bar",
+      "private room": "Private room",
+      "sushi bar": "Sushi bar",
+      "tatami room": "Tatami room",
+      "window": "Window"
+    }
+  },
   "floorPlan": {
     "title": "Floor Plan",
     "subtitle": "Drag tables to arrange your restaurant layout · Click a table to edit · Use \"Link Tables\" to join adjacent tables",

@@ -2081,6 +2081,62 @@
     "removeConfirm": "Tem certeza que deseja remover este membro da equipe? Ele perderá acesso ao painel.",
     "removeFailed": "Não conseguimos remover este membro. O acesso não foi alterado."
   },
+  "liveRoom": {
+    "title": "O salão, ao vivo",
+    "hint": "Toque numa mesa para ver quem está lá.",
+    "table": "Mesa {{n}}",
+    "summary": {
+      "seated": "Ocupadas",
+      "late": "Atrasadas",
+      "free": "Livres"
+    },
+    "label": {
+      "seatedAt": "sentou às {{time}}",
+      "seatedFor": "há {{count}} min",
+      "soon": "libera em breve",
+      "late": "{{count}} min de atraso",
+      "freeUntil": "livre até {{time}}",
+      "minutes": "{{count}} min",
+      "soonShort": "em breve",
+      "untilShort": "até {{time}}"
+    },
+    "card": {
+      "freeNow": "Livre agora",
+      "people_one": "{{count}} pessoa",
+      "people_other": "{{count}} pessoas",
+      "seats": "{{count}} lugares",
+      "seated": "Sentou às {{time}}, há {{count}} min.",
+      "seatedNow": "Sentou às {{time}}, agora mesmo.",
+      "seatedNoClock": "Na mesa há {{count}} min.",
+      "soon": "Deve liberar em breve.",
+      "late": "Reserva das {{time}}. {{count}} min de atraso.",
+      "next": "Próxima nesta mesa: {{name}}, {{people}}, às {{time}}.",
+      "noNext": "Sem mais reservas para esta mesa hoje.",
+      "complete": "Concluir atendimento",
+      "checkIn": "Fazer check-in"
+    },
+    "next": {
+      "title": "A seguir",
+      "of": "{{shown}} de {{total}}",
+      "none": "Sem mais chegadas hoje.",
+      "noTable": "sem mesa ainda"
+    },
+    "location": {
+      "outdoor": "Área externa",
+      "main": "Salão",
+      "indoor": "Salão",
+      "patio": "Pátio",
+      "bar": "Bar",
+      "terrace": "Terraço",
+      "main room": "Salão principal",
+      "main floor": "Salão principal",
+      "wine bar": "Bar de vinhos",
+      "private room": "Sala privada",
+      "sushi bar": "Balcão de sushi",
+      "tatami room": "Sala de tatame",
+      "window": "Janela"
+    }
+  },
   "floorPlan": {
     "title": "Planta do Salão",
     "subtitle": "Arraste as mesas para organizar o layout do seu restaurante · Clique em uma mesa para editar · Use \"Vincular Mesas\" para juntar mesas adjacentes",
