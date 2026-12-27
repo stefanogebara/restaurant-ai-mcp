@@ -235,7 +235,7 @@ export default function ReservationsList({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={tl('searchPlaceholder')}
-            className="w-full pl-9 pr-3 py-2 text-sm border border-glass-border-input rounded-lg bg-white/60 placeholder-[#A8A29E] text-deep-charcoal focus:outline-none focus:ring-1 focus:ring-[#9F1239]/30 focus:border-[#9F1239]/40 transition-colors"
+            className="w-full pl-9 pr-3 py-2 min-h-[40px] text-sm border border-glass-border-input rounded-lg bg-white/60 placeholder-[#A8A29E] text-deep-charcoal focus:outline-none focus:ring-1 focus:ring-[#9F1239]/30 focus:border-[#9F1239]/40 transition-colors"
             aria-label={tl('searchPlaceholder')}
           />
         </div>
@@ -449,7 +449,7 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
             <button
               type="button"
               onClick={onCustomerClick}
-              className="text-[13px] sm:text-sm font-semibold text-deep-charcoal tracking-tight truncate hover:text-burgundy transition-colors text-left"
+              className="text-[13px] sm:text-sm font-semibold text-deep-charcoal tracking-tight truncate hover:text-burgundy transition-colors text-left py-2.5 -my-2.5 sm:py-0 sm:my-0"
               title={reservation.customer_name}
             >
               {reservation.customer_name}
@@ -585,7 +585,7 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
             type="button"
             onClick={onCheckIn}
             aria-label={tl('checkIn')}
-            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${statusBadge.classes}`}
+            className={`relative text-[10px] font-semibold px-2 py-0.5 rounded-full before:absolute before:-inset-y-[10px] before:-inset-x-1 before:content-[''] ${statusBadge.classes}`}
           >
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 flex-shrink-0" />
