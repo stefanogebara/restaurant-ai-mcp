@@ -125,7 +125,7 @@ export default function DepositPaymentStep({ clientSecret, depositAmount, curren
     return (
       <div className="bg-red-600/10 border border-red-600/20 rounded-xl p-3">
         <p className="text-sm text-red-600">{t('booking.deposit.unavailable')}</p>
-        <button type="button" className="mt-2 text-sm font-medium text-deep-charcoal" onClick={onCancel}>
+        <button type="button" className="mt-2 min-h-[40px] text-sm font-medium text-deep-charcoal" onClick={onCancel}>
           {t('booking.deposit.back')}
         </button>
       </div>
