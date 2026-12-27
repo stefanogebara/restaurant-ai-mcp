@@ -216,7 +216,7 @@ export default function BookingPage() {
         <header className="flex justify-between items-center gap-4 px-6 sm:px-10 py-4 border-b border-glass-border-dark bg-glass-panel backdrop-blur-glass-nav">
           <Wordmark className="text-[20px] shrink-0" />
           {restaurant?.phone && restaurant.phone !== 'N/A' ? (
-            <a href={`tel:${restaurant.phone.replace(/[\s()-]/g, '')}`} className="min-w-0 text-right text-[13px] leading-snug text-warm-stone hover:text-burgundy transition-colors">
+            <a href={`tel:${restaurant.phone.replace(/[\s()-]/g, '')}`} className="min-w-0 inline-flex items-center justify-end min-h-[40px] -my-2.5 text-right text-[13px] leading-snug text-warm-stone hover:text-burgundy transition-colors">
               {t('reservations.needHelp')}
             </a>
           ) : (
@@ -282,7 +282,7 @@ export default function BookingPage() {
               trackCtaClicked({ cta: 'primary', location: 'booking_page_badge' })
             );
           }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-glass-border-dark bg-white/50 backdrop-blur-glass-chip hover:bg-white/80 transition-colors text-xs text-muted-stone hover:text-warm-stone"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[40px] rounded-full border border-glass-border-dark bg-white/50 backdrop-blur-glass-chip hover:bg-white/80 transition-colors text-xs text-muted-stone hover:text-warm-stone"
         >
           <ThiingsIcon name="zap" pxSize={13} className="text-muted-stone" />
           {t('common.poweredBy')} Seatable
