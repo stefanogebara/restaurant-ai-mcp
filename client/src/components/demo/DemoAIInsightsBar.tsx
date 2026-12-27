@@ -299,12 +299,12 @@ export default function DemoAIInsightsBar({
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={ui.inputPlaceholder}
-                className="flex-1 bg-transparent text-[13px] text-deep-charcoal placeholder-muted-stone focus:outline-none py-1"
+                className="flex-1 min-w-0 min-h-[40px] bg-transparent text-[13px] text-deep-charcoal placeholder-muted-stone focus:outline-none py-1"
               />
               <button
                 type="submit"
                 disabled={!input.trim() || isTyping}
-                className="w-7 h-7 rounded-full bg-burgundy hover:bg-burgundy-dark disabled:bg-muted-stone/30 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors flex-shrink-0"
+                className="w-10 h-10 rounded-full bg-burgundy hover:bg-burgundy-dark disabled:bg-muted-stone/30 disabled:cursor-not-allowed text-white flex items-center justify-center transition-colors flex-shrink-0"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <line x1="12" y1="19" x2="12" y2="5" />

@@ -81,7 +81,7 @@ export default function ConversaPrimeiro({
         <button
           type="button"
           onClick={() => onDone(null)}
-          className="fixed top-4 right-4 z-[81] px-4 py-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-[13px] text-white transition-colors"
+          className="fixed top-4 right-4 z-[81] px-4 py-2 min-h-[40px] rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/25 text-[13px] text-white transition-colors"
         >
           {t.convSkip}
         </button>

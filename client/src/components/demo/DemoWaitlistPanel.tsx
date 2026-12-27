@@ -93,7 +93,7 @@ export default function DemoWaitlistPanel({ entries, onSeat, lang }: DemoWaitlis
                 <button
                   type="button"
                   onClick={() => onSeat(entry.id)}
-                  className="px-3 py-1.5 bg-burgundy hover:bg-burgundy-dark text-white text-xs font-semibold rounded-xl transition-colors flex-shrink-0"
+                  className="px-3.5 py-1.5 min-h-[40px] bg-burgundy hover:bg-burgundy-dark text-white text-xs font-semibold rounded-xl transition-colors flex-shrink-0"
                 >
                   {t.seat}
                 </button>

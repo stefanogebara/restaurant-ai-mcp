@@ -340,7 +340,7 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
               key={chip}
               type="button"
               onClick={() => send(chip)}
-              className="bg-white hover:bg-[#F6F5F3] text-[#0B6E4F] text-[12px] font-medium px-3 py-1.5 rounded-full border border-black/10 shadow-sm transition-colors"
+              className="bg-white hover:bg-[#F6F5F3] text-[#0B6E4F] text-[12px] font-medium px-3.5 py-1.5 min-h-[40px] rounded-full border border-black/10 shadow-sm transition-colors"
             >
               {chip}
             </button>
@@ -364,13 +364,13 @@ export default function DemoWhatsAppSim({ restaurantName, lang, restaurantId, pr
           placeholder={t.placeholder}
           aria-label={t.placeholder}
           maxLength={500}
-          className="flex-1 min-w-0 bg-white rounded-full px-3.5 h-9 text-[13px] outline-none border border-black/10 focus:border-[#1DAA61]"
+          className="flex-1 min-w-0 bg-white rounded-full px-3.5 h-10 text-[13px] outline-none border border-black/10 focus:border-[#1DAA61]"
         />
         <button
           type="submit"
           disabled={!input.trim() || isTyping}
           aria-label="Enviar"
-          className="w-9 h-9 shrink-0 rounded-full bg-[#1DAA61] text-white flex items-center justify-center disabled:opacity-40 transition-[opacity,transform] active:scale-95"
+          className="w-10 h-10 shrink-0 rounded-full bg-[#1DAA61] text-white flex items-center justify-center disabled:opacity-40 transition-[opacity,transform] active:scale-95"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
