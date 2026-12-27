@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ActiveParty, Table, TableShape, UpcomingReservation } from '../types/host.types';
 import type { DemoTable } from './useDemoState';
 import { assignTables, minutesOfDay, LATE_UNTIL_MIN } from '../utils/liveRoom';
-import { todayLocalISO } from '../utils/timeFormatting';
+import { formatLocalDate } from '../utils/timeFormatting';
 
 /**
  * Turns the demo's lists into what <LiveRoom /> reads.
@@ -24,7 +24,7 @@ export function buildDemoLiveRoom(
   demoParties: ActiveParty[],
   todayBookings: UpcomingReservation[],
   now: Date = new Date(),
-  today: string = todayLocalISO(),
+  today: string = formatLocalDate(now),
 ): { tables: Table[]; parties: ActiveParty[]; bookings: UpcomingReservation[] } {
   const idByNumber = new Map(demoTables.map((t) => [String(t.table_number), t.id]));
   const parties = demoParties.map((p) => ({
@@ -63,5 +63,12 @@ export function buildDemoLiveRoom(
 }
 
 export function useDemoLiveRoom(demoTables: DemoTable[], demoParties: ActiveParty[], todayBookings: UpcomingReservation[]) {
-  return useMemo(() => buildDemoLiveRoom(demoTables, demoParties, todayBookings), [demoTables, demoParties, todayBookings]);
+  // The room's labels follow the clock, so the tables given to bookings and
+  // the "reserved" outline must follow it too, on a page left open.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return useMemo(() => buildDemoLiveRoom(demoTables, demoParties, todayBookings, now), [demoTables, demoParties, todayBookings, now]);
 }

@@ -48,8 +48,9 @@ describe('buildLiveRoom', () => {
     expect(state(20, 5).state).toBe('free');
     expect(state(20, 12)).toMatchObject({ state: 'late', minutes: 12, time: '20:00' });
     expect(state(20, 12).booking?.reservation_id).toBe('r');
-    expect(state(21, 30).state).toBe('late');
-    expect(state(21, 31).state).toBe('free');
+    expect(state(20, 35).state).toBe('late');
+    // Past 35 minutes the product has marked it a no-show: the table is free again.
+    expect(state(20, 36).state).toBe('free');
   });
 
   it('a seated table wins over a late booking for the same table', () => {
@@ -101,6 +102,15 @@ describe('buildLiveRoom', () => {
   it('opens on the first table when nothing is happening, and on nothing when there are no tables', () => {
     expect(buildLiveRoom({ tables, parties: [], bookings: [], now: at(11, 0), today: TODAY }).defaultId).toBe('a');
     expect(buildLiveRoom({ tables: [], parties: [], bookings: [], now: at(11, 0), today: TODAY }).defaultId).toBeNull();
+  });
+});
+
+describe('the day comes from the clock it is given', () => {
+  it('reads "today" from `now`, not from the real date', () => {
+    const room = buildLiveRoom({ tables, parties: [], bookings: [booking('r', '20:20', { table_ids: ['b'] })], now: at(20, 32) });
+    expect(room.byId.b.state).toBe('late');
+    const out = assignTables(tables, [booking('two', '21:00')], new Set(), at(20, 32));
+    expect(out[0].table_ids).toEqual(['a']);
   });
 });
 

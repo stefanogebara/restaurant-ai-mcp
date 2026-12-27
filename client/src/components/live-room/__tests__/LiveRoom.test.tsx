@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import LiveRoom from '../LiveRoom';
 import { buildDemoLiveRoom } from '../../../hooks/useDemoLiveRoom';
-import { aroundNow } from '../../../hooks/useDemoState';
+import { aroundNow, partiesAroundNow } from '../../../hooks/useDemoState';
 import type { DemoTable } from '../../../hooks/useDemoState';
 import type { ActiveParty, UpcomingReservation } from '../../../types/host.types';
 
@@ -81,7 +81,25 @@ describe('seed bookings move next to the clock', () => {
   });
 });
 
+describe('seed parties move next to the clock', () => {
+  it("sets the seating and leaving times from each party's own counters", () => {
+    const at = new Date(2026, 11, 27, 11, 0);
+    const [p] = partiesAroundNow(demoParties, at);
+    expect(new Date(p.seated_at).getTime()).toBe(at.getTime() - 32 * 60_000);
+    expect(new Date(p.estimated_departure).getTime()).toBe(at.getTime() + 58 * 60_000);
+  });
+});
+
 describe('<LiveRoom />', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('does not depend on the day the tests run', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2031, 4, 2, 9, 0) });
+    const { card, label } = setup();
+    expect(card().dataset.liveCard).toBe('late');
+    expect(label('free')).toEqual(['til 20:45free until 20:45']);
+  });
+
   it('puts a label on each table that has something to say, in its state', () => {
     const { label } = setup();
     expect(label('seated')).toEqual(['20:00seated at 20:00']);

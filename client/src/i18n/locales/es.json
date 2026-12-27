@@ -3035,6 +3035,8 @@
       "noTable": "sin mesa aún"
     },
     "location": {
+      "outdoor": "Exterior",
+      "main": "Salón",
       "indoor": "Salón",
       "patio": "Patio",
       "bar": "Barra",

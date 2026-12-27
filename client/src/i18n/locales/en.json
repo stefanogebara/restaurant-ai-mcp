@@ -2116,6 +2116,8 @@
       "noTable": "no table yet"
     },
     "location": {
+      "outdoor": "Outdoor",
+      "main": "Main",
       "indoor": "Indoor",
       "patio": "Patio",
       "bar": "Bar",

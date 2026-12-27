@@ -309,13 +309,26 @@ export function aroundNow(list: UpcomingReservation[], now: Date = new Date(), d
     .map((x) => x.r);
 }
 
+/**
+ * The same for seated parties: a seed "seated at 19:15" is in the future at
+ * noon. Each party keeps its own counters (45 minutes in, 30 to go) and its
+ * clock times are set from them.
+ */
+export function partiesAroundNow(list: ActiveParty[], now: Date = new Date()): ActiveParty[] {
+  return list.map((p) => ({
+    ...p,
+    seated_at: new Date(now.getTime() - (p.time_elapsed_minutes || 0) * 60_000).toISOString(),
+    estimated_departure: new Date(now.getTime() + (p.time_remaining_minutes || 0) * 60_000).toISOString(),
+  }));
+}
+
 // ---------- Hook ----------
 
 export function useDemoState(presetKey?: string, overrideData?: DemoOverrideData) {
   const preset: DemoPreset | undefined = presetKey ? DEMO_PRESETS[presetKey] : undefined;
   const [tables, setTables] = useState<DemoTable[]>(overrideData?.tables ?? preset?.tables ?? INITIAL_TABLES);
   const [reservations, setReservations] = useState<UpcomingReservation[]>(() => overrideData?.reservations ?? aroundNow(preset?.reservations ?? INITIAL_RESERVATIONS));
-  const [activeParties, setActiveParties] = useState<ActiveParty[]>(overrideData?.isTokenDemo ? TOKEN_DEMO_ACTIVE_PARTIES : (preset?.activeParties ?? INITIAL_ACTIVE_PARTIES));
+  const [activeParties, setActiveParties] = useState<ActiveParty[]>(() => overrideData?.isTokenDemo ? TOKEN_DEMO_ACTIVE_PARTIES : partiesAroundNow(preset?.activeParties ?? INITIAL_ACTIVE_PARTIES));
   const [waitlist, setWaitlist] = useState<DemoWaitlistEntry[]>(overrideData?.isTokenDemo ? TOKEN_DEMO_WAITLIST : (preset?.waitlist ?? INITIAL_WAITLIST));
   const [completedCount, setCompletedCount] = useState(3);
 

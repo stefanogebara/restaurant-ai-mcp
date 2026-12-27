@@ -1,5 +1,5 @@
 import type { ActiveParty, UpcomingReservation } from '../types/host.types';
-import { todayLocalISO } from './timeFormatting';
+import { formatLocalDate } from './timeFormatting';
 
 /**
  * The live room: what each table is doing right now.
@@ -45,8 +45,12 @@ export interface LiveRoomResult {
 
 /** A booking counts as late from this many minutes after its time... */
 export const LATE_AFTER_MIN = 5;
-/** ...until this many. After that it is a no-show, not a late arrival. */
-export const LATE_UNTIL_MIN = 90;
+/**
+ * ...until this many. The product marks a booking a no-show 20 minutes after
+ * its time, in a job that runs every 15: 35 is the longest a late booking can
+ * stay open. After that the table is free again.
+ */
+export const LATE_UNTIL_MIN = 35;
 /** A seated table "frees up soon" in its last minutes, or when it ran over. */
 export const SOON_WITHIN_MIN = 15;
 const SEATED_CLOCK_MAX_MIN = 6 * 60;
@@ -74,11 +78,11 @@ interface Args {
   parties: ActiveParty[];
   bookings: UpcomingReservation[];
   now?: Date;
-  /** Local date "YYYY-MM-DD" of the room. Defaults to the browser's today. */
+  /** Local date "YYYY-MM-DD" of the room. Defaults to the day of `now`. */
   today?: string;
 }
 
-export function buildLiveRoom({ tables, parties, bookings, now = new Date(), today = todayLocalISO() }: Args): LiveRoomResult {
+export function buildLiveRoom({ tables, parties, bookings, now = new Date(), today = formatLocalDate(now) }: Args): LiveRoomResult {
   const nowMin = now.getHours() * 60 + now.getMinutes();
 
   const todays = bookings
@@ -149,7 +153,7 @@ export function assignTables(
   bookings: UpcomingReservation[],
   occupiedIds: Set<string>,
   now: Date = new Date(),
-  today: string = todayLocalISO(),
+  today: string = formatLocalDate(now),
 ): UpcomingReservation[] {
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const bySize = [...tables].sort(

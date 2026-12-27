@@ -181,7 +181,7 @@ export default function LiveRoom({ tables, parties, bookings, onCheckIn, onCompl
           {/* Not on a phone: the bookings list sits right under the room there. */}
           <div className="hairline hidden border-t pt-4 sm:block sm:max-xl:border-l sm:max-xl:border-t-0 sm:max-xl:pl-5 sm:max-xl:pt-0">
             <p className="flex items-baseline justify-between text-[12px] text-warm-stone">
-              <b className="font-semibold uppercase tracking-widest text-deep-charcoal">{t('liveRoom.next.title')}</b>
+              <b className="font-sans text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">{t('liveRoom.next.title')}</b>
               {room.upcoming.length > 0 && <span>{t('liveRoom.next.of', { shown: upcoming.length, total: room.upcoming.length })}</span>}
             </p>
             {upcoming.length === 0 ? (
