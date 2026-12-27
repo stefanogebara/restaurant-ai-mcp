@@ -6,6 +6,7 @@ import { TABLE_VISUAL_SCALE } from '../floor-plan/floorPlanConstants';
 import ThiingsIcon from '../common/ThiingsIcon';
 import FloorPlanProgressRing from './FloorPlanProgressRing';
 import FloorPlanHoverCard from './FloorPlanHoverCard';
+import type { LiveState } from '../../utils/liveRoom';
 import {
   getStatusStyle,
   hasPositionData,
@@ -15,6 +16,27 @@ import {
   type PartyInfo,
 } from './floorPlanHelpers';
 
+/** State colours of the live room: emerald / amber / red, never the action colour. */
+const LIVE_COLOR: Record<LiveState, string> = {
+  seated: '#059669',
+  soon: '#D97706',
+  late: '#DC2626',
+  free: 'rgba(28,25,23,0.38)',
+};
+const LIVE_DOT: Record<LiveState, string> = {
+  seated: 'bg-emerald-500',
+  soon: 'bg-amber-500',
+  late: 'bg-red-500',
+  free: 'bg-transparent ring-1 ring-inset ring-stone-400',
+};
+
+export interface FloorPlanLive {
+  /** A glass label on a table, keyed by table id. A table without one stays quiet. */
+  labels: Record<string, { state: LiveState; text: string; short: string }>;
+  /** The table whose card is open: it gets a ring in its state colour. */
+  selectedId?: string | null;
+}
+
 interface FloorPlanViewProps {
   tables: Table[];
   activeParties?: ActiveParty[];
@@ -22,6 +44,14 @@ interface FloorPlanViewProps {
   compact?: boolean;
   /** Modo Serviço — salão escuro, mesas ocupadas brilham. */
   night?: boolean;
+  /** One canvas per location (default) or the whole room on one canvas. */
+  groupByLocation?: boolean;
+  /**
+   * The live room: a label on each table and a ring on the chosen one. The
+   * hover card is off in this mode, because the room's own card replaces it,
+   * and each table is a real button (keyboard and touch).
+   */
+  live?: FloorPlanLive;
 }
 
 export default function FloorPlanView({
@@ -30,6 +60,8 @@ export default function FloorPlanView({
   onTableClick,
   compact = false,
   night = false,
+  groupByLocation = true,
+  live,
 }: FloorPlanViewProps) {
   const { t } = useTranslation();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -73,11 +105,11 @@ export default function FloorPlanView({
 
   const tablesByLocation = useMemo(() =>
     tables.reduce((acc, t) => {
-      const loc = t.location || 'Main';
+      const loc = groupByLocation ? (t.location || 'Main') : 'all';
       (acc[loc] ??= []).push(t);
       return acc;
     }, {} as Record<string, Table[]>),
-  [tables]);
+  [tables, groupByLocation]);
 
   if (tables.length === 0) {
     return (
@@ -97,8 +129,13 @@ export default function FloorPlanView({
     <div className="space-y-5" ref={containerRef}>
       {Object.entries(tablesByLocation).map(([location, locTables]) => {
         const useAuto = !hasPositionData(locTables);
-        const canvasWidth = Math.max(380, containerWidth - 32);
-        const layout = useAuto ? autoLayoutTables(locTables, canvasWidth) : null;
+        // The live room draws on a wider canvas on a phone (460 against 380):
+        // three tables fit per row, so the room is a third shorter. The tables
+        // stay well over 40 px, and the labels are HTML, so they do not shrink.
+        const canvasWidth = Math.max(live ? 460 : 380, containerWidth - 32);
+        // The live room hangs a label on the lower edge of each table: a wider
+        // gap keeps the next row's chairs out of it.
+        const layout = useAuto ? autoLayoutTables(locTables, canvasWidth, live ? 44 : 32) : null;
 
         let manualPos: { table: Table; x: number; y: number; w: number; h: number }[] = [];
         let manualBounds = { width: 0, height: 0 };
@@ -131,7 +168,8 @@ export default function FloorPlanView({
         const positions = useAuto ? layout!.positions : manualPos;
         const svgW = useAuto ? layout!.totalWidth : manualBounds.width;
         const svgH = useAuto ? layout!.totalHeight : manualBounds.height;
-        const hoveredPos = positions.find(p => p.table.id === hoveredId);
+        const hoveredPos = live ? undefined : positions.find(p => p.table.id === hoveredId);
+        const selectedPos = live?.selectedId ? positions.find(p => p.table.id === live.selectedId) : undefined;
 
         // Warm Glass: zonas externas em âmbar, internas em stone — nada
         // fora da paleta (o arco-íris antigo era herança do tema Nordic).
@@ -142,24 +180,27 @@ export default function FloorPlanView({
 
         return (
           <div key={location}>
-            <div className="flex items-center gap-3 mb-4 mt-2">
+            {groupByLocation && <div className="flex items-center gap-3 mb-4 mt-2">
               <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: dotColor }} />
               <span className="text-sm font-semibold text-deep-charcoal">{t(`floorPlan.location.${location.toLowerCase()}`, location)}</span>
               <span className="text-xs bg-soft-gray text-muted-stone px-2 py-0.5 rounded-full font-medium flex-shrink-0">
                 {locTables.length} {locTables.length === 1 ? t('floorPlan.table', 'table') : t('floorPlan.tables', 'tables')}
               </span>
               <div className="flex-1 h-px bg-border-gray" />
-            </div>
+            </div>}
 
             <div
               className={`rounded-2xl overflow-hidden border ${night ? 'border-white/10' : 'border-border-gray bg-white'}`}
               style={{ maxWidth: '100%', overflowX: 'auto', ...(night ? { backgroundColor: '#221E1B' } : {}) }}
             >
+              <div className="relative" style={{ minWidth: 280 }}>
               <svg
                 width="100%"
                 viewBox={`0 0 ${svgW} ${svgH}`}
                 className="block"
-                style={{ minHeight: compact ? 160 : 220, minWidth: 280, maxWidth: '100%' }}
+                // In the live room the labels sit over the SVG by percentage, so
+                // the SVG must keep its own aspect ratio: no minimum height.
+                style={live ? { maxWidth: '100%' } : { minHeight: compact ? 160 : 220, minWidth: 280, maxWidth: '100%' }}
               >
                 <defs>
                   <pattern id={`fpDots-${location}`} patternUnits="userSpaceOnUse" width="20" height="20">
@@ -225,6 +266,34 @@ export default function FloorPlanView({
                   return links;
                 })()}
 
+                {/* The chosen table: a ring in its state colour ties it to its card. */}
+                {selectedPos && (() => {
+                  const { table, x, y, w, h } = selectedPos;
+                  const state = live?.labels[table.id]?.state ?? 'free';
+                  const c = LIVE_COLOR[state];
+                  const shape = table.shape?.toLowerCase() || 'round';
+                  const round = shape === 'round' || shape === 'circle';
+                  const common = {
+                    fill: 'none', stroke: c, strokeWidth: 1.5,
+                    strokeDasharray: state === 'free' ? '5 4' : undefined,
+                  };
+                  return (
+                    <g key={`sel-${table.id}`} data-live-ring={state} pointerEvents="none">
+                      {round ? (
+                        <>
+                          <circle cx={x + w / 2} cy={y + h / 2} r={w / 2 + 21} fill={c} opacity={0.08} />
+                          <circle cx={x + w / 2} cy={y + h / 2} r={w / 2 + 17} {...common} />
+                        </>
+                      ) : (
+                        <>
+                          <rect x={x - 19} y={y - 19} width={w + 38} height={h + 38} rx={26} fill={c} opacity={0.08} />
+                          <rect x={x - 15} y={y - 15} width={w + 30} height={h + 30} rx={22} {...common} />
+                        </>
+                      )}
+                    </g>
+                  );
+                })()}
+
                 {/* Tables */}
                 {positions.map(({ table, x, y, w, h }) => {
                   const st = getStatusStyle(table.status, night);
@@ -244,13 +313,23 @@ export default function FloorPlanView({
                     <g
                       key={table.id}
                       data-table-box={`${x},${y},${w},${h}`}
-                      className="cursor-pointer"
+                      className="cursor-pointer focus:outline-none focus-visible:[&>*:last-child]:stroke-deep-charcoal"
+                      {...(live ? {
+                        role: 'button',
+                        tabIndex: 0,
+                        'aria-pressed': live.selectedId === table.id,
+                        'aria-label': `${t('floorPlan.tableLabel', 'Table')} ${table.table_number}${live.labels[table.id] ? `, ${live.labels[table.id].text}` : ''}`,
+                        onKeyDown: (e: React.KeyboardEvent) => {
+                          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTableClick?.(table); }
+                        },
+                      } : {})}
                       onClick={() => onTableClick?.(table)}
                       onMouseEnter={() => setHoveredId(table.id)}
                       onMouseLeave={() => setHoveredId(null)}
                       filter={glassFilter}
                     >
-                      {isOccupied && party && (
+                      {/* In the live room the label says how long: no second clock. */}
+                      {isOccupied && party && !live && (
                         <FloorPlanProgressRing cx={cx} cy={cy} radius={ringR} party={party} />
                       )}
 
@@ -338,6 +417,27 @@ export default function FloorPlanView({
                   />
                 )}
               </svg>
+              {live && (
+                <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+                  {positions.map(({ table, x, y, w, h }) => {
+                    const label = live.labels[table.id];
+                    if (!label) return null;
+                    return (
+                      <span
+                        key={table.id}
+                        data-live-label={label.state}
+                        className="absolute inline-flex h-6 -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/70 bg-white/80 px-2.5 text-[11px] font-medium leading-none text-deep-charcoal shadow-[0_1px_2px_rgba(28,25,23,0.06),0_4px_12px_rgba(28,25,23,0.10)] backdrop-blur-md"
+                        style={{ left: `${((x + w / 2) / svgW) * 100}%`, top: `${((y + h) / svgH) * 100}%` }}
+                      >
+                        <i className={`h-1.5 w-1.5 flex-none rounded-full ${LIVE_DOT[label.state]}`} />
+                        <span className="sm:hidden">{label.short}</span>
+                        <span className="hidden sm:inline">{label.text}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+              </div>
             </div>
           </div>
         );

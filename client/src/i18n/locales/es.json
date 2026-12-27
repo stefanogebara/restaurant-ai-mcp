@@ -2994,6 +2994,60 @@
     "removeConfirm": "¿Estás seguro de que deseas eliminar a este miembro del equipo? Perderá acceso al panel.",
     "removeFailed": "No pudimos eliminar a este miembro. Su acceso no ha cambiado."
   },
+  "liveRoom": {
+    "title": "El salón, en vivo",
+    "hint": "Toca una mesa para ver quién está.",
+    "table": "Mesa {{n}}",
+    "summary": {
+      "seated": "Ocupadas",
+      "late": "Con retraso",
+      "free": "Libres"
+    },
+    "label": {
+      "seatedAt": "se sentó a las {{time}}",
+      "seatedFor": "hace {{count}} min",
+      "soon": "se libera pronto",
+      "late": "{{count}} min de retraso",
+      "freeUntil": "libre hasta {{time}}",
+      "minutes": "{{count}} min",
+      "soonShort": "pronto",
+      "untilShort": "hasta {{time}}"
+    },
+    "card": {
+      "freeNow": "Libre ahora",
+      "people_one": "{{count}} persona",
+      "people_other": "{{count}} personas",
+      "seats": "{{count}} plazas",
+      "seated": "Se sentó a las {{time}}, hace {{count}} min.",
+      "seatedNow": "Se sentó a las {{time}}, ahora mismo.",
+      "seatedNoClock": "En la mesa desde hace {{count}} min.",
+      "soon": "Debería liberarse pronto.",
+      "late": "Reserva de las {{time}}. {{count}} min de retraso.",
+      "next": "Siguiente en esta mesa: {{name}}, {{people}}, a las {{time}}.",
+      "noNext": "No hay más reservas para esta mesa hoy.",
+      "complete": "Completar servicio",
+      "checkIn": "Hacer check-in"
+    },
+    "next": {
+      "title": "A continuación",
+      "of": "{{shown}} de {{total}}",
+      "none": "No hay más llegadas hoy.",
+      "noTable": "sin mesa aún"
+    },
+    "location": {
+      "indoor": "Salón",
+      "patio": "Patio",
+      "bar": "Barra",
+      "terrace": "Terraza",
+      "main room": "Salón principal",
+      "main floor": "Salón principal",
+      "wine bar": "Bar de vinos",
+      "private room": "Sala privada",
+      "sushi bar": "Barra de sushi",
+      "tatami room": "Sala de tatami",
+      "window": "Ventana"
+    }
+  },
   "floorPlan": {
     "title": "Plano de Planta",
     "subtitle": "Arrastra las mesas para organizar la distribución de tu restaurante · Haz clic en una mesa para editar · Usa \"Vincular Mesas\" para unir mesas adyacentes",

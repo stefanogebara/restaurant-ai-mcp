@@ -1,0 +1,164 @@
+import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { render, screen, fireEvent, within } from '@testing-library/react';
+import LiveRoom from '../LiveRoom';
+import { buildDemoLiveRoom } from '../../../hooks/useDemoLiveRoom';
+import { aroundNow } from '../../../hooks/useDemoState';
+import type { DemoTable } from '../../../hooks/useDemoState';
+import type { ActiveParty, UpcomingReservation } from '../../../types/host.types';
+
+beforeAll(() => {
+  if (!('ResizeObserver' in globalThis)) {
+    (globalThis as unknown as { ResizeObserver: unknown }).ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+  }
+});
+
+const TODAY = '2026-12-27';
+const NOW = new Date(2026, 11, 27, 20, 32, 0, 0);
+
+const demoTables: DemoTable[] = [
+  { id: 'd1', table_number: '1', capacity: 2, status: 'Occupied', location: 'Terrace' },
+  { id: 'd2', table_number: '2', capacity: 2, status: 'Available', location: 'Terrace' },
+  { id: 'd3', table_number: '3', capacity: 4, status: 'Reserved', location: 'Main Room' },
+  { id: 'd4', table_number: '4', capacity: 6, status: 'Available', location: 'Main Room' },
+];
+const demoParties: ActiveParty[] = [{
+  service_id: 's1', customer_name: 'Helena Prado', customer_phone: '', party_size: 2, tables: ['1'],
+  seated_at: new Date(2026, 11, 27, 20, 0).toISOString(), estimated_departure: new Date(2026, 11, 27, 21, 30).toISOString(),
+  time_elapsed_minutes: 32, time_remaining_minutes: 58, is_overdue: false,
+}];
+const booking = (id: string, name: string, time: string, party_size: number): UpcomingReservation => ({
+  reservation_id: id, customer_name: name, customer_phone: '', party_size, date: TODAY, time,
+  reservation_time: `${TODAY}T${time}:00`, checked_in: false, status: 'confirmed',
+});
+const demoBookings = [booking('late', 'Rafael Lima', '20:20', 4), booking('next', 'Camila Souza', '20:45', 6), booking('one', 'Bia', '21:15', 1)];
+
+function setup(extra: Partial<React.ComponentProps<typeof LiveRoom>> = {}) {
+  const data = buildDemoLiveRoom(demoTables, demoParties, demoBookings, NOW, TODAY);
+  const utils = render(<LiveRoom {...data} now={NOW} {...extra} />);
+  const card = () => utils.container.querySelector('[data-live-card]') as HTMLElement;
+  const label = (state: string) => [...utils.container.querySelectorAll(`[data-live-label="${state}"]`)].map((n) => n.textContent);
+  return { ...utils, card, label, data };
+}
+
+describe('the demo data, in the shape the room reads', () => {
+  it('matches seated parties to tables by id, not by number', () => {
+    const { parties, tables } = buildDemoLiveRoom(demoTables, demoParties, demoBookings, NOW, TODAY);
+    expect(parties[0].tables).toEqual(['d1']);
+    expect(tables.find((t) => t.id === 'd1')?.status).toBe('Occupied');
+  });
+
+  it('gives each booking of today a table, and marks as reserved the ones due within the hour', () => {
+    const { bookings, tables } = buildDemoLiveRoom(demoTables, demoParties, demoBookings, NOW, TODAY);
+    // The late guest skips the occupied table 1. The 21:15 guest can have it: it frees before.
+    expect(bookings.map((b) => b.table_ids)).toEqual([['d3'], ['d4'], ['d1']]);
+    expect(tables.map((t) => t.status)).toEqual(['Occupied', 'Available', 'Reserved', 'Reserved']);
+  });
+
+  it('ignores the seeded "Occupied" of a table nobody sits at', () => {
+    const { tables } = buildDemoLiveRoom(demoTables, [], [], NOW, TODAY);
+    expect(tables.every((t) => t.status === 'Available')).toBe(true);
+  });
+});
+
+describe('seed bookings move next to the clock', () => {
+  const seeds = [booking('a', 'A', '12:00', 2), booking('b', 'B', '13:00', 2), booking('c', 'C', '20:00', 2),
+    { ...booking('t', 'T', '19:00', 2), date: '2026-12-28' }];
+
+  it('one guest about 12 minutes late and one due in about 40, on five-minute marks', () => {
+    const out = aroundNow(seeds, new Date(2026, 11, 27, 16, 3), TODAY);
+    expect(out.map((b) => [b.reservation_id, b.time])).toEqual([['a', '15:50'], ['b', '16:45'], ['c', '20:00'], ['t', '19:00']]);
+    expect(out[0].reservation_time).toBe(`${TODAY}T15:50:00`);
+  });
+
+  it('keeps the list in time order after the move', () => {
+    const out = aroundNow(seeds, new Date(2026, 11, 27, 20, 30), TODAY);
+    expect(out.map((b) => b.reservation_id)).toEqual(['c', 'a', 'b', 't']);
+  });
+
+  it('does nothing near midnight, where the time would fall on another day', () => {
+    expect(aroundNow(seeds, new Date(2026, 11, 27, 0, 10), TODAY)).toBe(seeds);
+    expect(aroundNow(seeds, new Date(2026, 11, 27, 23, 30), TODAY)).toBe(seeds);
+  });
+});
+
+describe('<LiveRoom />', () => {
+  it('puts a label on each table that has something to say, in its state', () => {
+    const { label } = setup();
+    expect(label('seated')).toEqual(['20:00seated at 20:00']);
+    expect(label('late')).toEqual(['12 min12 min late']);
+    // Table 2 is free with nothing booked: it stays quiet, with no label.
+    expect(label('free')).toEqual(['til 20:45free until 20:45']);
+  });
+
+  it('opens on the late table, with its guest and a check-in button', () => {
+    const onCheckIn = vi.fn();
+    const { card, container } = setup({ onCheckIn });
+    expect(card().dataset.liveCard).toBe('late');
+    expect(card()).toHaveTextContent('Table 3');
+    expect(card()).toHaveTextContent('Rafael Lima');
+    expect(card()).toHaveTextContent('Booked for 20:20. 12 min late.');
+    expect(card()).toHaveTextContent('4 guests · 4 seats · Main room');
+    expect(container.querySelector('[data-live-ring="late"]')).not.toBeNull();
+    fireEvent.click(within(card()).getByRole('button', { name: 'Check in' }));
+    expect(onCheckIn).toHaveBeenCalledWith(expect.objectContaining({ reservation_id: 'late', table_ids: ['d3'] }));
+  });
+
+  it('a tap on a seated table shows who sits there and completes the service', () => {
+    const onComplete = vi.fn();
+    const { card } = setup({ onComplete });
+    fireEvent.click(screen.getByRole('button', { name: /^Table 1,/ }));
+    expect(card().dataset.liveCard).toBe('seated');
+    expect(card()).toHaveTextContent('Helena Prado');
+    expect(card()).toHaveTextContent('Seated at 20:00, 32 min ago.');
+    fireEvent.click(within(card()).getByRole('button', { name: 'Complete service' }));
+    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ service_id: 's1' }));
+  });
+
+  it('a free table says who comes next and has no action', () => {
+    const { card } = setup({ onCheckIn: vi.fn(), onComplete: vi.fn() });
+    fireEvent.click(screen.getByRole('button', { name: /^Table 4,/ }));
+    expect(card()).toHaveTextContent('Free now');
+    expect(card()).toHaveTextContent('Next at this table: Camila Souza, 6 guests, at 20:45.');
+    expect(within(card()).queryByRole('button')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Table 2' }));
+    expect(card()).toHaveTextContent('No more bookings for this table today.');
+  });
+
+  it('a seated table also says who has it next, with the singular for one guest', () => {
+    const { card } = setup();
+    fireEvent.click(screen.getByRole('button', { name: /^Table 1,/ }));
+    expect(card()).toHaveTextContent('Next at this table: Bia, 1 guest, at 21:15.');
+  });
+
+  it('works from the keyboard: each table is a button that reports its state', () => {
+    const { card } = setup();
+    const table = screen.getByRole('button', { name: /^Table 4,/ });
+    expect(table).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.keyDown(table, { key: 'Enter' });
+    expect(table).toHaveAttribute('aria-pressed', 'true');
+    expect(card()).toHaveTextContent('Table 4');
+  });
+
+  it('lists the next arrivals with their tables', () => {
+    setup();
+    const list = screen.getByRole('list');
+    expect(list).toHaveTextContent('20:45Camila Souza6 · Table 4');
+    expect(list).toHaveTextContent('21:15Bia1 · Table 1');
+    expect(screen.getByText('2 of 2')).toBeInTheDocument();
+  });
+
+  it('with no bookings and nobody seated, opens on the first table and says the day is quiet', () => {
+    const data = buildDemoLiveRoom(demoTables, [], [], NOW, TODAY);
+    const { container } = render(<LiveRoom {...data} now={NOW} />);
+    expect(container.querySelectorAll('[data-live-label]')).toHaveLength(0);
+    expect(container.querySelector('[data-live-card]')).toHaveTextContent('No more bookings for this table today.');
+    expect(screen.getByText('No more arrivals today.')).toBeInTheDocument();
+  });
+
+  it('with no tables, shows the empty floor plan and no card', () => {
+    const { container } = render(<LiveRoom tables={[]} parties={[]} bookings={[]} now={NOW} />);
+    expect(container.querySelector('[data-live-card]')).toBeNull();
+    expect(container.querySelector('[role="button"]')).toBeNull();
+    expect(screen.getByText('No tables configured')).toBeInTheDocument();
+  });
+});

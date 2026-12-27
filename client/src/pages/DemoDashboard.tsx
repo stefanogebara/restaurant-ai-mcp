@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import DemoSlideIn from '../landing/components/DemoSlideIn';
 import DemoSidebar from '../components/demo/DemoSidebar';
-import DemoTablesGrid from '../components/demo/DemoTablesGrid';
+import LiveRoom from '../components/live-room/LiveRoom';
 import DemoWhatsAppSim, { type DemoChatBooking } from '../components/demo/DemoWhatsAppSim';
 import ConversaPrimeiro from '../components/demo/ConversaPrimeiro';
 import CapturaPosAha from '../components/demo/CapturaPosAha';
@@ -26,6 +26,7 @@ import DemoAIInsightsBar from '../components/demo/DemoAIInsightsBar';
 import CustomerProfileDrawer from '../components/dashboard/CustomerProfileDrawer';
 import { useDemoState } from '../hooks/useDemoState';
 import { useDemoLocale } from '../hooks/useDemoLocale';
+import { useDemoLiveRoom } from '../hooks/useDemoLiveRoom';
 import { useDemoSession } from '../hooks/useDemoSession';
 import { useExitIntent } from '../hooks/useExitIntent';
 import { DEMO_PRESETS } from '../data/demoPresets';
@@ -140,6 +141,8 @@ export default function DemoDashboard() {
 
   const demo = useDemoState(presetKey, overrideData);
   const { t, dateLocale, lang, setLang, showLangPopup, dismissPopup } = useDemoLocale();
+  // The live room: the demo's lists in the shape the product's room reads.
+  const liveRoom = useDemoLiveRoom(demo.tables, demo.activeParties, demo.todayReservations);
   const presetInfo = presetKey ? DEMO_PRESETS[presetKey]?.info : undefined;
 
   // Override restaurant identity when using token-based demo
@@ -260,9 +263,12 @@ export default function DemoDashboard() {
   };
 
   const handleCheckIn = (reservation: UpcomingReservation) => {
-    const available = demo.tables.find(
-      (tbl) => tbl.status === 'Available' && tbl.capacity >= reservation.party_size,
-    );
+    // The room already shows this guest at a table: seat them there, so the
+    // list and the room agree. Without one, the first free table that fits.
+    const planned = liveRoom.bookings.find((b) => b.reservation_id === reservation.reservation_id)?.table_ids ?? [];
+    const available =
+      demo.tables.find((tbl) => planned.includes(tbl.id) && tbl.status !== 'Occupied') ??
+      demo.tables.find((tbl) => tbl.status === 'Available' && tbl.capacity >= reservation.party_size);
     if (available) {
       demo.seatParty({
         customer_name: reservation.customer_name,
@@ -489,7 +495,13 @@ export default function DemoDashboard() {
                 {t.addWalkIn}
               </button>
             </div>
-            <DemoTablesGrid tables={demo.tables} lang={lang} />
+            <LiveRoom
+              tables={liveRoom.tables}
+              parties={liveRoom.parties}
+              bookings={liveRoom.bookings}
+              onCheckIn={handleCheckIn}
+              onComplete={handleCompleteService}
+            />
           </>
         )}
 
@@ -584,6 +596,17 @@ export default function DemoDashboard() {
           isLoading={false}
         />
         </div>
+
+        {/* The room, live (27/12, Stefano's call): the home page promises "O salão
+            inteiro, ao vivo", so the dashboard a lead lands on opens with it.
+            It is not a guide target: the Olímpia guide keeps its own order. */}
+        <LiveRoom
+          tables={liveRoom.tables}
+          parties={liveRoom.parties}
+          bookings={liveRoom.bookings}
+          onCheckIn={handleCheckIn}
+          onComplete={handleCompleteService}
+        />
 
         {/* Main content, directly under the numbers (26/12, Stefano's call): the
             reservations sat at y=2165 on a laptop and y=3648 on a phone, below

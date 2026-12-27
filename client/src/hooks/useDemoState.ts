@@ -284,12 +284,37 @@ const TOKEN_DEMO_WAITLIST: DemoWaitlistEntry[] = [
   },
 ];
 
+/**
+ * Seed bookings carry fixed hours (12:30, 20:00...). Seen at 16:00, nobody is
+ * late and nobody is about to arrive, so the live room has nothing to show.
+ * The first two open bookings of today move next to the clock: one guest about
+ * 12 minutes late, one due in about 40. Not near midnight, where the time
+ * would fall on another day. A lead's own demo (token) is never touched.
+ */
+export function aroundNow(list: UpcomingReservation[], now: Date = new Date(), day: string = today): UpcomingReservation[] {
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  if (nowMin < 30 || nowMin > 23 * 60) return list;
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const slots = [Math.floor((nowMin - 12) / 5) * 5, Math.ceil((nowMin + 40) / 5) * 5].map(hhmm);
+  let used = 0;
+  const moved = list.map((r) => {
+    if (used >= slots.length || r.date !== day || r.checked_in || (r.status || 'confirmed') !== 'confirmed') return r;
+    const time = slots[used++];
+    return { ...r, time, reservation_time: `${day}T${time}:00` };
+  });
+  // The list shows bookings in the order it gets them: keep it by day and hour.
+  return moved
+    .map((r, i) => ({ r, i }))
+    .sort((a, z) => a.r.date.localeCompare(z.r.date) || a.r.time.localeCompare(z.r.time) || a.i - z.i)
+    .map((x) => x.r);
+}
+
 // ---------- Hook ----------
 
 export function useDemoState(presetKey?: string, overrideData?: DemoOverrideData) {
   const preset: DemoPreset | undefined = presetKey ? DEMO_PRESETS[presetKey] : undefined;
   const [tables, setTables] = useState<DemoTable[]>(overrideData?.tables ?? preset?.tables ?? INITIAL_TABLES);
-  const [reservations, setReservations] = useState<UpcomingReservation[]>(overrideData?.reservations ?? preset?.reservations ?? INITIAL_RESERVATIONS);
+  const [reservations, setReservations] = useState<UpcomingReservation[]>(() => overrideData?.reservations ?? aroundNow(preset?.reservations ?? INITIAL_RESERVATIONS));
   const [activeParties, setActiveParties] = useState<ActiveParty[]>(overrideData?.isTokenDemo ? TOKEN_DEMO_ACTIVE_PARTIES : (preset?.activeParties ?? INITIAL_ACTIVE_PARTIES));
   const [waitlist, setWaitlist] = useState<DemoWaitlistEntry[]>(overrideData?.isTokenDemo ? TOKEN_DEMO_WAITLIST : (preset?.waitlist ?? INITIAL_WAITLIST));
   const [completedCount, setCompletedCount] = useState(3);
