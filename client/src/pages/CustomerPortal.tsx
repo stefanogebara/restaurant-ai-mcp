@@ -161,11 +161,11 @@ export default function CustomerPortal() {
   return (
     <div className="min-h-screen flex flex-col">
       {/* Top Bar */}
-      <header className="flex justify-between items-center px-6 sm:px-10 py-4 border-b border-glass-border-dark bg-glass-panel backdrop-blur-glass-nav">
+      <header className="flex justify-between items-center gap-4 px-6 sm:px-10 py-4 border-b border-glass-border-dark bg-glass-panel backdrop-blur-glass-nav">
         <div className="min-w-0 flex-1">
           {reservation?.restaurant_name ? (
             <>
-              <div className="font-serif text-lg text-deep-charcoal truncate">{reservation.restaurant_name}</div>
+              <div className="font-serif text-lg leading-tight text-deep-charcoal line-clamp-2 break-words" title={reservation.restaurant_name}>{reservation.restaurant_name}</div>
               <div className="text-[11px] text-muted-stone">{t('common.poweredBy')} seatable<span className="text-burgundy">.</span></div>
             </>
           ) : (
@@ -174,7 +174,7 @@ export default function CustomerPortal() {
             </div>
           )}
         </div>
-        <span className="text-[13px] text-warm-stone">{t('reservations.needHelp')}</span>
+        <span className="max-w-[45%] shrink-0 text-right text-[13px] leading-snug text-warm-stone sm:max-w-none">{t('reservations.needHelp')}</span>
       </header>
 
       <div className="flex-1 flex justify-center px-6 py-16">
@@ -254,7 +254,7 @@ export default function CustomerPortal() {
                   <span className="text-[15px] font-semibold">{t('reservations.yourReservation')}</span>
                   <span className={`text-[11px] font-semibold px-3 py-1 rounded-full ${
                     isConfirmed(reservation.status)
-                      ? 'bg-rose-600/[8%] text-rose-600'
+                      ? 'bg-emerald-600/[8%] text-emerald-700'
                       : isCancelled(reservation.status)
                       ? 'bg-red-600/[8%] text-red-600'
                       : 'bg-amber-600/[8%] text-amber-600'
