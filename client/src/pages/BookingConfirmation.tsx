@@ -342,7 +342,7 @@ export default function BookingConfirmation() {
                     {t('reservations.confirmation.callRestaurant', 'Need to talk to the restaurant?')}{' '}
                     <a
                       href={`tel:${restaurantInfo.phone}`}
-                      className="font-medium text-burgundy hover:text-burgundy-dark"
+                      className="font-medium text-burgundy hover:text-burgundy-dark inline-block whitespace-nowrap py-[11px] -my-[11px]"
                     >
                       {restaurantInfo.phone}
                     </a>
@@ -358,7 +358,7 @@ export default function BookingConfirmation() {
                       href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([reservation.restaurant_name, restaurantInfo.city, restaurantInfo.country].filter(Boolean).join(' '))}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-medium text-burgundy hover:text-burgundy-dark underline underline-offset-2"
+                      className="font-medium text-burgundy hover:text-burgundy-dark underline underline-offset-2 inline-block whitespace-nowrap py-[11px] -my-[11px]"
                     >
                       {t('reservations.confirmation.openMaps', 'Open in Maps')}
                     </a>
@@ -372,7 +372,7 @@ export default function BookingConfirmation() {
                   <button
                     type="button"
                     onClick={manageReservation}
-                    className="font-medium text-burgundy hover:text-burgundy-dark underline underline-offset-2"
+                    className="font-medium text-burgundy hover:text-burgundy-dark underline underline-offset-2 inline-block whitespace-nowrap py-[11px] -my-[11px]"
                   >
                     {t('reservations.confirmation.manageHere', 'Manage your reservation')}
                   </button>
@@ -415,7 +415,7 @@ export default function BookingConfirmation() {
       <div className="mt-8 pb-8 flex justify-center">
         <a
           href="/?ref=badge"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-glass-border-dark bg-white/50 backdrop-blur-glass-chip hover:bg-white/80 transition-colors text-xs text-muted-stone hover:text-warm-stone"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[40px] rounded-full border border-glass-border-dark bg-white/50 backdrop-blur-glass-chip hover:bg-white/80 transition-colors text-xs text-muted-stone hover:text-warm-stone"
         >
           <ThiingsIcon name="zap" pxSize={13} className="text-burgundy" />
           {t('common.poweredBy')} Seatable

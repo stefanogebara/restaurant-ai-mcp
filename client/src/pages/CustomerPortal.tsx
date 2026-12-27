@@ -368,7 +368,7 @@ export default function CustomerPortal() {
               {/* Back Button */}
               <button
                 onClick={() => { setReservation(null); setReservationId(''); setPhone(''); setIsModifying(false); lastLookupRef.current = null; }}
-                className="w-full text-sm text-warm-stone hover:text-stone-gray transition-colors py-2"
+                className="w-full min-h-[40px] text-sm text-warm-stone hover:text-stone-gray transition-colors py-2"
               >
                 &larr; {t('reservations.lookUpAnother')}
               </button>
