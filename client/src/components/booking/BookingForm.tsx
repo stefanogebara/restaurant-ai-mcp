@@ -466,7 +466,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
                     type="button"
                     aria-selected={mealPeriodFilter === key}
                     onClick={() => setMealPeriodFilter(key)}
-                    className={`px-3 py-1 text-[11px] font-semibold rounded-full transition-colors ${
+                    className={`inline-flex items-center px-3.5 py-1 min-h-[40px] sm:min-h-0 text-[11px] font-semibold rounded-full transition-colors ${
                       mealPeriodFilter === key
                         ? 'bg-white/80 text-deep-charcoal shadow-sm'
                         : 'text-stone-gray hover:text-deep-charcoal'

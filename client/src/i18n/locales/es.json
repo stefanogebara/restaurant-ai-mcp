@@ -742,6 +742,10 @@
     "cancelFailed2": "Error al cancelar la reserva"
   },
   "booking": {
+    "mealPeriodAll": "Todos",
+    "mealPeriodLunch": "Almuerzo",
+    "mealPeriodDinner": "Cena",
+    "mealPeriodLabel": "Filtrar por horario",
     "reserveTable": "Reservar una mesa",
     "chooseDetails": "Elige tu fecha, hora y número de personas a continuación.",
     "selectDate": "Seleccionar Fecha",

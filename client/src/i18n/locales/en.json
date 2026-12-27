@@ -742,6 +742,10 @@
     "cancelFailed2": "Failed to cancel reservation"
   },
   "booking": {
+    "mealPeriodAll": "All",
+    "mealPeriodLunch": "Lunch",
+    "mealPeriodDinner": "Dinner",
+    "mealPeriodLabel": "Filter by meal period",
     "reserveTable": "Reserve a table",
     "chooseDetails": "Choose your date, time, and party size below.",
     "selectDate": "Select Date",
