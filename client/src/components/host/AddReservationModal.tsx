@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { todayLocalISO } from '../../utils/timeFormatting';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { serverErrorMessage } from '../../utils/serverErrorMessage';
 import { hostAPI } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import ThiingsIcon from '../common/ThiingsIcon';
@@ -39,6 +40,8 @@ export default function AddReservationModal({ isOpen, onClose }: AddReservationM
     special_requests: '',
   });
 
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
   const mutation = useMutation({
     mutationFn: () =>
       hostAPI.createReservation({
@@ -56,13 +59,15 @@ export default function AddReservationModal({ isOpen, onClose }: AddReservationM
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       handleClose();
     },
-    onError: (err) => {
-      const message = err instanceof Error ? err.message : t('reservations.addFailed', 'Failed to create reservation');
-      toast.error(message);
-    },
+    // The refusal stays in the form, in the server's own words. It used to be
+    // a toast that read "Request failed with status code 400", drawn on the
+    // same layer as this dialog: the host pressed the button and saw nothing.
+    onMutate: () => setSubmitError(null),
+    onError: (err) => setSubmitError(serverErrorMessage(err, t('reservations.addFailed', 'Failed to create reservation'))),
   });
 
   const handleClose = () => {
+    setSubmitError(null);
     setForm({
       customer_name: '',
       customer_phone: '',
@@ -208,6 +213,12 @@ export default function AddReservationModal({ isOpen, onClose }: AddReservationM
               placeholder={t('reservations.specialRequestsPlaceholder', 'Birthday celebration, high chair needed...')}
             />
           </div>
+
+          {submitError && (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {submitError}
+            </p>
+          )}
 
           {/* Actions */}
           <div className="flex gap-3 pt-2">
