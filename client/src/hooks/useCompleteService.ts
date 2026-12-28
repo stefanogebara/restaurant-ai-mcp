@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { invalidateDashboards } from './dashboardQueries';
 import { hostAPI } from '../services/api';
 
 interface CompleteServiceResponse {
@@ -20,7 +21,7 @@ export function useCompleteService() {
       return response.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['hostDashboard'] });
+      invalidateDashboards(queryClient);
       queryClient.invalidateQueries({ queryKey: ['revenue-stats'] });
     },
   });

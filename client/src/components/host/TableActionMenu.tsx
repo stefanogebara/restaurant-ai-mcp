@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../contexts/ToastContext';
 import type { Table } from '../../types/host.types';
+import { invalidateDashboards } from '../../hooks/dashboardQueries';
 import { hostAPI } from '../../services/api';
 import ThiingsIcon, { type IconName } from '../common/ThiingsIcon';
 
@@ -18,7 +19,7 @@ export default function TableActionMenu({ table, onClose }: TableActionMenuProps
       return hostAPI.updateTableStatus(table.id, status);
     },
     onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['hostDashboard'] });
+      invalidateDashboards(queryClient);
       const statusText = variables.status === 'Available' ? 'free' : variables.status.toLowerCase();
       success(`Table ${table.table_number} marked as ${statusText}`);
       onClose();

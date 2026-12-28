@@ -7,6 +7,7 @@
  */
 
 import { useEffect, useRef } from 'react';
+import { invalidateDashboards } from './dashboardQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
@@ -118,9 +119,7 @@ export function useRealtimeDashboard(restaurantId: string | undefined): void {
           // BB.2: Dashboard.tsx uses ['dashboard']; older surfaces use
           // ['hostDashboard'] / ['simpleDashboard']. Invalidate all three
           // so every consumer refetches regardless of which key it picked.
-          queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-          queryClient.invalidateQueries({ queryKey: ['hostDashboard'] });
-          queryClient.invalidateQueries({ queryKey: ['simpleDashboard'] });
+          invalidateDashboards(queryClient);
         },
       );
     }
