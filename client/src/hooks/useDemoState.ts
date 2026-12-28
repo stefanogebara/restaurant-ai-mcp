@@ -361,8 +361,11 @@ export function useDemoState(presetKey?: string, overrideData?: DemoOverrideData
   const [tables, setTables] = useState<DemoTable[]>(overrideData?.tables ?? preset?.tables ?? INITIAL_TABLES);
   // One start instant for the visit: a reload must not move the seed guests.
   const [anchor] = useState(() => demoAnchor());
+  // Built once: the effect below sets this same list again when the lead's
+  // data arrives, and a new list each time would render without end.
+  const [tokenParties] = useState(() => partiesAroundNow(TOKEN_DEMO_ACTIVE_PARTIES, anchor));
   const [reservations, setReservations] = useState<UpcomingReservation[]>(() => overrideData?.reservations ?? aroundNow(preset?.reservations ?? INITIAL_RESERVATIONS, anchor));
-  const [activeParties, setActiveParties] = useState<ActiveParty[]>(() => partiesAroundNow(overrideData?.isTokenDemo ? TOKEN_DEMO_ACTIVE_PARTIES : (preset?.activeParties ?? INITIAL_ACTIVE_PARTIES), anchor));
+  const [activeParties, setActiveParties] = useState<ActiveParty[]>(() => overrideData?.isTokenDemo ? tokenParties : partiesAroundNow(preset?.activeParties ?? INITIAL_ACTIVE_PARTIES, anchor));
   const [waitlist, setWaitlist] = useState<DemoWaitlistEntry[]>(overrideData?.isTokenDemo ? TOKEN_DEMO_WAITLIST : (preset?.waitlist ?? INITIAL_WAITLIST));
   const [completedCount, setCompletedCount] = useState(3);
 
@@ -383,10 +386,10 @@ export function useDemoState(presetKey?: string, overrideData?: DemoOverrideData
     }
     if (overrideData?.reservations) setReservations(overrideData.reservations);
     if (overrideData?.isTokenDemo) {
-      setActiveParties(partiesAroundNow(TOKEN_DEMO_ACTIVE_PARTIES, anchor));
+      setActiveParties(tokenParties);
       setWaitlist(TOKEN_DEMO_WAITLIST);
     }
-  }, [overrideData?.tables, overrideData?.reservations, overrideData?.isTokenDemo, anchor]);
+  }, [overrideData?.tables, overrideData?.reservations, overrideData?.isTokenDemo, tokenParties]);
 
   // ---- Derived ----
   const todayReservations = useMemo(
