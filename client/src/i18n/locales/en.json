@@ -2092,7 +2092,12 @@
       "freeUntil": "free until {{time}}",
       "minutes": "{{count}} min",
       "soonShort": "soon",
-      "untilShort": "til {{time}}"
+      "untilShort": "til {{time}}",
+      "stale": "open over 6 h",
+      "staleShort": "6 h+",
+      "occupied": "occupied",
+      "cleaning": "being cleaned",
+      "cleaningShort": "cleaning"
     },
     "card": {
       "freeNow": "Free now",
@@ -2107,13 +2112,21 @@
       "next": "Next at this table: {{name}}, {{people}}, at {{time}}.",
       "noNext": "No more bookings for this table today.",
       "complete": "Complete service",
-      "checkIn": "Check in"
+      "checkIn": "Check in",
+      "stale": "Seated more than 6 hours ago. Complete the service if the guests have left.",
+      "occupiedTitle": "Occupied",
+      "occupied": "Marked occupied by hand. No guest on record.",
+      "cleaningTitle": "Being cleaned",
+      "cleaning": "Free again when it is marked clean.",
+      "suggested": "The table is a suggestion: the booking has none saved yet.",
+      "options": "Table options"
     },
     "next": {
       "title": "Up next",
       "of": "{{shown}} of {{total}}",
       "none": "No more arrivals today.",
-      "noTable": "no table yet"
+      "noTable": "no table yet",
+      "suggested": "suggested table, none saved yet"
     },
     "location": {
       "outdoor": "Outdoor",

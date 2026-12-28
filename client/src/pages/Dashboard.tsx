@@ -25,6 +25,7 @@ import DashboardLayout from '../components/layout/DashboardLayout';
 import TableLayoutPanel from '../components/dashboard/TableLayoutPanel';
 import TableTimeline from '../components/dashboard/TableTimeline';
 import { useServiceMode } from '../hooks/useServiceMode';
+import { useLiveRoomLists } from '../hooks/useLiveRoomLists';
 import ReservationsList from '../components/dashboard/ReservationsList';
 import CancelledReservationDeposits from '../components/dashboard/CancelledReservationDeposits';
 import NoShowReservationDeposits from '../components/dashboard/NoShowReservationDeposits';
@@ -125,6 +126,9 @@ export default function Dashboard() {
   const todayReservations = reservations.filter((r) => r.date === today);
   const tomorrowReservations = reservations.filter((r) => r.date === tomorrow);
   const weekReservations = reservations.filter((r) => r.date > tomorrow && r.date <= weekEnd);
+
+  // The live room reads the restaurant's wall clock, like the days above.
+  const liveRoom = useLiveRoomLists(tables, activeParties, reservations, timeZone);
 
   // Revenue stats (used by ReservationsList for per-reservation predictions).
   // No upcoming bookings, nothing to price: skip the call on load.
@@ -487,6 +491,14 @@ export default function Dashboard() {
               onRefresh={refetch}
               isLoading={isLoading}
               night={isNight}
+              live={{
+                ...liveRoom,
+                timeZone,
+                // A suggested table is the room's idea, not the host's: check-in
+                // starts from the booking as the server sent it.
+                onCheckIn: (b) => handleCheckIn(reservations.find((r) => r.reservation_id === b.reservation_id) ?? b),
+                onComplete: (party) => handleCompleteService(party),
+              }}
             />
           </section>
 

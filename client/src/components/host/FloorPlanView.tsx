@@ -426,7 +426,9 @@ export default function FloorPlanView({
                       <span
                         key={table.id}
                         data-live-label={label.state}
-                        className="absolute inline-flex h-6 -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/70 bg-white/80 px-2.5 text-[11px] font-medium leading-none text-deep-charcoal shadow-[0_1px_2px_rgba(28,25,23,0.06),0_4px_12px_rgba(28,25,23,0.10)] backdrop-blur-md"
+                        // At night the page turns its text light: the label goes dark with it.
+                        // Inside a panel on a phone the plan is under 330 px: a smaller label keeps neighbours apart.
+                        className={`absolute inline-flex -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-full border font-medium leading-none text-deep-charcoal ${containerWidth < 330 ? 'h-5 gap-1 px-2 text-[10px]' : 'h-6 gap-1.5 px-2.5 text-[11px]'} shadow-[0_1px_2px_rgba(28,25,23,0.06),0_4px_12px_rgba(28,25,23,0.10)] backdrop-blur-md ${night ? 'border-white/15 bg-stone-900/80' : 'border-white/70 bg-white/80'}`}
                         style={{ left: `${((x + w / 2) / svgW) * 100}%`, top: `${((y + h) / svgH) * 100}%` }}
                       >
                         <i className={`h-1.5 w-1.5 flex-none rounded-full ${LIVE_DOT[label.state]}`} />

@@ -322,13 +322,47 @@ export function partiesAroundNow(list: ActiveParty[], now: Date = new Date()): A
   }));
 }
 
+/**
+ * The instant a visit to the demo started.
+ *
+ * The seed guests are placed around "now" (seated 35 minutes ago, 12 minutes
+ * late). Taken from the real clock at each load, a reload moved every one of
+ * them: "seated at 19:01" became "seated at 19:04". The anchor is kept for the
+ * tab and reused for 20 minutes, so a reload shows the same room, a little
+ * older. After that a visit counts as new and the room is set again.
+ */
+export const DEMO_ANCHOR_KEY = 'seatable_demo_anchor';
+export const DEMO_ANCHOR_MAX_MS = 20 * 60_000;
+
+export function demoAnchor(now: Date = new Date(), store: Pick<Storage, 'getItem' | 'setItem'> | null = safeSessionStorage()): Date {
+  try {
+    const saved = Number(store?.getItem(DEMO_ANCHOR_KEY));
+    const age = now.getTime() - saved;
+    if (Number.isFinite(saved) && saved > 0 && age >= 0 && age <= DEMO_ANCHOR_MAX_MS) return new Date(saved);
+    store?.setItem(DEMO_ANCHOR_KEY, String(now.getTime()));
+  } catch {
+    // Storage blocked (private mode): the room is set from the clock each load.
+  }
+  return now;
+}
+
+function safeSessionStorage(): Storage | null {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 // ---------- Hook ----------
 
 export function useDemoState(presetKey?: string, overrideData?: DemoOverrideData) {
   const preset: DemoPreset | undefined = presetKey ? DEMO_PRESETS[presetKey] : undefined;
   const [tables, setTables] = useState<DemoTable[]>(overrideData?.tables ?? preset?.tables ?? INITIAL_TABLES);
-  const [reservations, setReservations] = useState<UpcomingReservation[]>(() => overrideData?.reservations ?? aroundNow(preset?.reservations ?? INITIAL_RESERVATIONS));
-  const [activeParties, setActiveParties] = useState<ActiveParty[]>(() => overrideData?.isTokenDemo ? TOKEN_DEMO_ACTIVE_PARTIES : partiesAroundNow(preset?.activeParties ?? INITIAL_ACTIVE_PARTIES));
+  // One start instant for the visit: a reload must not move the seed guests.
+  const [anchor] = useState(() => demoAnchor());
+  const [reservations, setReservations] = useState<UpcomingReservation[]>(() => overrideData?.reservations ?? aroundNow(preset?.reservations ?? INITIAL_RESERVATIONS, anchor));
+  const [activeParties, setActiveParties] = useState<ActiveParty[]>(() => partiesAroundNow(overrideData?.isTokenDemo ? TOKEN_DEMO_ACTIVE_PARTIES : (preset?.activeParties ?? INITIAL_ACTIVE_PARTIES), anchor));
   const [waitlist, setWaitlist] = useState<DemoWaitlistEntry[]>(overrideData?.isTokenDemo ? TOKEN_DEMO_WAITLIST : (preset?.waitlist ?? INITIAL_WAITLIST));
   const [completedCount, setCompletedCount] = useState(3);
 
@@ -349,10 +383,10 @@ export function useDemoState(presetKey?: string, overrideData?: DemoOverrideData
     }
     if (overrideData?.reservations) setReservations(overrideData.reservations);
     if (overrideData?.isTokenDemo) {
-      setActiveParties(TOKEN_DEMO_ACTIVE_PARTIES);
+      setActiveParties(partiesAroundNow(TOKEN_DEMO_ACTIVE_PARTIES, anchor));
       setWaitlist(TOKEN_DEMO_WAITLIST);
     }
-  }, [overrideData?.tables, overrideData?.reservations, overrideData?.isTokenDemo]);
+  }, [overrideData?.tables, overrideData?.reservations, overrideData?.isTokenDemo, anchor]);
 
   // ---- Derived ----
   const todayReservations = useMemo(

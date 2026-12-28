@@ -4,6 +4,7 @@ const {
   getUpcomingReservations,
   query: supabase
 } = require('../../_lib/supabase');
+const { getLocalDate } = require('../../_lib/timezone');
 const { decorateReservationConfirmations } = require('../reservationWhatsAppDelivery');
 const { decorateInterventions } = require('../noShowInterventions');
 const { decorateWithDepositSuggestion } = require('../../_lib/deposit-suggest');
@@ -18,7 +19,9 @@ async function handleDashboard(req, res) {
   const [tablesResult, activePartiesResult, upcomingReservationsResult, restaurantConfigResult, cancelledDeposits, noShowDeposits] = await Promise.all([
     getAllTables(restaurantId),
     getActiveServiceRecords(restaurantId),
-    getUpcomingReservations(restaurantId, timezone),
+    // 35 minutes of grace: a late guest stays on the dashboard until the
+    // no-show job can have closed the booking (see getUpcomingReservations).
+    getUpcomingReservations(restaurantId, timezone, { lateGraceMinutes: 35 }),
     supabase
       .schema('restaurant')
       .from('restaurant_config')
@@ -50,9 +53,11 @@ async function handleDashboard(req, res) {
   const tables = tablesResult.tables;
 
   // Build a set of table UUIDs that have upcoming reservations (reserved status for floor plan)
+  // Today's only: a table booked for next Friday is free tonight.
+  const todayLocal = getLocalDate(timezone);
   const reservedTableIds = new Set(
     (upcomingReservationsResult.reservations || [])
-      .filter(r => Array.isArray(r.table_ids) && r.table_ids.length > 0)
+      .filter(r => r.date === todayLocal && Array.isArray(r.table_ids) && r.table_ids.length > 0)
       .flatMap(r => r.table_ids)
   );
 

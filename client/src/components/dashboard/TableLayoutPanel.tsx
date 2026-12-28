@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import type { Table, ActiveParty } from '../../types/host.types';
+import type { Table, ActiveParty, UpcomingReservation } from '../../types/host.types';
 import TableGrid from '../host/TableGrid';
 import FloorPlanView from '../host/FloorPlanView';
+import LiveRoom from '../live-room/LiveRoom';
 import TableStatusLegend from '../host/TableStatusLegend';
 import { authFetch } from '../../services/api';
 import ThiingsIcon from '../common/ThiingsIcon';
@@ -18,6 +19,20 @@ interface TableLayoutPanelProps {
   refreshMode?: 'live' | 'periodic';
   /** Modo Serviço — repassa o tema noturno para a planta do salão. */
   night?: boolean;
+  /**
+   * The live room: a label on each table and a card for the one the host
+   * taps. With it the floor plan view draws <LiveRoom />; the table's own
+   * actions (free, clean, reserve) stay one tap away, on the card.
+   * `parties` and `bookings` come from `useLiveRoomLists`.
+   */
+  live?: {
+    parties: ActiveParty[];
+    bookings: UpcomingReservation[];
+    plannedIds: Set<string>;
+    timeZone?: string | null;
+    onCheckIn: (booking: UpcomingReservation) => void;
+    onComplete: (party: ActiveParty) => void;
+  };
 }
 
 export default function TableLayoutPanel({
@@ -28,6 +43,7 @@ export default function TableLayoutPanel({
   isLoading,
   refreshMode = 'live',
   night = false,
+  live,
 }: TableLayoutPanelProps) {
   const { t } = useTranslation();
   const [viewMode, setViewMode] = useState<'grid' | 'floorplan'>(() => {
@@ -141,11 +157,25 @@ export default function TableLayoutPanel({
         </div>
 
         {/* Table View */}
-        <div className={`p-5 sm:p-6 min-h-[420px] ${viewMode === 'grid' ? 'bg-soft-gray' : ''}`}>
+        {/* The live room needs the width on a phone: its labels sit side by side. */}
+        <div className={`${live && viewMode === 'floorplan' ? 'px-2.5 py-5' : 'p-5'} sm:p-6 min-h-[420px] ${viewMode === 'grid' ? 'bg-soft-gray' : ''}`}>
           <div className="mb-4">
             <TableStatusLegend night={night} />
           </div>
-          {viewMode === 'floorplan' ? (
+          {viewMode === 'floorplan' && live ? (
+            <LiveRoom
+              tables={tables}
+              parties={live.parties}
+              bookings={live.bookings}
+              plannedIds={live.plannedIds}
+              timeZone={live.timeZone}
+              onCheckIn={live.onCheckIn}
+              onComplete={live.onComplete}
+              onTableOptions={handleTableClick}
+              night={night}
+              heading={false}
+            />
+          ) : viewMode === 'floorplan' ? (
             <FloorPlanView
               tables={tables}
               activeParties={activeParties}

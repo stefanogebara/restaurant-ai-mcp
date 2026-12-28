@@ -16,6 +16,8 @@ export interface LiveRoomTableInput {
   id: string;
   table_number: string | number;
   capacity: number;
+  /** The table's own status. A host can mark a table occupied or being cleaned by hand. */
+  status?: string;
 }
 
 export interface LiveTable {
@@ -26,6 +28,13 @@ export interface LiveTable {
   minutes?: number;
   /** seated / soon: seated since. late: booked for. free: free until. "HH:MM". */
   time?: string;
+  /**
+   * What the plain state cannot say:
+   *  - stale: seated for more than six hours, the service was never closed;
+   *  - occupied: marked occupied by hand, no party on record;
+   *  - cleaning: being cleaned, so not free yet.
+   */
+  note?: 'stale' | 'occupied' | 'cleaning';
   party?: ActiveParty;
   /** The booking that is late for this table. */
   booking?: UpcomingReservation;
@@ -69,6 +78,45 @@ export function minutesOfDay(hhmm: string | undefined): number | null {
 const pad = (n: number) => String(n).padStart(2, '0');
 export const clock = (minutes: number) => `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
 
+export interface WallClock {
+  /** Minutes since midnight on the wall of the room. */
+  minutes: number;
+  /** "YYYY-MM-DD" on the wall of the room. */
+  date: string;
+  /** "HH:MM" on the wall of the room. */
+  hhmm: string;
+}
+
+/**
+ * What the clock on the wall of the room shows at an instant.
+ *
+ * With a time zone it is the restaurant's wall, wherever the host's laptop
+ * is: bookings are stored as that wall's date and hour. Without one it is the
+ * browser's clock (the demo has no restaurant yet). An unknown zone falls back
+ * to UTC, the same fallback the dashboard API uses.
+ */
+export function wallClock(at: Date, timeZone?: string | null): WallClock {
+  if (!timeZone) {
+    const minutes = at.getHours() * 60 + at.getMinutes();
+    return { minutes, date: formatLocalDate(at), hhmm: clock(minutes) };
+  }
+  const options: Intl.DateTimeFormatOptions = {
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  };
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat('en-CA', { ...options, timeZone });
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    formatter = new Intl.DateTimeFormat('en-CA', { ...options, timeZone: 'UTC' });
+  }
+  const part = (type: string) => formatter.formatToParts(at).find((x) => x.type === type)?.value ?? '00';
+  const minutes = Number(part('hour')) * 60 + Number(part('minute'));
+  return { minutes, date: `${part('year')}-${part('month')}-${part('day')}`, hhmm: clock(minutes) };
+}
+
+const norm = (status: string | undefined) => (status || '').toLowerCase().replace(/_/g, ' ');
+
 function isActive(b: UpcomingReservation): boolean {
   return !b.checked_in && !INACTIVE.has((b.status || '').toLowerCase());
 }
@@ -78,12 +126,16 @@ interface Args {
   parties: ActiveParty[];
   bookings: UpcomingReservation[];
   now?: Date;
-  /** Local date "YYYY-MM-DD" of the room. Defaults to the day of `now`. */
+  /** Date "YYYY-MM-DD" of the room. Defaults to the day of `now` on the room's wall. */
   today?: string;
+  /** The restaurant's time zone. Without it the room reads the browser's clock. */
+  timeZone?: string | null;
 }
 
-export function buildLiveRoom({ tables, parties, bookings, now = new Date(), today = formatLocalDate(now) }: Args): LiveRoomResult {
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+export function buildLiveRoom({ tables, parties, bookings, now = new Date(), today, timeZone }: Args): LiveRoomResult {
+  const wall = wallClock(now, timeZone);
+  const nowMin = wall.minutes;
+  today = today ?? wall.date;
 
   const todays = bookings
     .filter((b) => b.date === today && isActive(b))
@@ -108,6 +160,11 @@ export function buildLiveRoom({ tables, parties, bookings, now = new Date(), tod
       const sinceMs = party.seated_at ? now.getTime() - new Date(party.seated_at).getTime() : NaN;
       const since = Number.isFinite(sinceMs) ? Math.round(sinceMs / 60_000) : NaN;
       const plausible = since >= 0 && since <= SEATED_CLOCK_MAX_MIN;
+      // A real service that nobody closed: seated yesterday, or months ago.
+      // "Seated for 302,400 min" helps nobody; the room says it is still open.
+      if (since > SEATED_CLOCK_MAX_MIN) {
+        return { ...base, state: 'soon', note: 'stale', minutes: since, party };
+      }
       const seatedAt = plausible ? new Date(party.seated_at) : null;
       const leftMs = plausible && party.estimated_departure
         ? new Date(party.estimated_departure).getTime() - now.getTime()
@@ -118,10 +175,15 @@ export function buildLiveRoom({ tables, parties, bookings, now = new Date(), tod
         ...base,
         state: soon ? 'soon' : 'seated',
         minutes: plausible ? since : party.time_elapsed_minutes,
-        time: seatedAt ? `${pad(seatedAt.getHours())}:${pad(seatedAt.getMinutes())}` : undefined,
+        time: seatedAt ? wallClock(seatedAt, timeZone).hhmm : undefined,
         party,
       };
     }
+    // The host's own word on the table comes before any booking: a table
+    // marked occupied or being cleaned is not "free until 20:00".
+    const status = norm(table.status);
+    if (status === 'occupied') return { ...base, state: 'seated', note: 'occupied' };
+    if (status === 'being cleaned') return { ...base, state: 'free', note: 'cleaning' };
     if (late) {
       return { ...base, state: 'late', minutes: nowMin - late.at, time: clock(late.at), booking: late.b };
     }
@@ -153,9 +215,12 @@ export function assignTables(
   bookings: UpcomingReservation[],
   occupiedIds: Set<string>,
   now: Date = new Date(),
-  today: string = formatLocalDate(now),
+  today?: string,
+  timeZone?: string | null,
 ): UpcomingReservation[] {
-  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const wall = wallClock(now, timeZone);
+  const nowMin = wall.minutes;
+  today = today ?? wall.date;
   const bySize = [...tables].sort(
     (a, z) => a.capacity - z.capacity || Number(a.table_number) - Number(z.table_number),
   );
@@ -186,4 +251,36 @@ export function assignTables(
   });
 
   return bookings.map((b) => (given.has(b.reservation_id) ? { ...b, table_ids: [given.get(b.reservation_id) as string] } : b));
+}
+
+/**
+ * Closes the two gaps between the lists the server sends and what the room
+ * reads, for the demo and for the real dashboard alike:
+ *  - a seated party names its tables by number ("12"), the room matches by id;
+ *  - most bookings have no table yet: each one gets the table a host would
+ *    give it (see `assignTables`). Those are a plan, not a saved choice, and
+ *    their ids come back in `plannedIds` so the room can say "suggested".
+ */
+export function resolveRoom<T extends LiveRoomTableInput>({ tables, parties, bookings, now = new Date(), today, timeZone }: {
+  tables: T[];
+  parties: ActiveParty[];
+  bookings: UpcomingReservation[];
+  now?: Date;
+  today?: string;
+  timeZone?: string | null;
+}): { parties: ActiveParty[]; bookings: UpcomingReservation[]; plannedIds: Set<string>; occupiedIds: Set<string> } {
+  const ids = new Set(tables.map((t) => t.id));
+  const idByNumber = new Map(tables.map((t) => [String(t.table_number), t.id]));
+  const resolved = parties.map((p) => ({
+    ...p,
+    tables: (p.tables || []).map((ref) => (ids.has(String(ref)) ? String(ref) : idByNumber.get(String(ref)) ?? String(ref))),
+  }));
+  const occupiedIds = new Set(resolved.flatMap((p) => p.tables));
+  // Occupied or being cleaned by hand: no guest due now is sent there either.
+  tables.forEach((t) => { if (['occupied', 'being cleaned'].includes(norm(t.status))) occupiedIds.add(t.id); });
+
+  const planned = assignTables(tables, bookings, occupiedIds, now, today, timeZone);
+  const plannedIds = new Set<string>();
+  planned.forEach((b, i) => { if (b !== bookings[i]) plannedIds.add(b.reservation_id); });
+  return { parties: resolved, bookings: planned, plannedIds, occupiedIds };
 }

@@ -21,6 +21,16 @@ interface LiveRoomProps {
   onComplete?: (party: ActiveParty) => void;
   /** Fixed clock, for tests. Without it the room follows the real time. */
   now?: Date;
+  /** The restaurant's time zone. Without it the room reads the browser's clock (the demo). */
+  timeZone?: string | null;
+  /** Bookings whose table is a suggestion of the room, not a saved choice. */
+  plannedIds?: Set<string>;
+  /** The table's own actions (free it, mark it clean...). Adds a second button to the card. */
+  onTableOptions?: (table: Table) => void;
+  /** The service-mode night theme of the real dashboard. */
+  night?: boolean;
+  /** False when the page around the room already has a title for it. */
+  heading?: boolean;
   className?: string;
 }
 
@@ -33,7 +43,7 @@ const DOT: Record<LiveState, string> = {
 
 const NEXT_SHOWN = 3;
 
-export default function LiveRoom({ tables, parties, bookings, onCheckIn, onComplete, now: fixedNow, className = '' }: LiveRoomProps) {
+export default function LiveRoom({ tables, parties, bookings, onCheckIn, onComplete, now: fixedNow, timeZone, plannedIds, onTableOptions, night = false, heading = true, className = '' }: LiveRoomProps) {
   const { t } = useTranslation();
   const [tick, setTick] = useState(() => new Date());
   useEffect(() => {
@@ -43,7 +53,7 @@ export default function LiveRoom({ tables, parties, bookings, onCheckIn, onCompl
   }, [fixedNow]);
   const now = fixedNow ?? tick;
 
-  const room = useMemo(() => buildLiveRoom({ tables, parties, bookings, now }), [tables, parties, bookings, now]);
+  const room = useMemo(() => buildLiveRoom({ tables, parties, bookings, now, timeZone }), [tables, parties, bookings, now, timeZone]);
   const [pickedId, setPickedId] = useState<string | null>(null);
   // The host's pick wins while that table exists; before any pick, the room
   // opens on the table that most needs a look.
@@ -52,6 +62,9 @@ export default function LiveRoom({ tables, parties, bookings, onCheckIn, onCompl
   const chosenTable = chosenId ? tables.find((tb) => tb.id === chosenId) : undefined;
 
   const note = (lt: LiveTable): { text: string; short: string } | null => {
+    if (lt.note === 'stale') return { text: t('liveRoom.label.stale'), short: t('liveRoom.label.staleShort') };
+    if (lt.note === 'occupied') return { text: t('liveRoom.label.occupied'), short: t('liveRoom.label.occupied') };
+    if (lt.note === 'cleaning') return { text: t('liveRoom.label.cleaning'), short: t('liveRoom.label.cleaningShort') };
     switch (lt.state) {
       case 'soon':
         return { text: t('liveRoom.label.soon'), short: t('liveRoom.label.soonShort') };
@@ -84,14 +97,29 @@ export default function LiveRoom({ tables, parties, bookings, onCheckIn, onCompl
     const tb = id ? tables.find((x) => x.id === id) : undefined;
     return tb ? t('liveRoom.table', { n: tb.table_number }) : t('liveRoom.next.noTable');
   };
-  const place = (loc: string | undefined) => (loc ? t(`liveRoom.location.${loc.toLowerCase()}`, loc) : '');
+  // The floor plan's own names first, so the card agrees with the heading of
+  // each area; then the wider list the demo's rooms need; then the raw name.
+  const place = (loc: string | undefined) => (loc
+    ? t(`floorPlan.location.${loc.toLowerCase()}`, { defaultValue: t(`liveRoom.location.${loc.toLowerCase()}`, loc) })
+    : '');
 
   const chosenNote = chosen ? note(chosen) : null;
   const guest = chosen?.party ?? chosen?.booking;
-  const who = guest ? guest.customer_name : t('liveRoom.card.freeNow');
+  const who = guest
+    ? guest.customer_name
+    : chosen?.note === 'occupied' ? t('liveRoom.card.occupiedTitle')
+    : chosen?.note === 'cleaning' ? t('liveRoom.card.cleaningTitle')
+    : t('liveRoom.card.freeNow');
+  const isPlanned = (b: UpcomingReservation | undefined) => !!b && !!plannedIds?.has(b.reservation_id);
 
   const lines: string[] = [];
-  if (chosen?.party) {
+  if (chosen?.note === 'stale') {
+    lines.push(t('liveRoom.card.stale'));
+  } else if (chosen?.note === 'occupied') {
+    lines.push(t('liveRoom.card.occupied'));
+  } else if (chosen?.note === 'cleaning') {
+    lines.push(t('liveRoom.card.cleaning'));
+  } else if (chosen?.party) {
     lines.push(chosen.time
       ? t((chosen.minutes ?? 0) < 1 ? 'liveRoom.card.seatedNow' : 'liveRoom.card.seated', { time: chosen.time, count: chosen.minutes ?? 0 })
       : t('liveRoom.card.seatedNoClock', { count: chosen.minutes ?? 0 }));
@@ -108,6 +136,8 @@ export default function LiveRoom({ tables, parties, bookings, onCheckIn, onCompl
   } else if (chosen && !chosen.booking) {
     lines.push(t('liveRoom.card.noNext'));
   }
+  // The room gave this booking a table; nobody saved one. Say so.
+  if (isPlanned(chosen?.booking) || isPlanned(chosen?.next)) lines.push(t('liveRoom.card.suggested'));
 
   const upcoming = room.upcoming.slice(0, NEXT_SHOWN);
   const busy = room.counts.seated + room.counts.soon;
@@ -116,10 +146,14 @@ export default function LiveRoom({ tables, parties, bookings, onCheckIn, onCompl
     <section data-live-room className={`grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start xl:gap-6 ${className}`}>
       <div className="min-w-0">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <div>
-            <h2 className="font-serif text-2xl leading-tight text-deep-charcoal">{t('liveRoom.title')}</h2>
-            <p className="mt-0.5 text-[13px] text-warm-stone">{t('liveRoom.hint')}</p>
-          </div>
+          {heading ? (
+            <div>
+              <h2 className="font-serif text-2xl leading-tight text-deep-charcoal">{t('liveRoom.title')}</h2>
+              <p className="mt-0.5 text-[13px] text-warm-stone">{t('liveRoom.hint')}</p>
+            </div>
+          ) : (
+            <p className="text-[13px] text-warm-stone">{t('liveRoom.hint')}</p>
+          )}
           {tables.length > 0 && (
             <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[12px] text-warm-stone">
               <span className="inline-flex items-center gap-1.5"><i className={`h-1.5 w-1.5 rounded-full ${DOT.seated}`} />{t('liveRoom.summary.seated')} {busy}</span>
@@ -134,6 +168,7 @@ export default function LiveRoom({ tables, parties, bookings, onCheckIn, onCompl
           onTableClick={(tb) => setPickedId(tb.id)}
           groupByLocation={hasPositionData(tables)}
           live={live}
+          night={night}
         />
       </div>
 
@@ -176,6 +211,15 @@ export default function LiveRoom({ tables, parties, bookings, onCheckIn, onCompl
                 {t('liveRoom.card.checkIn')}
               </button>
             )}
+            {chosenTable && onTableOptions && (
+              <button
+                type="button"
+                onClick={() => onTableOptions(chosenTable)}
+                className="mt-2 inline-flex min-h-[40px] w-full items-center justify-center rounded-full border border-glass-border-dark px-5 text-sm font-semibold text-deep-charcoal transition-colors hover:bg-soft-gray"
+              >
+                {t('liveRoom.card.options')}
+              </button>
+            )}
           </div>
 
           {/* Not on a phone: the bookings list sits right under the room there. */}
@@ -192,10 +236,13 @@ export default function LiveRoom({ tables, parties, bookings, onCheckIn, onCompl
                   <li key={b.reservation_id} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-baseline gap-2 text-[13px]">
                     <span className="tabular-nums text-deep-charcoal">{clock(minutesOfDay(b.time) ?? 0)}</span>
                     <span className="truncate text-deep-charcoal">{b.customer_name}</span>
-                    <span className="whitespace-nowrap text-warm-stone">{b.party_size} · {tableName(b.table_ids?.[0])}</span>
+                    <span className="whitespace-nowrap text-warm-stone">{b.party_size} · {tableName(b.table_ids?.[0])}{isPlanned(b) && b.table_ids?.[0] ? '*' : ''}</span>
                   </li>
                 ))}
               </ul>
+            )}
+            {upcoming.some((b) => isPlanned(b) && b.table_ids?.[0]) && (
+              <p className="mt-2 text-[11px] text-warm-stone">* {t('liveRoom.next.suggested')}</p>
             )}
           </div>
         </aside>

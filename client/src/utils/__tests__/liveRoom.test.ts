@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildLiveRoom, assignTables } from '../liveRoom';
+import { buildLiveRoom, assignTables, resolveRoom, wallClock } from '../liveRoom';
 import type { ActiveParty, UpcomingReservation } from '../../types/host.types';
 
 const TODAY = '2026-12-27';
@@ -138,5 +138,98 @@ describe('assignTables', () => {
   it('leaves a booking without a table when nothing fits', () => {
     const out = assignTables(tables, [booking('ten', '20:00', { party_size: 10 })], new Set(), at(12, 0), TODAY);
     expect(out[0].table_ids).toBeUndefined();
+  });
+});
+
+describe("the restaurant's wall clock", () => {
+  // 16:30 UTC on the 27th is 01:30 on the 28th in Tokyo. The machine that runs
+  // the tests is in neither: the date and the hour both differ.
+  const instant = new Date('2026-12-27T16:30:00Z');
+
+  it('reads the hour and the day on the wall of the restaurant', () => {
+    expect(wallClock(instant, 'Asia/Tokyo')).toEqual({ minutes: 90, date: '2026-12-28', hhmm: '01:30' });
+    expect(wallClock(instant, 'America/Sao_Paulo')).toEqual({ minutes: 13 * 60 + 30, date: '2026-12-27', hhmm: '13:30' });
+  });
+
+  it('falls back to UTC for a zone it does not know, like the dashboard API', () => {
+    expect(wallClock(instant, 'Not/AZone')).toEqual({ minutes: 16 * 60 + 30, date: '2026-12-27', hhmm: '16:30' });
+  });
+
+  it('a booking of the restaurant\'s today is late on its wall, wherever the host is', () => {
+    const tokyo = booking('x', '01:20', { date: '2026-12-28', table_ids: ['a'] });
+    const room = buildLiveRoom({ tables, parties: [], bookings: [tokyo], now: instant, timeZone: 'Asia/Tokyo' });
+    expect(room.byId.a).toMatchObject({ state: 'late', minutes: 10, time: '01:20' });
+    // The same instant read in São Paulo: the 28th has not started there.
+    expect(buildLiveRoom({ tables, parties: [], bookings: [tokyo], now: instant, timeZone: 'America/Sao_Paulo' }).byId.a.state).toBe('free');
+  });
+
+  it('shows since when a table is seated on the same wall', () => {
+    const p = party('a', { seated_at: '2026-12-27T15:50:00Z', estimated_departure: '2026-12-27T17:20:00Z' });
+    const room = buildLiveRoom({ tables, parties: [p], bookings: [], now: instant, timeZone: 'Asia/Tokyo' });
+    expect(room.byId.a).toMatchObject({ state: 'seated', minutes: 40, time: '00:50' });
+  });
+
+  it('plans tables on the same wall', () => {
+    const due = booking('due', '01:40', { date: '2026-12-28', party_size: 2 });
+    const [out] = assignTables(tables, [due], new Set(['a']), instant, undefined, 'Asia/Tokyo');
+    // Due in 10 minutes and table 1 is occupied: the next table that fits.
+    expect(out.table_ids).toEqual(['b']);
+  });
+});
+
+describe('what the plain state cannot say', () => {
+  it('a service nobody closed is not "seated for 300,000 minutes"', () => {
+    const old = party('a', { seated_at: '2026-08-11T17:00:00Z', estimated_departure: '2026-08-11T18:45:00Z', is_overdue: true });
+    const room = buildLiveRoom({ tables, parties: [old], bookings: [], now: at(20, 32), today: TODAY });
+    expect(room.byId.a).toMatchObject({ state: 'soon', note: 'stale' });
+    expect(room.byId.a.time).toBeUndefined();
+  });
+
+  it('a table the host marked occupied or being cleaned is not free, whatever is booked', () => {
+    const marked = [
+      { ...tables[0], status: 'Occupied' },
+      { ...tables[1], status: 'being_cleaned' },
+      { ...tables[2], status: 'Available' },
+    ];
+    const next = booking('n', '21:30', { table_ids: ['b'] });
+    const room = buildLiveRoom({ tables: marked, parties: [], bookings: [next], now: at(20, 32), today: TODAY });
+    expect(room.byId.a).toMatchObject({ state: 'seated', note: 'occupied' });
+    expect(room.byId.b).toMatchObject({ state: 'free', note: 'cleaning' });
+    expect(room.byId.b.time).toBeUndefined();
+    expect(room.byId.c).toMatchObject({ state: 'free' });
+    expect(room.counts).toEqual({ seated: 1, soon: 0, late: 0, free: 2 });
+  });
+});
+
+describe('resolveRoom: the lists the server sends, in the shape the room reads', () => {
+  const real = [
+    { id: 'uuid-1', table_number: 1, capacity: 2, status: 'Occupied' },
+    { id: 'uuid-2', table_number: 2, capacity: 2, status: 'Occupied' },
+    { id: 'uuid-12', table_number: 12, capacity: 4, status: 'Available' },
+    { id: 'uuid-13', table_number: 13, capacity: 4, status: 'Available' },
+  ];
+
+  it('a seated party names its tables by number: they become ids, and ids pass through', () => {
+    const out = resolveRoom({
+      tables: real,
+      parties: [party('1'), party('uuid-12', { service_id: 's-2' }), party('99', { service_id: 's-3' })],
+      bookings: [], now: at(20, 32), today: TODAY,
+    });
+    expect(out.parties.map((p) => p.tables)).toEqual([['uuid-1'], ['uuid-12'], ['99']]);
+  });
+
+  it('says which tables it suggested and which were already saved', () => {
+    const saved = booking('saved', '21:00', { party_size: 4, table_ids: ['uuid-12'] });
+    const open = booking('open', '21:10', { party_size: 4 });
+    const out = resolveRoom({ tables: real, parties: [], bookings: [saved, open], now: at(20, 32), today: TODAY });
+    expect(out.bookings.map((b) => b.table_ids)).toEqual([['uuid-12'], ['uuid-13']]);
+    expect([...out.plannedIds]).toEqual(['open']);
+  });
+
+  it('does not send a guest who is due now to a table marked occupied by hand', () => {
+    // Table 2 has no party on record, only the host's mark.
+    const due = booking('due', '20:40', { party_size: 2 });
+    const out = resolveRoom({ tables: real, parties: [party('1')], bookings: [due], now: at(20, 32), today: TODAY });
+    expect(out.bookings[0].table_ids).toEqual(['uuid-12']);
   });
 });

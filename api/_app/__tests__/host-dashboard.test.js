@@ -259,7 +259,8 @@ describe('GET dashboard action', () => {
     expect(res.status).toHaveBeenCalledWith(200);
     expect(mockGetAllTables).toHaveBeenCalledWith(RESTAURANT_ID);
     expect(mockGetActiveServiceRecords).toHaveBeenCalledWith(RESTAURANT_ID);
-    expect(mockGetUpcomingReservations).toHaveBeenCalledWith(RESTAURANT_ID, 'UTC');
+    // 35 minutes of grace: a late guest stays on the dashboard (the live room).
+    expect(mockGetUpcomingReservations).toHaveBeenCalledWith(RESTAURANT_ID, 'UTC', { lateGraceMinutes: 35 });
 
     const responseData = res.json.mock.calls[0][0];
     expect(responseData.tables).toBeDefined();
@@ -267,6 +268,23 @@ describe('GET dashboard action', () => {
     expect(responseData.upcoming_reservations).toBeDefined();
     expect(responseData.summary).toBeDefined();
     expect(responseData.summary.total_capacity).toBe(6);
+  });
+
+  test('a table reads Reserved only for a booking of today, not for one next week', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    mockGetUpcomingReservations.mockResolvedValueOnce({ success: true, reservations: [
+      { reservation_id: 'RES-WEEK', customer_name: 'Ana', party_size: 2, time: '20:00', date: '2099-01-01', table_ids: ['t1'] },
+    ] });
+    let { req, res } = mockReqRes({ action: 'dashboard', method: 'GET' });
+    await dashboardHandler(req, res);
+    expect(res.json.mock.calls[0][0].tables.find(t => t.id === 't1').status).toBe('Available');
+
+    mockGetUpcomingReservations.mockResolvedValueOnce({ success: true, reservations: [
+      { reservation_id: 'RES-TODAY', customer_name: 'Ana', party_size: 2, time: '23:59', date: today, table_ids: ['t1'] },
+    ] });
+    ({ req, res } = mockReqRes({ action: 'dashboard', method: 'GET' }));
+    await dashboardHandler(req, res);
+    expect(res.json.mock.calls[0][0].tables.find(t => t.id === 't1').status).toBe('Reserved');
   });
 
   test('returns the restaurant’s cancelled deposits separately from service metrics', async () => {
