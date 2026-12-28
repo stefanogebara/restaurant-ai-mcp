@@ -138,6 +138,14 @@ export default function Dashboard() {
   const occupiedTables = tables.filter((t: { status: string }) => t.status === 'Occupied').length;
   const totalTables = tables.length;
   const availableTables = tables.filter((t: { status: string }) => t.status === 'Available');
+  // A table saved for a booking reads Reserved near its time and is kept
+  // away from walk-ins. The booking it is saved for can still take it.
+  const tablesForCheckIn = (reservation: UpcomingReservation | null) => {
+    const own = new Set((reservation?.table_ids || []).map(String));
+    return own.size === 0
+      ? availableTables
+      : tables.filter((t: { id: string; status: string }) => t.status === 'Available' || (t.status === 'Reserved' && own.has(t.id)));
+  };
 
   // ---- Mutations ----
   const completeService = useCompleteService();
@@ -506,7 +514,9 @@ export default function Dashboard() {
           <div className="mb-12 sm:mb-20">
             <TableTimeline
               tables={tables}
-              activeParties={activeParties}
+              // Parties with their tables as ids: the server names them by number,
+              // and the timeline matches rows by id.
+              activeParties={liveRoom.parties}
               todayReservations={todayReservations}
               night={isNight}
             />
@@ -591,7 +601,7 @@ export default function Dashboard() {
             setSelectedReservation(null);
           }}
           onSuccess={handleCheckInSuccess}
-          availableTables={availableTables}
+          availableTables={tablesForCheckIn(selectedReservation)}
         />
       )}
 

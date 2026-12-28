@@ -270,21 +270,27 @@ describe('GET dashboard action', () => {
     expect(responseData.summary.total_capacity).toBe(6);
   });
 
-  test('a table reads Reserved only for a booking of today, not for one next week', async () => {
-    const today = new Date().toISOString().slice(0, 10);
-    mockGetUpcomingReservations.mockResolvedValueOnce({ success: true, reservations: [
-      { reservation_id: 'RES-WEEK', customer_name: 'Ana', party_size: 2, time: '20:00', date: '2099-01-01', table_ids: ['t1'] },
-    ] });
-    let { req, res } = mockReqRes({ action: 'dashboard', method: 'GET' });
-    await dashboardHandler(req, res);
-    expect(res.json.mock.calls[0][0].tables.find(t => t.id === 't1').status).toBe('Available');
-
-    mockGetUpcomingReservations.mockResolvedValueOnce({ success: true, reservations: [
-      { reservation_id: 'RES-TODAY', customer_name: 'Ana', party_size: 2, time: '23:59', date: today, table_ids: ['t1'] },
-    ] });
-    ({ req, res } = mockReqRes({ action: 'dashboard', method: 'GET' }));
-    await dashboardHandler(req, res);
-    expect(res.json.mock.calls[0][0].tables.find(t => t.id === 't1').status).toBe('Reserved');
+  test('a saved table reads Reserved only around its booking: 60 minutes before to 35 after', async () => {
+    // The restaurant of the test is in UTC: 19:30 on its wall.
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] }).setSystemTime(new Date('2026-03-15T19:30:00Z'));
+    const statusOfT1 = async (booking) => {
+      mockGetUpcomingReservations.mockResolvedValueOnce({ success: true, reservations: [
+        { reservation_id: 'R', customer_name: 'Ana', party_size: 2, table_ids: ['t1'], ...booking },
+      ] });
+      const { req, res } = mockReqRes({ action: 'dashboard', method: 'GET' });
+      await dashboardHandler(req, res);
+      return res.json.mock.calls[0][0].tables.find(t => t.id === 't1').status;
+    };
+    try {
+      expect(await statusOfT1({ date: '2026-03-15', time: '20:00' })).toBe('Reserved');   // due in 30 min
+      expect(await statusOfT1({ date: '2026-03-15', time: '19:00' })).toBe('Reserved');   // 30 min late
+      expect(await statusOfT1({ date: '2026-03-15', time: '22:00' })).toBe('Available');  // tonight, later
+      expect(await statusOfT1({ date: '2026-03-15', time: '18:30' })).toBe('Available');  // past the late window
+      expect(await statusOfT1({ date: '2026-03-22', time: '19:30' })).toBe('Available');  // next week
+      expect(await statusOfT1({ date: '2026-03-15', time: '19:40', checked_in: true })).toBe('Available'); // already seated elsewhere
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test('returns the restaurant’s cancelled deposits separately from service metrics', async () => {
