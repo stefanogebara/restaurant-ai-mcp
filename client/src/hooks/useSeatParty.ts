@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { invalidateDashboards } from './dashboardQueries';
 import { hostAPI } from '../services/api';
 import type { SeatPartyRequest, SeatPartyResponse } from '../types/host.types';
 
@@ -11,8 +12,7 @@ export function useSeatParty() {
       return response.data;
     },
     onSuccess: () => {
-      // Invalidate and refetch dashboard data
-      queryClient.invalidateQueries({ queryKey: ['hostDashboard'] });
+      invalidateDashboards(queryClient);
     },
   });
 }
