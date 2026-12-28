@@ -21,4 +21,16 @@ describe('useDemoState — lista da semana (dia+2 a dia+7), como o painel real',
     expect(result.current.todayReservations.map((r) => r.reservation_id)).toEqual(['hoje']);
     expect(result.current.tomorrowReservations.map((r) => r.reservation_id)).toEqual(['amanha']);
   });
+
+  // When the lead's data arrives the hook sets the seated guests again. It
+  // must set the same list, not a rebuilt one: a rebuilt one renders without end
+  // (this froze the test above when the list was rebuilt on each pass).
+  it('os clientes sentados são a mesma lista depois que os dados do lead chegam', () => {
+    const data = { isTokenDemo: true, reservations: [row('hoje', 0)] };
+    const { result, rerender } = renderHook(() => useDemoState(undefined, data));
+    const first = result.current.activeParties;
+    rerender();
+    expect(result.current.activeParties).toBe(first);
+    expect(first.length).toBeGreaterThan(0);
+  });
 });

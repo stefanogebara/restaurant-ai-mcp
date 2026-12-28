@@ -3011,7 +3011,12 @@
       "freeUntil": "libre hasta {{time}}",
       "minutes": "{{count}} min",
       "soonShort": "pronto",
-      "untilShort": "hasta {{time}}"
+      "untilShort": "hasta {{time}}",
+      "stale": "abierta hace más de 6 h",
+      "staleShort": "6 h+",
+      "occupied": "ocupada",
+      "cleaning": "en limpieza",
+      "cleaningShort": "limpieza"
     },
     "card": {
       "freeNow": "Libre ahora",
@@ -3026,13 +3031,21 @@
       "next": "Siguiente en esta mesa: {{name}}, {{people}}, a las {{time}}.",
       "noNext": "No hay más reservas para esta mesa hoy.",
       "complete": "Completar servicio",
-      "checkIn": "Hacer check-in"
+      "checkIn": "Hacer check-in",
+      "stale": "Sentados hace más de 6 horas. Cierra el servicio si ya se fueron.",
+      "occupiedTitle": "Ocupada",
+      "occupied": "Marcada como ocupada a mano. Sin cliente registrado.",
+      "cleaningTitle": "En limpieza",
+      "cleaning": "Queda libre cuando se marque como limpia.",
+      "suggested": "La mesa es una sugerencia: la reserva aún no tiene una guardada.",
+      "options": "Opciones de la mesa"
     },
     "next": {
       "title": "A continuación",
       "of": "{{shown}} de {{total}}",
       "none": "No hay más llegadas hoy.",
-      "noTable": "sin mesa aún"
+      "noTable": "sin mesa aún",
+      "suggested": "mesa sugerida, aún sin guardar"
     },
     "location": {
       "outdoor": "Exterior",

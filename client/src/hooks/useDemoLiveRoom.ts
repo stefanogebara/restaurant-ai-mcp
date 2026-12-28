@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ActiveParty, Table, TableShape, UpcomingReservation } from '../types/host.types';
 import type { DemoTable } from './useDemoState';
-import { assignTables, minutesOfDay, LATE_UNTIL_MIN } from '../utils/liveRoom';
+import { resolveRoom, minutesOfDay, LATE_UNTIL_MIN } from '../utils/liveRoom';
 import { formatLocalDate } from '../utils/timeFormatting';
 
 /**
@@ -26,13 +26,10 @@ export function buildDemoLiveRoom(
   now: Date = new Date(),
   today: string = formatLocalDate(now),
 ): { tables: Table[]; parties: ActiveParty[]; bookings: UpcomingReservation[] } {
-  const idByNumber = new Map(demoTables.map((t) => [String(t.table_number), t.id]));
-  const parties = demoParties.map((p) => ({
-    ...p,
-    tables: (p.tables || []).map((n) => idByNumber.get(String(n)) ?? String(n)),
-  }));
-  const occupied = new Set(parties.flatMap((p) => p.tables));
-  const bookings = assignTables(demoTables, todayBookings, occupied, now, today);
+  // A demo table's status is not passed on: here only a seated party makes a
+  // table occupied, the way the demo always worked.
+  const bare = demoTables.map((t) => ({ id: t.id, table_number: t.table_number, capacity: t.capacity }));
+  const { parties, bookings, occupiedIds: occupied } = resolveRoom({ tables: bare, parties: demoParties, bookings: todayBookings, now, today });
 
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const reserved = new Set<string>();

@@ -4,6 +4,7 @@ const {
   getUpcomingReservations,
   query: supabase
 } = require('../../_lib/supabase');
+const { getLocalDate, getLocalTime } = require('../../_lib/timezone');
 const { decorateReservationConfirmations } = require('../reservationWhatsAppDelivery');
 const { decorateInterventions } = require('../noShowInterventions');
 const { decorateWithDepositSuggestion } = require('../../_lib/deposit-suggest');
@@ -18,7 +19,9 @@ async function handleDashboard(req, res) {
   const [tablesResult, activePartiesResult, upcomingReservationsResult, restaurantConfigResult, cancelledDeposits, noShowDeposits] = await Promise.all([
     getAllTables(restaurantId),
     getActiveServiceRecords(restaurantId),
-    getUpcomingReservations(restaurantId, timezone),
+    // 35 minutes of grace: a late guest stays on the dashboard until the
+    // no-show job can have closed the booking (see getUpcomingReservations).
+    getUpcomingReservations(restaurantId, timezone, { lateGraceMinutes: 35 }),
     supabase
       .schema('restaurant')
       .from('restaurant_config')
@@ -50,9 +53,22 @@ async function handleDashboard(req, res) {
   const tables = tablesResult.tables;
 
   // Build a set of table UUIDs that have upcoming reservations (reserved status for floor plan)
+  // A saved table reads Reserved only around its booking: from 60 minutes
+  // before to 35 after (the late window). Reserved tables are not offered to
+  // a walk-in, so a table booked for 21:00, or for next Friday, must stay
+  // Available at noon today.
+  const todayLocal = getLocalDate(timezone);
+  const [nowH, nowM] = getLocalTime(timezone).split(':').map(Number);
+  const nowMin = nowH * 60 + nowM;
   const reservedTableIds = new Set(
     (upcomingReservationsResult.reservations || [])
-      .filter(r => Array.isArray(r.table_ids) && r.table_ids.length > 0)
+      .filter(r => {
+        if (r.date !== todayLocal || r.checked_in || !Array.isArray(r.table_ids) || r.table_ids.length === 0) return false;
+        const [h, m] = String(r.time || '').split(':').map(Number);
+        if (!Number.isFinite(h) || !Number.isFinite(m)) return false;
+        const at = h * 60 + m;
+        return at - nowMin <= 60 && nowMin - at <= 35;
+      })
       .flatMap(r => r.table_ids)
   );
 

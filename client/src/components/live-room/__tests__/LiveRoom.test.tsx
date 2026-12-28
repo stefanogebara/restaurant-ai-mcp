@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import LiveRoom from '../LiveRoom';
 import { buildDemoLiveRoom } from '../../../hooks/useDemoLiveRoom';
-import { aroundNow, partiesAroundNow } from '../../../hooks/useDemoState';
+import { aroundNow, partiesAroundNow, demoAnchor, DEMO_ANCHOR_KEY, DEMO_ANCHOR_MAX_MS } from '../../../hooks/useDemoState';
+import { resolveRoom } from '../../../utils/liveRoom';
+import type { Table } from '../../../types/host.types';
 import type { DemoTable } from '../../../hooks/useDemoState';
 import type { ActiveParty, UpcomingReservation } from '../../../types/host.types';
 
@@ -178,5 +180,117 @@ describe('<LiveRoom />', () => {
     expect(container.querySelector('[data-live-card]')).toBeNull();
     expect(container.querySelector('[role="button"]')).toBeNull();
     expect(screen.getByText('No tables configured')).toBeInTheDocument();
+  });
+});
+
+describe('a reload does not move the demo guests', () => {
+  const fakeStore = () => {
+    const data = new Map<string, string>();
+    return { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => { data.set(k, v); }, data };
+  };
+
+  it('keeps the start of the visit for 20 minutes, then counts a new visit', () => {
+    const store = fakeStore();
+    const first = new Date(2026, 11, 27, 19, 0);
+    expect(demoAnchor(first, store).getTime()).toBe(first.getTime());
+    // A reload three minutes later: the same start, so the same "seated at".
+    const reload = new Date(first.getTime() + 3 * 60_000);
+    expect(demoAnchor(reload, store).getTime()).toBe(first.getTime());
+    const [before] = partiesAroundNow(demoParties, demoAnchor(first, store));
+    const [after] = partiesAroundNow(demoParties, demoAnchor(reload, store));
+    expect(after.seated_at).toBe(before.seated_at);
+    // Much later the visit is new and the room is set again.
+    const later = new Date(first.getTime() + DEMO_ANCHOR_MAX_MS + 60_000);
+    expect(demoAnchor(later, store).getTime()).toBe(later.getTime());
+    expect(store.data.get(DEMO_ANCHOR_KEY)).toBe(String(later.getTime()));
+  });
+
+  it('ignores a saved start that is broken or in the future, and works with no storage', () => {
+    const store = fakeStore();
+    const now = new Date(2026, 11, 27, 19, 0);
+    store.setItem(DEMO_ANCHOR_KEY, 'nonsense');
+    expect(demoAnchor(now, store).getTime()).toBe(now.getTime());
+    store.setItem(DEMO_ANCHOR_KEY, String(now.getTime() + 60_000));
+    expect(demoAnchor(now, store).getTime()).toBe(now.getTime());
+    expect(demoAnchor(now, null).getTime()).toBe(now.getTime());
+  });
+});
+
+describe('<LiveRoom /> on the real dashboard', () => {
+  // The lists as the server sends them: tables with ids and a status, a party
+  // that names its table by number, bookings without a table.
+  const realTables: Table[] = [
+    { id: 'u1', table_number: 1, capacity: 2, status: 'Occupied' },
+    { id: 'u2', table_number: 2, capacity: 2, status: 'Being Cleaned' },
+    { id: 'u3', table_number: 3, capacity: 4, status: 'Available' },
+    { id: 'u4', table_number: 4, capacity: 6, status: 'Occupied' },
+  ].map((t) => ({
+    ...t, location: 'Main', shape: 'square', is_fixed_seating: false, is_joinable: false, joinable_with: [],
+    position_x: 0, position_y: 0, width: 1, height: 1, rotation: 0,
+  } as unknown as Table));
+
+  function real(extra: Partial<React.ComponentProps<typeof LiveRoom>> = {}) {
+    const lists = resolveRoom({ tables: realTables, parties: demoParties, bookings: demoBookings, now: NOW, today: TODAY });
+    const utils = render(<LiveRoom tables={realTables} parties={lists.parties} bookings={lists.bookings} plannedIds={lists.plannedIds} now={NOW} {...extra} />);
+    const card = () => utils.container.querySelector('[data-live-card]') as HTMLElement;
+    const labels = () => [...utils.container.querySelectorAll('[data-live-label]')].map((n) => n.textContent);
+    return { ...utils, card, labels, lists };
+  }
+
+  it('finds the seated party by table number and respects a table marked by hand', () => {
+    const { labels } = real();
+    expect(labels()).toEqual(expect.arrayContaining(['20:00seated at 20:00', 'cleaningbeing cleaned', 'occupiedoccupied', '12 min12 min late']));
+    // The table being cleaned is not offered as "free until".
+    expect(labels().some((l) => /free until/.test(l || ''))).toBe(false);
+  });
+
+  it('says that a table is a suggestion when nobody saved one', () => {
+    const { card } = real();
+    expect(card().dataset.liveCard).toBe('late');
+    expect(card()).toHaveTextContent('Rafael Lima');
+    expect(card()).toHaveTextContent('The table is a suggestion: the booking has none saved yet.');
+    expect(screen.getByText('* suggested table, none saved yet')).toBeInTheDocument();
+  });
+
+  it('explains a table that is occupied with no guest on record', () => {
+    const { card } = real();
+    fireEvent.click(screen.getByRole('button', { name: /^Table 4,/ }));
+    expect(card()).toHaveTextContent('Occupied');
+    expect(card()).toHaveTextContent('Marked occupied by hand. No guest on record.');
+    expect(within(card()).queryByRole('button', { name: 'Complete service' })).toBeNull();
+  });
+
+  it("opens the table's own actions from the card", () => {
+    const onTableOptions = vi.fn();
+    const { card } = real({ onTableOptions });
+    fireEvent.click(screen.getByRole('button', { name: /^Table 2,/ }));
+    expect(card()).toHaveTextContent('Being cleaned');
+    fireEvent.click(within(card()).getByRole('button', { name: 'Table options' }));
+    expect(onTableOptions).toHaveBeenCalledWith(expect.objectContaining({ id: 'u2' }));
+  });
+
+  it('reads the clock of the restaurant, not of the laptop', () => {
+    // 16:30 UTC on the 27th is 01:30 on the 28th in Tokyo.
+    const instant = new Date('2026-12-27T16:30:00Z');
+    const tokyo = [{ ...booking('t', 'Yuki Sato', '01:20', 2), date: '2026-12-28', table_ids: ['u3'] }];
+    const { container } = render(<LiveRoom tables={realTables} parties={[]} bookings={tokyo} now={instant} timeZone="Asia/Tokyo" />);
+    expect(container.querySelector('[data-live-label="late"]')).toHaveTextContent('10 min late');
+    expect(container.querySelector('[data-live-card]')).toHaveTextContent('Booked for 01:20. 10 min late.');
+  });
+
+  it('drops its own title when the page has one, and turns its labels dark at night', () => {
+    const { container } = real({ heading: false, night: true });
+    expect(screen.queryByRole('heading', { name: 'The room, live' })).toBeNull();
+    expect(container.querySelector('[data-live-label]')?.className).toContain('bg-stone-900/80');
+  });
+
+  it('a service nobody closed asks to be completed', () => {
+    const old: ActiveParty = { ...demoParties[0], seated_at: '2026-08-11T17:00:00Z', estimated_departure: '2026-08-11T18:45:00Z', is_overdue: true };
+    const lists = resolveRoom({ tables: realTables, parties: [old], bookings: [], now: NOW, today: TODAY });
+    const { container } = render(<LiveRoom tables={realTables} parties={lists.parties} bookings={[]} now={NOW} onComplete={vi.fn()} />);
+    expect(container.querySelector('[data-live-label="soon"]')).toHaveTextContent('open over 6 h');
+    const card = container.querySelector('[data-live-card]') as HTMLElement;
+    expect(card).toHaveTextContent('Seated more than 6 hours ago. Complete the service if the guests have left.');
+    expect(within(card).getByRole('button', { name: 'Complete service' })).toBeInTheDocument();
   });
 });

@@ -335,7 +335,13 @@ const markReservationAsNoShow = async (restaurantId, recordId) => {
 };
 
 // includePast: every open booking, whatever its date. For the page of an expired demo.
-const getUpcomingReservations = async (restaurantId, timezone, { includePast = false } = {}) => {
+//
+// lateGraceMinutes: also today's open bookings whose time passed up to this
+// many minutes ago. Without it a guest who is one minute late leaves the list
+// and the host has nothing to check in. The dashboard asks for 35: a booking
+// becomes a no-show 20 minutes after its time, in a job that runs every 15.
+// The window never reaches back into yesterday.
+const getUpcomingReservations = async (restaurantId, timezone, { includePast = false, lateGraceMinutes = 0 } = {}) => {
   // Use restaurant-local time to determine "today" and "now".
   //
   // O fallback sem fuso é uma armadilha e já custou um painel vazio em
@@ -348,11 +354,17 @@ const getUpcomingReservations = async (restaurantId, timezone, { includePast = f
   // agora ao menos é internamente coerente: UTC nos dois.
   const agora = new Date();
   const today = timezone ? getLocalDate(timezone) : agora.toISOString().split('T')[0];
-  const currentTime = timezone ? getLocalTime(timezone) : agora.toISOString().slice(11, 16);
+  const clockNow = timezone ? getLocalTime(timezone) : agora.toISOString().slice(11, 16);
+  let currentTime = clockNow;
+  if (lateGraceMinutes > 0) {
+    const [h, m] = clockNow.split(':').map(Number);
+    const from = Math.max(0, h * 60 + m - lateGraceMinutes);
+    currentTime = `${String(Math.floor(from / 60)).padStart(2, '0')}:${String(from % 60).padStart(2, '0')}`;
+  }
 
   const ofRestaurant = supabase
     .from('reservations')
-    .select('id, reservation_id, customer_name, customer_phone, customer_email, party_size, date, time, special_requests, status, checked_in_at, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, deposit_amount, deposit_payment_intent_id, deposit_currency, deposit_captured_payment_intent_id, deposit_refunded_amount, deposit_release_pending_at, deposit_reauthorization_required, deposit_authorization_expired_at, is_test, is_seed')
+    .select('id, reservation_id, customer_name, customer_phone, customer_email, party_size, date, time, special_requests, status, checked_in_at, ml_risk_score, ml_risk_level, ml_confidence, ml_model_version, deposit_amount, deposit_payment_intent_id, deposit_currency, deposit_captured_payment_intent_id, deposit_refunded_amount, deposit_release_pending_at, deposit_reauthorization_required, deposit_authorization_expired_at, is_test, is_seed, table_ids')
     .eq('restaurant_id', restaurantId);
   // SAFE: today and currentTime are server-generated date strings from getLocalDate/getLocalTime,
   // not user input. No injection risk via .or() interpolation.
@@ -380,6 +392,8 @@ const getUpcomingReservations = async (restaurantId, timezone, { includePast = f
     checked_in_at: r.checked_in_at || null,
     status: r.status,
     record_id: r.id,
+    // Table ids (uuid) when the host or the booking flow chose a table.
+    table_ids: Array.isArray(r.table_ids) ? r.table_ids : [],
     // Test restaurants: lets the demo panel label example and test bookings.
     is_test: Boolean(r.is_test),
     is_seed: Boolean(r.is_seed),

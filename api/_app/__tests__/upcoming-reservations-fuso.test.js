@@ -128,4 +128,47 @@ describe('getUpcomingReservations — o filtro de "hoje e daqui pra frente"', ()
     expect(mockOr).not.toHaveBeenCalled();
     expect(mockIn).toHaveBeenCalledWith('status', ['confirmed', 'waitlist']);
   });
+
+  // O salão ao vivo (28/dez): o painel pede 35 minutos de tolerância para que
+  // o cliente atrasado continue na lista até o no-show poder ter fechado.
+  test('com tolerância: o corte recua 35 minutos na parede do restaurante', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-08-25T23:27:00Z'));
+    try {
+      await getUpcomingReservations('r-1', 'America/Sao_Paulo', { lateGraceMinutes: 35 });
+      expect(filtroConstruido()).toContain('date.eq.2026-08-25,time.gte.19:52');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('com tolerância logo depois da meia-noite: o corte para em 00:00, não volta a ontem', async () => {
+    // 2026-08-26T03:10Z = 00:10 de 26/ago em São Paulo.
+    jest.useFakeTimers().setSystemTime(new Date('2026-08-26T03:10:00Z'));
+    try {
+      await getUpcomingReservations('r-1', 'America/Sao_Paulo', { lateGraceMinutes: 35 });
+      expect(filtroConstruido()).toContain('date.eq.2026-08-26,time.gte.00:00');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('sem tolerância pedida, o corte continua na hora exata (demo e previsões não mudam)', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-08-25T23:27:00Z'));
+    try {
+      await getUpcomingReservations('r-1', 'America/Sao_Paulo');
+      expect(filtroConstruido()).toContain('time.gte.20:27');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('devolve a mesa da reserva quando há uma, e lista vazia quando não há', async () => {
+    mockOrder2.mockResolvedValueOnce({ data: [
+      { id: 'a', reservation_id: 'R1', date: '2026-08-25', time: '21:00', status: 'confirmed', table_ids: ['uuid-1'] },
+      { id: 'b', reservation_id: 'R2', date: '2026-08-25', time: '21:30', status: 'confirmed', table_ids: null },
+    ], error: null });
+    const out = await getUpcomingReservations('r-1', 'America/Sao_Paulo');
+    expect(mockSelect.mock.calls[0][0]).toContain('table_ids');
+    expect(out.reservations.map(r => r.table_ids)).toEqual([['uuid-1'], []]);
+  });
 });

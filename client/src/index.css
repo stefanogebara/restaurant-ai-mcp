@@ -160,6 +160,15 @@
     border-color: rgba(250, 250, 249, 0.09);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.30);
   }
+  /* The live room's card at night: the page turns its text light, so a white
+     capsule would hide it. It goes dark like the panel. Only this capsule:
+     no other one is drawn under the night theme today. */
+  .service-mode [data-live-room] .liquid-capsule,
+  body:has(.app-sidebar) .service-mode [data-live-room] .liquid-capsule {
+    background-color: rgba(250, 250, 249, 0.06);
+    border-color: rgba(250, 250, 249, 0.10);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.30);
+  }
   .service-mode .hover\:bg-soft-gray:hover { background-color: rgba(250, 250, 249, 0.10); }
   .service-mode .hover\:bg-border-gray:hover { background-color: rgba(250, 250, 249, 0.14); }
   .service-mode .hover\:text-deep-charcoal:hover { color: #fafaf9; }
