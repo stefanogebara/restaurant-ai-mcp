@@ -11,6 +11,32 @@
 
 ## Em aberto — precisa de decisão do Stefano
 
+### [DISCUTIR 10/15] O iFood lança seu próprio Manager AI, grátis, pelo WhatsApp
+**Data:** 2026-12-28 (lançamento 2026-09-17, iFood Move) · **Fonte:** [Canaltech](https://canaltech.com.br/apps/ifood-lanca-ia-que-ajuda-restaurantes-a-vender-mais-e-envia-relatorios-pelo-whatsapp) · [Gironews](https://gironews.com/food-service/ifood-lanca-toqan-ia-para-gestao-de-restaurantes/) (403, não lido de primeira mão) · **Eixos:** P3 A1 D2 E1 L3
+
+**O que é:** o iFood lançou "Toqan", IA conversacional de gestão (parceria Prosus) que lê o histórico de pedidos dentro do Portal do Parceiro, responde pergunta em linguagem natural sobre vendas/cancelamentos/desempenho e agenda relatórios recorrentes ("vendas de ontem") que continuam a conversa pelo WhatsApp, comparando com mês anterior ou dias típicos. Piloto com 3.800+ restaurantes antes do lançamento público (iFood Move, 17/09); grátis no primeiro estágio para qualquer conta iFood, mesmo quem vende em concorrentes, com plano declarado (sem data) de abrir a restaurantes fora do iFood e, "nos próximos meses", conectar a APIs de PDV. Nenhuma fonte aberta descreve ação de escrita — é leitura + relatório + resposta conversacional, o mesmo desenho do Manager AI do Seatable.
+
+**Por que toca este projeto:** é a descrição literal do Manager AI (`api/_app/_lib/manager-agent.js`, crons `manager-briefings.js`/`manager-alerts.js`) — IA que lê dado operacional e entrega insight proativo por WhatsApp ao dono — construída pelo maior distribuidor de restaurante do Brasil, de graça, exatamente na lacuna que a `bets[2]` reservava para os concorrentes AMERICANOS ("restaurante independente brasileiro é subatendido pelos players americanos"). O Manager AI hoje é o produto mais caro e mais novo do Seatable (Starter/Growth/Scale, cotas em `api/_app/_services/subscription-limits.js`) e tem só `compare_periods` como tool — pura leitura, igual ao Toqan.
+
+**O que a fonte não prova:** quantos dos 3.800 pilotos seguiram usando depois do piloto; se "abrir para fora do iFood" e "integrar PDV" saem do slide; qualidade das respostas; é cobertura de imprensa, sem post técnico oficial aberto para ler o mecanismo a fundo.
+
+**A pergunta:** o Manager AI cobra R$497–2.997/mês com Manager AI incluído por cota contra um Toqan grátis para qualquer conta iFood — isso muda a tese de preço do Manager AI (deixa de ser diferencial pago, vira commodity defensiva), ou a aposta é que a diferenciação real é a escrita (Manager AI só tem `compare_periods`, leitura) e o caminho é acelerar ações que escrevem — criar reserva, ajustar staffing, disparar campanha — antes que o Toqan v2 faça o mesmo?
+
+---
+
+### [DISCUTIR 9/15] O Banco Central trava o Pix de restaurante à noite e fim de semana — e isso fura um argumento de venda do Racha
+**Data:** 2026-12-28 (resolução de 18/12/2026) · **Fonte:** [Atlas Público — Resolução BCB 639/2026](https://atlaspublico.com.br/regulacao/bcb/resolucao-bcb-639-2026) · [BPMoney](https://bpmoney.com.br/economia/bc-limita-uso-de-dinheiro-recebido-a-noite-e-nos-fins-de-semana/) · **Eixos:** P2 A1 D2 E2 L2
+
+**O que é:** a Resolução BCB 639/2026 insere o art. 2º-C na Resolução 142/2021: recursos creditados em conta durante período noturno (20h–6h), fim de semana e feriado ficam indisponíveis acima de R$7 mil (pessoa física) ou R$30 mil (pessoa jurídica não autorizada pelo BC) até as 6h do próximo dia útil, com diligência reforçada nas 2h antes/depois e vedação a fracionamento. A norma não cita Pix por nome — fala em qualquer recurso creditado, independente do meio de pagamento — e um restaurante, por não ser instituição autorizada, cai na faixa de R$30 mil. Vigência obrigatória **01/03/2027**, com adesão antecipada e comunicação ao cliente entre 01/01 e 28/02/2027.
+
+**Por que toca este projeto — e por que não passa de DISCUTIR mesmo com score alto:** o Seatable em si não processa Pix em nenhum fluxo (`grep -rin "pix" api/_app/` confirma: só Stripe Connect/Square como PSP de produto). As únicas ocorrências reais de "pix" no código vivo são texto de venda do Racha — `api/_app/_lib/prospecting/deck-html.js:80-81` e `prospect-product.js:45-46` afirmam "Pix custa menos que crédito e cai no mesmo dia". O Racha (split de conta por Pix) vive em outro repositório — por isso, mesmo que o mecanismo valesse PROTOTIPAR, a `verdict_note` trava este tipo de item em DISCUTIR aqui: falta âncora de implementação local. O que existe de fato são as duas pontas de prospecção/KYC (`racha-proposta.js`, `racha-notify.js`) e a cópia comercial que o claim-linter deixa sair sozinha.
+
+**O que a fonte não prova:** se o volume de Pix que um restaurante recebe numa sexta/sábado à noite de fato ultrapassa R$30 mil na prática — isso não é testado em nenhuma fonte; varia por porte da casa.
+
+**A pergunta:** a partir da janela de adesão antecipada (jan/2027), a frase "Pix cai no mesmo dia" no deck do Racha fica falsa para casas que fecham domingo à noite ou movimentam mais de R$30 mil num sábado — vale qualificar a frase agora ("no mesmo dia útil") antes de 01/03/2027, ou espera-se dado real de volume por restaurante no repo do Racha para saber se o limiar é de fato atingido?
+
+---
+
 ### [DISCUTIR 9/15] SevenRooms Voice AI roda sobre ElevenLabs — corrige o Radar de 16/11
 **Data:** 2026-12-14 (case 2026-10-29, ficha vendor 2026-07-21) · **Fonte:** [ElevenLabs](https://elevenlabs.io/blog/sevenrooms) · [SevenRooms case](https://sevenrooms.com/tools-resources/success-stories/bella-venezia-voice-ai/) · **Eixos:** P3 A1 D2 E1 L2
 
@@ -21,6 +47,8 @@
 **O que a fonte não prova:** todos os números de negócio (chamadas, reservas, +25%) são autodeclarados por uma das duas partes comerciais, sem auditoria externa nem benchmark de latência/barge-in.
 
 **A pergunta:** vale abrir contato com a ElevenLabs sobre tier/SLA do nosso workspace agora que sabemos que um comprador do porte do DoorDash também depende da mesma infra em escala nacional, ou isso é prematuro sem termos batido no teto nós mesmos?
+
+**Atualização 2026-12-28 — um terceiro case, mesmo fornecedor, mesma classe de número.** A SevenRooms publicou mais um case (Dinings SW3, Londres, 14/12): £33,6 mil em receita atribuída desde maio, 1.551 ligações das quais 460 viraram pedido de reserva (~30%). Terceiro cliente nomeado depois de Casper Hospitality e Bella Venezia/Fish House, mesma ausência de amostra ou baseline. Não muda a pergunta pendente — mais um ponto na mesma escala que já sustenta o score.
 
 ---
 
@@ -308,6 +336,8 @@ semana seguida sem rate card oficial, e sem mudança na pergunta de negócio já
 
 **Absorvido em 2026-12-21 — décima semana, e a doc-mãe muda de verbo pela primeira vez, mas ainda sem número.** Reabri `developers.facebook.com/documentation/business-messaging/whatsapp/pricing/non-template-messages` hoje e extraí texto literal: pela primeira vez a página afirma, como fato consumado, *"To-be rates for service messages becoming effective October 1, 2026 are now published as of September 1, 2026"* e *"To-be rates for service messages are now published"* — ao lado da mesma frase-promessa de sempre ("Meta will announce and publish the rates... by September 1, 2026"), ainda presente, sem remoção. As duas frases convivem na mesma página. O link por trás de "now published" aponta para a âncora `#updates-to-rate-cards` da página-mãe de pricing, que por sua vez lista por nome (sem renderizar `href`) três arquivos — "BRL list rates" (CSV), "BRL volume tiers" (CSV), "BRL rates and volume tiers" (PDF), todos para vigência 01/10/2026 — mais um quarto arquivo novo, "BRL rates effective Jan. 1, 2027" (.xlsx), sob "Future updates to pricing and rates". Um scout desta mesma rodada (modalidade plataforma) cruzou esse arquivo de janeiro com cobertura de terceiro (GoHighLevel) que afirma a atualização de 01/01/2027 tocar só Índia, Indonésia e Colômbia — Brasil ficaria de fora dela, o que não muda nada sobre a rodada de 01/10, ainda sem número. Não consegui extrair o `href` real de nenhum dos quatro arquivos (WebFetch não devolve atributos de link, só texto e âncora) — tentar abrir via `business.whatsapp.com/products/platform-pricing#rates` redireciona (301) para `whatsappbusiness.com/products/platform-pricing/`, domínio com aparência oficial (branding Meta, © 2026 WhatsApp Business, linka de volta para developers.facebook.com) mas que também não renderiza preço nenhum. **Décima semana seguida sem rate card BRL legível por este pipeline; score mantido em 10.** A pergunta de negócio não mudou: alguém com acesso ao BSP (que recebe o CSV antes da doc pública, hipótese registrada desde 01/09 e nunca confirmada nem desmentida) consegue abrir esses quatro arquivos diretamente?
 
+**Absorvido em 2026-12-28 — décima primeira semana, e o verbo muda de novo: agora é a categoria de cobrança que some.** A página de pricing oficial (`developers.facebook.com/docs/whatsapp/pricing`, reaberta hoje) não usa mais o termo "service conversation" em lugar nenhum — as conversas por categoria foram descontinuadas em 01/07/2025, substituídas por preço por mensagem; a página confirma que a cobrança de "service messages" foi retomada globalmente em 01/10/2026 (isto bate com o que já estava registrado), com tier gratuito de 1.000 mensagens de serviço/mês por número — fato novo, nunca visto nas dez passagens anteriores por esta doc. A tabela BRL por categoria (Utility/Marketing/etc.) já reflete a mudança desde 01/10/2026, mas nenhum valor de "service message" aparece renderizado — os links de rate card/volume tier seguem sem conteúdo visível via fetch, mesmo problema de sempre. Achado novo e sem relação direta com o rate card: a migração de faturamento para BRL é mais antiga do que o "01/09" que este pipeline vinha usando como data-marco — o rollout começou **01/07/2026** (Sold-To Brasil), foi geral desde 16/07/2026, e a migração obrigatória de toda conta de Messaging para BRL vence só em **30/06/2027** (corte de entrega para conta não-BRL a partir de 01/07/2027). Isso não resolve a pergunta pendente, mas corrige o marco temporal que vínhamos usando. **Décima primeira semana sem rate card de service message legível; score mantido em 10.**
+
 ---
 
 ### [DISCUTIR 9/15] O agregador virou copiloto de operação do dono
@@ -523,6 +553,43 @@ Promovidos em 2026-08-24, os quatro com âncora verificada:
 
 ## Radar
 
+- `2026-12-28` **Quandoo (plataforma de reserva pura, controlada pela Recruit Holdings)
+  encerra operação globalmente até 31/12/2026** — para de aceitar reserva nova desde
+  01/10, desliga site/app/infra no fim do ano. Motivo declarado é reestruturação de
+  portfólio da controladora, não perda explícita para concorrente de IA — enfraquece,
+  não fortalece, a leitura de "mortalidade da reserva pura por obsolescência". Não atua
+  no Brasil; zero menção no repo (`grep` vazio por "quandoo"). [Yahoo Finance](https://finance.yahoo.com/markets/stocks/articles/quandoo-shut-restaurant-booking-platform-112913577.html) · 6/15
+- `2026-12-28` **AgentPhone levanta US$4,5M seed** vendendo número de telefone + webhook
+  único por agente, cobrindo voz/SMS/RCS/iMessage/WhatsApp — unifica a superfície de
+  desenvolvimento, não a burocracia regulatória por canal (WABA, registro de SMS, etc.,
+  que já existe hoje via Twilio/Meta). Só EUA/Canadá/Reino Unido, sem PT-BR; não compete
+  com a voz vertical (ElevenLabs/OpenAI Realtime com tool-calling de reserva) que o
+  Seatable já tem. [TechCrunch](https://techcrunch.com/2026/12/09/agentphone-raises-4-5m-to-give-ai-agents-their-own-phone-numbers/) · 6/15
+- `2026-12-28` **Sweetgreen conecta cardápio machine-readable ao Meta Muse** (15/12) —
+  terceira plataforma de IA (depois de Claude e ChatGPT) a montar pedido em nome do
+  cliente, com checkout sempre no site próprio da Sweetgreen; release não nomeia
+  protocolo (sem MCP/UCP/well-known visível), diferente do UCP público do caso Google/
+  Square/Toast já registrado. Reforça sem substituir `BACKLOG.md#ucp-catalogo-legivel`
+  (`api/_app/square.js` ainda descarta o catálogo do Square, só grava contagem).
+  [Release oficial](https://s28.q4cdn.com/367108596/files/doc_news/Sweetgreen-Integrates-with-Muse-for-Proactive-Agentic-Ordering-2026.pdf) · 7/15
+- `2026-12-28` **ANPD publica Agenda Regulatória 2027-2028** (Resolução CD/ANPD nº 37,
+  21/12) — eixo de IA inclui regras para dado pessoal em treino/operação de IA
+  generativa e parâmetros de interação de criança/adolescente com chatbot/"companheiro
+  de IA". Cronograma longo (deliberação final 2S2028); G4 fraco — não é exatamente
+  "guardrail contra alucinação em mensagem que sai sozinha", é privacidade/proteção
+  infantil em IA generativa de forma ampla. Nenhum arquivo do repo muda.
+  [gov.br/anpd](https://www.gov.br/anpd/pt-br/assuntos/noticias/ia-e-ambiente-digital-seguro-estao-entre-as-prioridades-da-agenda-regulatoria-da-anpd-para-2027-2028) · 4/15
+- `2026-12-28` **ElevenLabs — changelogs de 14/12 (Voice Changer v2 vira padrão) e 21/12
+  (Lipsync GA, Dubbing v2.5 padrão, Voice Design v4)** — nenhuma das quatro mudanças toca
+  o caminho de voz telefônica conversacional que o Seatable usa (dublagem/lipsync/design
+  de voz não são o agente de reserva); `grep` por qualquer uma das features em
+  `api/_app/` devolve zero. Mantido como item de acompanhamento de fornecedor, sem ação.
+  [ElevenLabs 21/12](https://elevenlabs.io/docs/changelog/2026/12/21) · [14/12](https://elevenlabs.io/docs/changelog/2026/12/14) · 3/15
+- `2026-12-28` **Twilio — três mudanças de changelog sem caso de uso no produto**: mídia
+  (imagem/PDF/vídeo) em WhatsApp Utility Direct Send (04/12), CPS self-service de 5 para
+  15 (10/12), áudio HD (AMR-WB) em SIP Trunking/Programmable Voice em beta (14/12).
+  Nenhuma bate num limite ou numa necessidade hoje registrada no repo — anotado para
+  revisitar se o volume de chamada da voz crescer. [Twilio changelog](https://www.twilio.com/en-us/changelog) · 4/15
 - `2026-12-21` **Instinct fecha parceria oficial com DoorDash para pedido por texto** — o
   usuário conecta a conta DoorDash uma vez, depois só manda texto (ou print de lista/receita)
   pro agente, que monta o carrinho e finaliza sem abrir o app. É integração oficial, não
@@ -756,6 +823,19 @@ Promovidos em 2026-08-24, os quatro com âncora verificada:
   restaurante** — produto âncora é um Catering Sales Agent com pricing **performance-based**
   (não assinatura) — modelo de monetização diferente do SaaS fixo do Seatable, vale registrar
   como data point de modelo de negócio alternativo. [QSR Magazine](https://www.qsrmagazine.com/news/kutlerri-ai-raises-4-million-to-put-a-team-of-ai-agents-to-work-on-restaurant-revenue-and-cost/) · 5/15
+  **Atualização 2026-12-28 (score revisado para 8/15, ainda REGISTRAR):** a cofundadora
+  descreve o mecanismo em entrevista (FastCasual/Dealroom, já que a QSR original devolveu
+  403): cobra um percentual do ganho que cada agente gera ou do custo que elimina — "our fee
+  comes out of the line it earns" — sem metodologia pública de medição de causalidade. Caso
+  único citado (restaurante RASA, US$450mil em receita de catering em 10 meses) é
+  autodeclarado. Isto é a objeção mais comum do público do Seatable ("por que assinar se não
+  sei se funciona") virando produto real em outra empresa, não só tese — toca a tabela
+  "Pricing Plans" do `CLAUDE.md` (assinatura fixa R$497–2.997) e `api/_app/_lib/stripe-usage-
+  reporter.js` (billing metrado conta evento, não mede ganho incremental). Ainda sem presença
+  no Brasil e sem spike técnico executável em 2 semanas — fica REGISTRAR, não sobe a DISCUTIR,
+  mas a pergunta de posicionamento existe: vale um dia explorando pricing por performance para
+  parte do funil comercial, ou isso quebra a previsibilidade de receita que o billing metrado
+  foi desenhado para manter? [FastCasual](https://www.fastcasual.com/news/kutlerriai-raises-4m-to-expand-ai-agents-for-restaurant-sales-costs/)
 - `2026-10-19` **Flai capta US$27M Série A (Base10, Toyota Ventures, YC) — CRM nativo em IA +
   agentes de telefone/texto para concessionárias de carros** — mesmo padrão estrutural
   (CRM+agente de voz/texto verticalizado) do Seatable, vertical diferente (automotivo, não
@@ -1439,6 +1519,8 @@ Nenhum dos sete primeiros recebeu resposta do Stefano nem atualização nos últ
 
 **A pergunta:** Toast verticalizando o próprio atendimento telefônico por IA é mais uma confirmação de que "atender telefone" virou piso de qualquer POS americano. Vale usar esse movimento como gatilho comercial da Olímpia ("antes que um POS brasileiro copie isso aqui"), ou é cedo demais para um recurso ainda em early access sem data nem mecanismo publicado?
 
+**Atualização 2026-12-28 — ainda sem mecanismo do Answering Agent; Toast IQ Grow entra em Alpha restrito fora dos EUA.** O Toast IQ Grow (US$699/mês, SEO/Reviews/Offers) ganhou um programa "growth partner" com especialista humano dedicado em acesso limitado no Reino Unido/Irlanda (dezembro/2026), perfil-alvo 1–3 lojas — não é GA nem self-serve, é piloto com humano no loop. O changelog oficial de produto da Toast não acrescenta nada ao Answering Agent além da mesma frase de outubro ("Answers the phone"). A pergunta de 07/10 segue idêntica, sem fato novo que a resolva.
+
 </details>
 
 <details>
@@ -1897,6 +1979,8 @@ antecipado por cartão tokenizado (CyberSource), sem "pay-in-store". **É o quar
 POS documentado desde abril/2026** (Quantic 24/04, TRAY 04/05, Shift4/SkyTab, agora SpotOn
 08/09) — não é parceria isolada, é motor de distribuição repetível.
 
+**Atualização 2026-12-28 — quinto POS: a Chowbus se soma à esteira, ângulo multilíngue.** Maple anunciou parceria com a Chowbus (02/09/2026) com foco em pedido multilíngue; é o mesmo mecanismo (voz plugável via OAuth em POS de terceiro), agora cinco integrações em menos de 6 meses (Quantic, TRAY, SkyTab, SpotOn, Chowbus). Achado lateral: a própria Maple usa números de resolução sem humano divergentes entre publicações (92% num relatório de dados, 96% num release) — mesmo padrão de evidência frágil já registrado aqui. Não muda a pergunta pendente nem o score.
+
 **Por que toca este projeto:** é o mesmo padrão estrutural já revisado na `bets[0]`
 (voz de terceiro pluga em POS que fecha o loop), mas com o alvo declarado sendo justamente
 **operador independente** — a mesma audiência do Seatable, só que nos EUA. E expõe o
@@ -2205,6 +2289,19 @@ conector, nada sobre o que ele realmente expõe.
 **A pergunta que ficou sem resposta:** vale expor um servidor MCP do Seatable pro dono do restaurante
 agora, como canal de leitura — ou isso é distração antes de o loop de dado
 existir e ter o que valer a pena ler?
+
+**Atualização 2026-12-28 — segundo incumbente, e agora é escrita, não só leitura.** A Square
+levou o "Squaremates" (ex-Managerbot) a GA grátis (12/11/2026) e abriu um servidor MCP
+hospedado (`mcp.squareup.com/mcp`) que conecta qualquer assistente de terceiro (Claude,
+ChatGPT) à conta Square com permissão de **ler e escrever** — confirmado em
+`developer.squareup.com/agents`: Orders, Catalog, Inventory, Payments, Customers, Loyalty,
+Reporting, com exemplos oficiais de prompt como "Refund and send a coupon" e "Update every
+menu". Isto é categoricamente diferente do conector só-leitura da MarginEdge que abriu este
+item: um segundo incumbente de POS (depois da Square já ter feito o loop Square+OpenTable)
+oferece MCP com escrita real, direto no catálogo que `api/_app/square.js::handleCatalogSync`
+hoje descarta. A pergunta ganha uma segunda metade: exporia o Seatable um MCP próprio só de
+leitura, ou o padrão que está se formando (dois incumbentes já com MCP de escrita) exige
+pensar direto em um MCP com ação, não um relatório?
 
 </details>
 
