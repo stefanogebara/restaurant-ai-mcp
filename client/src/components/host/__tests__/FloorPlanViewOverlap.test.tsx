@@ -71,3 +71,42 @@ describe('dashboard floor plan geometry', () => {
     expect(all[3].y).toBeGreaterThan(all[1].y);
   });
 });
+
+// Live check 28/12/2026: this same layout, in the live room on a phone, drew
+// its smallest table 26 px wide (the plan was squeezed into ~290 px). The live
+// room now keeps a minimum width for the plan, and the frame scrolls.
+describe('live room: a placed layout keeps its tables at a finger\'s width', () => {
+  const live = { labels: {}, selectedId: '9', onSelect: () => {} };
+  const planOf = (container: HTMLElement) => {
+    const frame = container.querySelector('[data-plan-scroll]') as HTMLElement;
+    const inner = frame.firstElementChild as HTMLElement;
+    const [, , vbW] = (inner.querySelector('svg')!.getAttribute('viewBox') || '').split(' ').map(Number);
+    return { frame, minWidth: parseFloat(inner.style.minWidth), vbW };
+  };
+
+  it('the plan is at least wide enough for the smallest table to be 40 px', () => {
+    const { container } = render(<FloorPlanView tables={indoor} activeParties={[]} live={live as never} />);
+    const { minWidth, vbW } = planOf(container);
+    // The table bodies are the shapes with the 2 px outline.
+    const sides = Array.from(container.querySelectorAll('svg rect[stroke-width="2"], svg circle[stroke-width="2"]'))
+      .map((el) => el.tagName === 'circle'
+        ? Number(el.getAttribute('r')) * 2
+        : Math.min(Number(el.getAttribute('width')), Number(el.getAttribute('height'))));
+    expect(sides.length).toBeGreaterThanOrEqual(indoor.length);
+    const smallest = Math.min(...sides);
+    expect(minWidth).toBeGreaterThan(280);
+    expect(minWidth).toBeLessThanOrEqual(vbW);
+    // Drawn size of the smallest table when the plan is at its minimum width.
+    expect((smallest * minWidth) / vbW).toBeGreaterThanOrEqual(39.5);
+  });
+
+  it('marks the selected table so the frame can bring it into view', () => {
+    const { container } = render(<FloorPlanView tables={indoor} activeParties={[]} live={live as never} />);
+    expect(container.querySelector('[data-live-selected]')).not.toBeNull();
+  });
+
+  it('outside the live room nothing changes: the plan keeps its 280 px minimum', () => {
+    const { container } = render(<FloorPlanView tables={indoor} activeParties={[]} />);
+    expect(planOf(container).minWidth).toBe(280);
+  });
+});

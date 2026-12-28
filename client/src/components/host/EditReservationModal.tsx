@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { serverErrorMessage } from '../../utils/serverErrorMessage';
 import { hostAPI } from '../../services/api';
 import { useToast } from '../../contexts/ToastContext';
 import { todayLocalISO } from '../../utils/timeFormatting';
@@ -35,6 +36,8 @@ export default function EditReservationModal({ isOpen, reservation, onClose }: E
     special_requests: reservation.special_requests || '',
   });
 
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
   const mutation = useMutation({
     mutationFn: () => {
       const changes: Record<string, string | number> = {
@@ -52,10 +55,11 @@ export default function EditReservationModal({ isOpen, reservation, onClose }: E
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       onClose();
     },
-    onError: (err) => {
-      const message = err instanceof Error ? err.message : t('reservations.editFailed', 'Failed to update reservation');
-      toast.error(message);
-    },
+    // The refusal stays in the form, in the server's own words. It used to be
+    // a toast that read "Request failed with status code 400", drawn on the
+    // same layer as this dialog: the host pressed the button and saw nothing.
+    onMutate: () => setSubmitError(null),
+    onError: (err) => setSubmitError(serverErrorMessage(err, t('reservations.editFailed', 'Failed to update reservation'))),
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -167,6 +171,12 @@ export default function EditReservationModal({ isOpen, reservation, onClose }: E
               className="w-full px-4 py-2.5 bg-soft-gray border border-glass-border-input rounded-xl text-deep-charcoal placeholder-muted-stone focus:outline-none focus:ring-2 focus:ring-burgundy/30 focus:border-burgundy resize-none"
             />
           </div>
+
+          {submitError && (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+              {submitError}
+            </p>
+          )}
 
           {/* Actions */}
           <div className="flex gap-3 pt-2">

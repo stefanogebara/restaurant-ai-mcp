@@ -54,6 +54,9 @@ interface FloorPlanViewProps {
   live?: FloorPlanLive;
 }
 
+/** The smallest a table may be drawn in the live room: a finger's width. */
+const MIN_TABLE_PX = 40;
+
 export default function FloorPlanView({
   tables,
   activeParties = [],
@@ -80,6 +83,18 @@ export default function FloorPlanView({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // A plan wider than its frame (see MIN_TABLE_PX): bring the selected table
+  // to the middle of the frame. Only the frame scrolls, never the page.
+  const selectedId = live?.selectedId;
+  useEffect(() => {
+    if (!selectedId) return;
+    const mark = containerRef.current?.querySelector<HTMLElement>('[data-live-selected]');
+    const frame = mark?.closest<HTMLElement>('[data-plan-scroll]');
+    if (!mark || !frame || frame.scrollWidth <= frame.clientWidth + 1) return;
+    const target = mark.offsetLeft - frame.clientWidth / 2;
+    frame.scrollLeft = Math.max(0, Math.min(target, frame.scrollWidth - frame.clientWidth));
+  }, [selectedId, containerWidth]);
 
   const tablePartyMap = useMemo(() => {
     const map = new Map<string, PartyInfo>();
@@ -168,6 +183,15 @@ export default function FloorPlanView({
         const positions = useAuto ? layout!.positions : manualPos;
         const svgW = useAuto ? layout!.totalWidth : manualBounds.width;
         const svgH = useAuto ? layout!.totalHeight : manualBounds.height;
+        // A layout the owner placed by hand is as wide as they made it. Squeezed
+        // into a phone it drew tables 26 px wide, under their own label
+        // (measured live, 28/12/2026). The live room keeps the smallest table
+        // at MIN_TABLE_PX and lets the plan scroll sideways inside its frame;
+        // the page itself does not scroll.
+        const smallestSide = positions.reduce((min, p) => Math.min(min, p.w, p.h), Infinity);
+        const planMinWidth = live && !useAuto && Number.isFinite(smallestSide) && smallestSide > 0
+          ? Math.max(280, Math.min(svgW, Math.ceil((svgW * MIN_TABLE_PX) / smallestSide)))
+          : 280;
         const hoveredPos = live ? undefined : positions.find(p => p.table.id === hoveredId);
         const selectedPos = live?.selectedId ? positions.find(p => p.table.id === live.selectedId) : undefined;
 
@@ -192,8 +216,9 @@ export default function FloorPlanView({
             <div
               className={`rounded-2xl overflow-hidden border ${night ? 'border-white/10' : 'border-border-gray bg-white'}`}
               style={{ maxWidth: '100%', overflowX: 'auto', ...(night ? { backgroundColor: '#221E1B' } : {}) }}
+              data-plan-scroll
             >
-              <div className="relative" style={{ minWidth: 280 }}>
+              <div className="relative" style={{ minWidth: planMinWidth }}>
               <svg
                 width="100%"
                 viewBox={`0 0 ${svgW} ${svgH}`}
@@ -419,6 +444,9 @@ export default function FloorPlanView({
               </svg>
               {live && (
                 <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+                  {selectedPos && (
+                    <span data-live-selected className="absolute top-0 h-0 w-0" style={{ left: `${((selectedPos.x + selectedPos.w / 2) / svgW) * 100}%` }} />
+                  )}
                   {positions.map(({ table, x, y, w, h }) => {
                     const label = live.labels[table.id];
                     if (!label) return null;

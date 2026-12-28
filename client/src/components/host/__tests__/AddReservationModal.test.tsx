@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AddReservationModal from '../AddReservationModal';
 
@@ -141,5 +141,24 @@ describe('AddReservationModal', () => {
   it('shows special requests placeholder', () => {
     render(<AddReservationModal {...defaultProps} />);
     expect(screen.getByPlaceholderText('Birthday celebration, high chair needed...')).toBeInTheDocument();
+  });
+
+  // Live check 28/12/2026: the server refused a booking on a closed day and
+  // the form showed nothing. The reason must stay in the form, in the server's
+  // words, never as Axios's "Request failed with status code 400".
+  it('shows the server\'s reason inside the form when a booking is refused', () => {
+    render(<AddReservationModal {...defaultProps} />);
+    const refused = Object.assign(new Error('Request failed with status code 400'), {
+      response: { status: 400, data: { success: false, error: 'We are closed on Mondays.' } },
+    });
+    act(() => { mockError(refused); });
+    expect(screen.getByRole('alert')).toHaveTextContent('We are closed on Mondays.');
+    expect(screen.queryByText(/status code 400/)).toBeNull();
+  });
+
+  it('falls back to a plain sentence when the server gave no reason', () => {
+    render(<AddReservationModal {...defaultProps} />);
+    act(() => { mockError(new Error('Network Error')); });
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to create reservation');
   });
 });
