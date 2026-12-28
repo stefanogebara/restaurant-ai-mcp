@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PhoneInput, { COUNTRIES, validatePhoneNumber, validateFullPhoneNumber } from '../PhoneInput';
 
@@ -163,6 +163,59 @@ describe('PhoneInput', () => {
 
     const lastCall = onChange.mock.calls[onChange.mock.calls.length - 1];
     expect(lastCall[1]).toBe(false);
+  });
+});
+
+// Live check 28/12/2026: "+1 202 555 0123" typed into the host's booking form
+// lost its "+" and went out as a Brazil number, "+55 12025550123".
+describe('PhoneInput: a number typed with its own country code', () => {
+  const last = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls[fn.mock.calls.length - 1];
+
+  it('typed key by key, "+1 202 555 0123" becomes a United States number', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<PhoneInput value="" onChange={onChange} />);
+    await user.type(screen.getByRole('textbox'), '+1 202 555 0123');
+    expect(last(onChange)).toEqual(['+1 2025550123', true]);
+    expect(screen.getByRole('button', { name: /United States \+1/ })).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('2025550123');
+  });
+
+  it('pasted whole, a Portuguese number picks +351 and not a shorter code', () => {
+    const onChange = vi.fn();
+    render(<PhoneInput value="" onChange={onChange} />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '+351 912 345 678' } });
+    expect(last(onChange)).toEqual(['+351 912345678', true]);
+  });
+
+  it('a Brazil number typed with +55 stays a Brazil number, without the code twice', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<PhoneInput value="" onChange={onChange} />);
+    await user.type(screen.getByRole('textbox'), '+55 11 91234-5678');
+    expect(last(onChange)).toEqual(['+55 11912345678', true]);
+  });
+
+  it('a country code that is not in the list goes out as typed, never under +55', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<PhoneInput value="" onChange={onChange} />);
+    await user.type(screen.getByRole('textbox'), '+7 912 345 67 89');
+    expect(last(onChange)).toEqual(['+79123456789', true]);
+  });
+
+  it('a code typed half way is not sent as a valid number', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<PhoneInput value="" onChange={onChange} />);
+    await user.type(screen.getByRole('textbox'), '+3');
+    expect(last(onChange)).toEqual(['+3', false]);
+  });
+
+  it('no dial code in the list is the start of another one', () => {
+    for (const a of COUNTRIES) for (const b of COUNTRIES) {
+      if (a.dial !== b.dial) expect(b.dial.startsWith(a.dial)).toBe(false);
+    }
   });
 });
 

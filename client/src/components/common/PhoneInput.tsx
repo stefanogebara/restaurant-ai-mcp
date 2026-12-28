@@ -98,6 +98,16 @@ export function validateFullPhoneNumber(fullNumber: string): boolean {
   return validatePhoneNumber(country.code, cleaned.slice(country.dial.length));
 }
 
+/**
+ * The country whose dial code starts these digits (the digits of a number
+ * typed with a leading "+"). No dial code in the list is the start of another,
+ * so the first full match is the only one. +1 is shared: it reads as the
+ * United States.
+ */
+function countryForTypedCode(digits: string): typeof COUNTRIES[number] | undefined {
+  return COUNTRIES.find(c => digits.startsWith(c.dial.slice(1)));
+}
+
 interface PhoneInputProps {
   value: string;
   onChange: (fullNumber: string, isValid: boolean) => void;
@@ -156,11 +166,17 @@ export default function PhoneInput({
   // the landline-vs-junk history behind them.
   useEffect(() => {
     const cleanNumber = localNumber.replace(/[^\d]/g, '');
-    const valid = validatePhoneNumber(selectedCountry.code, cleanNumber);
+    // A number typed with its own "+" and a country code this list does not
+    // have (or has not matched yet) goes out as typed, never under the
+    // selected country's code.
+    const typedInternational = localNumber.startsWith('+');
+    const valid = typedInternational
+      ? validateFullPhoneNumber(`+${cleanNumber}`)
+      : validatePhoneNumber(selectedCountry.code, cleanNumber);
     setIsValid(valid);
 
     // Emit full international number
-    const fullNumber = cleanNumber ? `${selectedCountry.dial} ${cleanNumber}` : '';
+    const fullNumber = !cleanNumber ? '' : typedInternational ? `+${cleanNumber}` : `${selectedCountry.dial} ${cleanNumber}`;
     onChange(fullNumber, valid);
   }, [localNumber, selectedCountry, onChange]);
 
@@ -170,9 +186,23 @@ export default function PhoneInput({
   };
 
   const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Only allow digits
-    const cleaned = e.target.value.replace(/[^\d]/g, '');
-    setLocalNumber(cleaned);
+    const raw = e.target.value.trim();
+    const digits = raw.replace(/[^\d]/g, '');
+    // A host who types or pastes "+1 202 555 0123" means the United States.
+    // The field used to drop the "+" and send the digits under the selected
+    // country: "+55 12025550123" (seen live, 28/12/2026). The country now
+    // follows the typed code as soon as it matches one in the list.
+    if (raw.startsWith('+')) {
+      const country = countryForTypedCode(digits);
+      if (country) {
+        setSelectedCountry(country);
+        setLocalNumber(digits.slice(country.dial.length - 1));
+      } else {
+        setLocalNumber(`+${digits}`);
+      }
+      return;
+    }
+    setLocalNumber(digits);
   };
 
   return (
@@ -257,7 +287,9 @@ export default function PhoneInput({
       )}
       {localNumber && !isValid && !error && (
         <p className="mt-1 text-sm text-amber-600">
-          {localNumber.replace(/[^\d]/g, '').length < 7
+          {localNumber.startsWith('+')
+            ? 'Type the country code and the full number'
+            : localNumber.replace(/[^\d]/g, '').length < 7
             ? 'Phone number too short — add the area code'
             : localNumber.replace(/[^\d]/g, '').length > 15
               ? 'Phone number too long'
