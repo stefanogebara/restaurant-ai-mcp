@@ -2,9 +2,7 @@ const {
   getAllTables,
   supabaseAdmin,
   findReservation,
-  createServiceRecord,
   updateServiceRecord,
-  deleteServiceRecord,
   updateTable,
   generateServiceId,
   findBestTableCombination,
@@ -199,19 +197,17 @@ async function handleSeatParty(req, res) {
     });
   }
 
-  // Convert table UUIDs to table numbers (Supabase schema uses integer[])
-  const allTablesForConversion = await getAllTables(restaurantId);
-  if (!allTablesForConversion.success || !allTablesForConversion.tables) {
+  // The UUIDs must be this restaurant's tables. A wrong id is the caller's
+  // mistake (400), not a table that someone else took (409).
+  const ownTables = await getAllTables(restaurantId);
+  if (!ownTables.success || !ownTables.tables) {
     return res.status(500).json({
       success: false,
       error: 'Failed to load tables for UUID conversion'
     });
   }
-
-  // Validate all table UUIDs exist before converting
   for (const uuid of table_ids) {
-    const table = allTablesForConversion.tables.find(t => t.id === uuid);
-    if (!table) {
+    if (!ownTables.tables.find(t => t.id === uuid)) {
       return res.status(400).json({
         success: false,
         error: `Table with UUID ${uuid} not found`
@@ -219,100 +215,30 @@ async function handleSeatParty(req, res) {
     }
   }
 
-  // Convert UUIDs to table numbers (ensure integers for Supabase integer[] column)
-  const tableNumbers = table_ids.map(uuid => {
-    const table = allTablesForConversion.tables.find(t => t.id === uuid);
-    return parseInt(table.table_number, 10);
+  // One transaction: lock the tables, refuse unless every one is free, then
+  // write the service record and occupy them. Two separate writes let two
+  // walk-ins hold one table (audit of 2026-12-28, F2).
+  const { data: seating, error } = await supabaseAdmin.rpc('seat_walk_in', {
+    p_restaurant_id: restaurantId, p_service_id: serviceId, p_table_ids: table_ids,
+    p_customer_name: sanitizedName, p_customer_phone: sanitizedPhone,
+    p_party_size: parseInt(party_size, 10), p_special_requests: sanitizedRequests,
+    p_seated_at: seatedAt, p_estimated_departure: estimatedDeparture,
   });
-
-  const serviceFields = {
-    service_id: serviceId,
-    reservation_id: reservation_id || null,
-    customer_name: sanitizedName,
-    customer_phone: sanitizedPhone,
-    party_size: parseInt(party_size),
-    table_ids: tableNumbers,  // Table numbers (integers); DB col is integer[]
-    seated_at: seatedAt,
-    estimated_departure: estimatedDeparture,
-    special_requests: sanitizedRequests,
-  };
-
-  // BEGIN TRANSACTION: Create service record and update tables atomically
-  let serviceCreated = false;
-  let tablesUpdated = [];
-
-  try {
-    // Step 1: Create service record
-    const serviceResult = await createServiceRecord(restaurantId, serviceFields);
-    if (!serviceResult.success) {
-      logger.error('Failed to create service record', {
-        serviceFields,
-        error: serviceResult.message || serviceResult.error
-      });
-      throw new Error(serviceResult.message || 'Failed to create service record');
-    }
-    serviceCreated = true;
-
-    // Step 2: Update all tables to occupied status
-    // table_ids are already UUIDs (Supabase record IDs), use them directly for updates
-    const tableRecordIds = table_ids;
-
-    const updatePromises = tableRecordIds.map(async (recordId) => {
-      const result = await updateTable(restaurantId, recordId, {
-        status: 'occupied',
-        current_service_id: null  // Don't set service ID - link is in service_records.table_ids
-      });
-      if (!result.success) {
-        throw new Error(`Failed to update table ${recordId}`);
-      }
-      tablesUpdated.push(recordId);
-      return result;
-    });
-
-    await Promise.all(updatePromises);
-
-    // SUCCESS: Both operations completed
-    return res.status(200).json({
-      success: true,
-      service_record_id: serviceId,
-      tables_assigned: table_ids,
-      estimated_departure: estimatedDeparture,
-      message: `Party of ${party_size} seated successfully`
-    });
-
-  } catch (error) {
-    // ROLLBACK: Clean up on failure
-    logger.error('Transaction failed during seat party', error);
-
-    // If service record was created, delete it
-    if (serviceCreated) {
-      logger.info(`Rolling back: Deleting service record ${serviceId}`);
-      try {
-        await deleteServiceRecord(restaurantId, serviceId);
-      } catch (rollbackError) {
-        logger.error('Failed to rollback service record', rollbackError);
-      }
-    }
-
-    // If any tables were updated, reset them
-    if (tablesUpdated.length > 0) {
-      logger.info(`Rolling back: Resetting ${tablesUpdated.length} tables`);
-      const rollbackPromises = tablesUpdated.map(recordId =>
-        updateTable(restaurantId, recordId, {
-          status: 'available',
-          current_service_id: null
-        }).catch(err => logger.error(`Failed to rollback table ${recordId}`, err))
-      );
-      await Promise.all(rollbackPromises);
-    }
-
-    return res.status(500).json({
-      success: false,
-      error: 'Failed to seat party',
-      details: error.message,
-      rollback_performed: true
-    });
+  if (error || !seating) {
+    logger.error('Could not seat walk-in', { code: error?.code });
+    return res.status(500).json({ success: false, error: 'Failed to seat party' });
   }
+  if (seating.state !== 'seated') {
+    return res.status(409).json({ success: false, error: 'The selected tables are no longer available' });
+  }
+
+  return res.status(200).json({
+    success: true,
+    service_record_id: serviceId,
+    tables_assigned: table_ids,
+    estimated_departure: estimatedDeparture,
+    message: `Party of ${party_size} seated successfully`
+  });
 }
 
 async function handleCompleteService(req, res) {
