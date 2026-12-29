@@ -145,7 +145,8 @@ const createReservation = async (restaurantId, fields, options = {}) => {
  * @param {object} fields - reservation_id, source, date, time, party_size,
  *   customer_name, customer_phone, customer_email?, special_requests?,
  *   table_ids?, notes?, deposit_payment_intent_id?, deposit_amount?
- * @param {{ externalId?: string, deposit?: object }} [options] - channel retry key or verified portal quote
+ * @param {{ externalId?: string, requestKey?: string, deposit?: object }} [options] - channel retry key,
+ *   the booking page's retry key (page:v1:<sha256>), or verified portal quote
  * @returns {Promise<{ success: boolean, status: string, data?: object, error?: object }>}
  *   status: created | existing | cancelled_intent | unavailable | table_taken |
  *   past_slot | too_soon | too_far | outside_hours | too_late | party_too_large |
@@ -170,6 +171,8 @@ const bookGuestReservation = async (restaurantId, fields, options = {}) => {
       p_quote_id: options.deposit?.id ?? null,
       p_guest_fingerprint: options.deposit?.guest ?? null,
       p_authorized_intent: options.deposit?.authorizedIntent ?? null,
+      // Sent only when the page gave a key, so a call without one is unchanged.
+      ...(options.requestKey ? { p_request_key: options.requestKey } : {}),
     })
     : await supabase.rpc('book_guest_reservation', {
       ...params,

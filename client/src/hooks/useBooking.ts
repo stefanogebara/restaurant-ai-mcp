@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { RestaurantInfo, TimeSlot } from '../components/booking/BookingForm';
 import reservationContract from '../../../shared/reservation-contract.js';
@@ -89,14 +89,33 @@ export function useTimeSlots(restaurantId: string, date: string, partySize: numb
 export type PortalReservationInput = ReservationCreateInput & { deposit_quote_id?: string };
 type BookingError = Error & { code?: string };
 
+// A v4 UUID. randomUUID needs a secure context and a recent browser; the
+// fallback builds the same shape from getRandomValues, which every browser has.
+function newRequestKey(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 export function useCreateReservation() {
+  // One key per booking. It is sent again when the answer is lost, so the
+  // server returns the first booking instead of making a second one, and it
+  // is replaced once a booking succeeds.
+  const requestKey = useRef<string>(newRequestKey());
   return useMutation<{ reservation: ReservationData }, BookingError, PortalReservationInput>({
+    onSuccess: () => { requestKey.current = newRequestKey(); },
+    // A repeat of a booking that was later cancelled can never succeed with
+    // the old key, so the next attempt is a new booking.
+    onError: ({ code }) => { if (code === 'booking_cancelled') requestKey.current = newRequestKey(); },
     mutationFn: async (input) => {
       const payload = normalizeReservationCreateInput(input, { requireRestaurantId: true });
       const res = await fetch(`${PORTAL_API}?action=reserve`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...payload, deposit_quote_id: input.deposit_quote_id }),
+        body: JSON.stringify({ ...payload, deposit_quote_id: input.deposit_quote_id, request_key: requestKey.current }),
       });
       const data = await res.json();
       if (!data.success) {

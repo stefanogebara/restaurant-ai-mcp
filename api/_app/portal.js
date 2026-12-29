@@ -10,6 +10,7 @@
  *   POST ?action=reserve                     - Create a reservation
  */
 
+const crypto = require('crypto');
 const { supabaseAdmin, bookGuestReservation } = require('./_lib/supabase');
 const { checkGuestSlots } = require('./_lib/guest-slots');
 const { generateSecureReservationId } = require('./_lib/secure-id');
@@ -31,6 +32,19 @@ const {
   normalizeReservationCreateInput,
 } = require('../../shared/reservation-contract.cjs');
 const logger = createSecureLogger('Portal');
+
+const REQUEST_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The database key for one booking attempt from the page. The browser's key is
+ * hashed together with what is being booked, so the same key sent with another
+ * time, party or phone is another booking, never a replay of the first.
+ */
+function pageRequestKey(key, { restaurant_id, date, time, party_size, customer_phone }) {
+  if (!key) return undefined;
+  const parts = [key.toLowerCase(), restaurant_id, date, time, String(party_size), String(customer_phone).replace(/\D/g, '')];
+  return 'page:v1:' + crypto.createHash('sha256').update(parts.join('|')).digest('hex');
+}
 
 // A blocked guest send: test mode is an info line, a failed check is a warning.
 function logSkippedSend(gate) {
@@ -437,6 +451,15 @@ async function handleCreateReservation(req, res) {
   } = input;
   const quoteId = req.body?.deposit_quote_id;
 
+  // Retry key (audit of 2026-12-28, F3). The page makes one UUID per form
+  // submission and sends it again when the answer is lost. Optional, so an
+  // older page still books; malformed is the caller's mistake.
+  const rawRequestKey = req.body?.request_key;
+  if (rawRequestKey !== undefined && rawRequestKey !== null &&
+      !(typeof rawRequestKey === 'string' && REQUEST_KEY.test(rawRequestKey))) {
+    return res.status(400).json({ success: false, message: 'Invalid request key.' });
+  }
+
   // Validate required fields
   if (missingFields.length > 0) {
     return res.status(400).json({
@@ -565,7 +588,7 @@ async function handleCreateReservation(req, res) {
     date,
     time,
     special_requests: special_requests || null,
-  }, { deposit });
+  }, { deposit, requestKey: pageRequestKey(rawRequestKey, { restaurant_id, date, time, party_size, customer_phone }) });
 
   if (booked.status === 'existing') {
     return res.status(200).json({
@@ -620,6 +643,13 @@ async function handleCreateReservation(req, res) {
         success: false,
         ...(booked.data?.release_intent ? { code: 'deposit_closed' } : {}),
         message: refusal,
+      });
+    }
+    if (booked.status === 'cancelled_intent') {
+      return res.status(409).json({
+        success: false,
+        code: 'booking_cancelled',
+        message: 'This booking was already made and then cancelled. Please start a new booking.',
       });
     }
     if (booked.status === 'restaurant_unavailable') {
