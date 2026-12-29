@@ -4,6 +4,7 @@
 // (request_key) and the rule returns the first booking on a repeat.
 //   A1d  the same key with another time -> a second booking (the key is not a lock)
 //   A1e  no key at all (an older page)  -> books as before, no replay
+//   A1f  the same request twice at the same moment -> one 201, one 200, 1 row
 // Property P4 (repetition): one guest, one explicit booking, repeated because
 // the answer never arrived, must leave ONE confirmed reservation.
 // Fixture: São Paulo, open 18:00-23:00 every day, two tables of 4 (8 seats),
@@ -47,6 +48,13 @@ const rows = async () => (await h.pool.query(
   const r5 = await reserve({ request_key: undefined, time: '19:00', party_size: 1 }); const r6 = await reserve({ request_key: undefined, time: '19:00', party_size: 1 }); const after5 = await rows();
   out.push({ case: 'A1e control: no key, sent twice', expected: 'duplicates (4 rows): shows the key is what stops it', http: `${r5.statusCode}, ${r6.statusCode}`,
     observed: `${after5.n} rows`, holds: after5.n === 4 });
+
+  const K2 = '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
+  const [p1, p2] = await Promise.all([1, 2].map(() => reserve({ request_key: K2, time: '21:00', party_size: 1 })));
+  const at21 = (await h.pool.query(`select count(*)::int n from public.reservations where restaurant_id=$1 and time='21:00' and status='confirmed'`, [h.R])).rows[0].n;
+  const codes = [p1.statusCode, p2.statusCode].sort().join(', ');
+  out.push({ case: 'A1f same request twice at the same moment', expected: 'one 201, one 200; 1 row', http: codes,
+    observed: `${at21} rows at 21:00`, holds: codes === '200, 201' && at21 === 1 });
 
   // Negative control: the SQL rule with a retry key (the voice channel's shape).
   await h.pool.query(`delete from public.reservations where restaurant_id=$1`, [h.R]);

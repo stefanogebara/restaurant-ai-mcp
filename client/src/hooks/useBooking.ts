@@ -107,6 +107,9 @@ export function useCreateReservation() {
   const requestKey = useRef<string>(newRequestKey());
   return useMutation<{ reservation: ReservationData }, BookingError, PortalReservationInput>({
     onSuccess: () => { requestKey.current = newRequestKey(); },
+    // A repeat of a booking that was later cancelled can never succeed with
+    // the old key, so the next attempt is a new booking.
+    onError: ({ code }) => { if (code === 'booking_cancelled') requestKey.current = newRequestKey(); },
     mutationFn: async (input) => {
       const payload = normalizeReservationCreateInput(input, { requireRestaurantId: true });
       const res = await fetch(`${PORTAL_API}?action=reserve`, {
