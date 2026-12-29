@@ -52,4 +52,55 @@ function bookingPageUrl(slug) {
   return slug ? `${PUBLIC_URL}/book/${encodeURIComponent(slug)}` : null;
 }
 
-module.exports = { DEPOSIT_ADVANCE_DAYS, depositOn, pageAdvanceDays, beyondDepositWindow, tooFarMessage, bookingPageUrl };
+/**
+ * For the voice and WhatsApp agents: the answer to give in place of an
+ * availability check or a booking where the restaurant takes a deposit, or
+ * null where it takes none.
+ *
+ * Read at the moment of the call, not from the session: a WhatsApp session
+ * keeps its restaurant for the whole conversation, and the owner may have
+ * turned the deposit on meanwhile.
+ *
+ * A failed read lets the booking go on. The other choice stops voice and
+ * WhatsApp bookings at every restaurant during a database hiccup, to protect
+ * a deposit that one restaurant asks for.
+ *
+ * @param {string} restaurantId
+ * @param {'voice'|'whatsapp'} channel
+ */
+async function depositBookingPage(restaurantId, channel) {
+  let config;
+  try {
+    const { supabaseAdmin } = require('./db/clients');
+    const { data, error } = await supabaseAdmin.schema('restaurant').from('restaurant_config')
+      .select('deposit_config, slug').eq('id', restaurantId).maybeSingle();
+    if (error) throw new Error(error.message);
+    config = data;
+  } catch (error) {
+    require('./secure-logger').createSecureLogger('DepositRules')
+      .warn('deposit policy could not be read; booking goes on', { restaurantId, error: error.message });
+    return null;
+  }
+  if (!depositOn(config)) return null;
+
+  const url = bookingPageUrl(config.slug);
+  const where = url ? `on its booking page: ${url}` : 'on its booking page';
+  // The agent must never promise a message that nobody sent. On a call no
+  // link goes out: a WhatsApp to a caller needs an approved template, and
+  // there is none for this.
+  const how = channel === 'whatsapp'
+    ? (url ? 'Give the guest this link in your reply.' : 'Ask the guest to contact the restaurant for the link.')
+    : (url ? 'Say the address to the caller. No message was sent to them, so do not say a link is on its way.'
+      : 'Ask the caller to contact the restaurant for the address. No message was sent to them.');
+  return {
+    success: false,
+    available: false,
+    error: 'DEPOSIT_BOOKING_PAGE',
+    booking_url: url,
+    link_sent: false,
+    message: `This restaurant takes a deposit with every booking, so a booking is made only ${where} `
+      + `Do not check times or book here, and do not say the booking is made. ${how}`,
+  };
+}
+
+module.exports = { depositBookingPage, DEPOSIT_ADVANCE_DAYS, depositOn, pageAdvanceDays, beyondDepositWindow, tooFarMessage, bookingPageUrl };

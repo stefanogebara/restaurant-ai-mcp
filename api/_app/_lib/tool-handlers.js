@@ -156,6 +156,11 @@ async function checkAvailability(restaurantId, restaurant, { date, time, party_s
   }
 
   try {
+    // Where a deposit is taken, the page books: say so before the caller gives
+    // a name and hears the booking read back.
+    const page = await require('./deposit-rules').depositBookingPage(restaurantId, 'voice');
+    if (page) return page;
+
     const { validateReservationInput, restaurantBookingLimits } = require('./reservation-validator');
     const validation = validateReservationInput({ date, party_size });
     if (!validation.valid) {
@@ -293,6 +298,10 @@ async function createReservation(restaurantId, restaurant, params, trustedContex
   const restaurantName = restaurant.restaurant_name || restaurant.name || 'the restaurant';
 
   logger.info(`CreateReservation: Processing for ${restaurantName}:`, { date, time, party_size, customer_name });
+
+  // Where a deposit is taken, the page books (owner's rule of 29/12/2026).
+  const page = await require('./deposit-rules').depositBookingPage(restaurantId, 'voice');
+  if (page) return page;
 
   // Validate required fields
   if (!date || !time || !party_size || !customer_name || !customer_phone) {

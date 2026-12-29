@@ -45,3 +45,56 @@ describe('deposit rules', () => {
     expect(bookingPageUrl(null)).toBeNull();
   });
 });
+
+describe('depositBookingPage: fresh read at booking time', () => {
+  let row;
+  let failure;
+  beforeEach(() => {
+    jest.resetModules();
+    row = { deposit_config: { enabled: true, type: 'flat', amount: 20 }, slug: 'cantina' };
+    failure = null;
+    const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => {
+      if (failure === 'throw') throw new Error('network');
+      return failure ? { data: null, error: { message: failure } } : { data: row, error: null };
+    } };
+    jest.doMock('../_lib/db/clients', () => ({ supabaseAdmin: { schema: () => ({ from: () => chain }) } }));
+    jest.doMock('../_lib/secure-logger', () => ({ createSecureLogger: () => ({ warn: jest.fn(), info: jest.fn(), error: jest.fn() }) }));
+  });
+  const page = (...args) => require('../_lib/deposit-rules').depositBookingPage(...args);
+
+  it('sends the guest to the page, and never says a link was sent', async () => {
+    const answer = await page('rest-1', 'voice');
+    expect(answer).toMatchObject({
+      success: false, available: false, error: 'DEPOSIT_BOOKING_PAGE',
+      booking_url: 'https://seatable.one/book/cantina', link_sent: false,
+    });
+    expect(answer.message).toContain('https://seatable.one/book/cantina');
+    expect(answer.message).toMatch(/no message (was|has been) sent/i);
+  });
+
+  it('on WhatsApp the reply itself carries the link', async () => {
+    const answer = await page('rest-1', 'whatsapp');
+    expect(answer.message).toContain('https://seatable.one/book/cantina');
+    expect(answer.message).toMatch(/in your reply/i);
+  });
+
+  it('is null where no deposit is on', async () => {
+    row = { deposit_config: { enabled: false }, slug: 'cantina' };
+    expect(await page('rest-1', 'voice')).toBeNull();
+    row = null;
+    expect(await page('rest-1', 'voice')).toBeNull();
+  });
+
+  it('still refuses when the restaurant has no page address', async () => {
+    row = { deposit_config: { enabled: true, type: 'flat', amount: 20 }, slug: null };
+    const answer = await page('rest-1', 'whatsapp');
+    expect(answer).toMatchObject({ success: false, error: 'DEPOSIT_BOOKING_PAGE', booking_url: null });
+  });
+
+  it('lets the booking go on when the read fails, instead of stopping every restaurant', async () => {
+    failure = 'boom';
+    expect(await page('rest-1', 'voice')).toBeNull();
+    failure = 'throw';
+    expect(await page('rest-1', 'voice')).toBeNull();
+  });
+});

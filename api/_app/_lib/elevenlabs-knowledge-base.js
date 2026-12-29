@@ -39,7 +39,8 @@ function buildKnowledgeDoc(config, managerFacts, menuItems) {
   if (config.deposit_config) {
     const dc = config.deposit_config;
     if (dc.enabled) {
-      lines.push(`Deposit required: ${dc.type === 'per_person' ? `R$${dc.amount} per person` : `R$${dc.amount} flat`} for parties of ${dc.min_party_size}+`);
+      // Every booking, not "parties of N+": the server has no party minimum.
+      lines.push(`Deposit required with every booking: ${dc.type === 'per_person' ? `R$${dc.amount} per person` : `R$${dc.amount} flat`}. Bookings with a deposit are made on the restaurant's booking page, not by phone or chat.`);
     }
   }
   lines.push('');

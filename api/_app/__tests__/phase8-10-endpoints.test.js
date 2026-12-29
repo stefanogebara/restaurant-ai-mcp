@@ -459,7 +459,7 @@ describe('create-deposit-intent', () => {
     return chain;
   }
 
-  const details = { customer_name: 'Test Guest', customer_phone: '+15550101100', date: '2027-01-10', time: '19:00' };
+  const details = { customer_name: 'Test Guest', customer_phone: '+15550101100', date: new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10), time: '19:00' };
 
   it('creates payment intent and returns client_secret', async () => {
     const depositConfig = { enabled: true, type: 'flat', amount: 30 };

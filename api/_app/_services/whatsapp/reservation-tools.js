@@ -17,6 +17,7 @@ const { writeInTest, TEST_ENDED } = require('../../_lib/booking-guard');
 const { addCustomerToQueue, checkQueuePosition } = require('./waitlist-handler');
 const handoff = require('./handoff');
 const { bookingExternalId } = require('./booking-intent');
+const { depositBookingPage } = require('../../_lib/deposit-rules');
 
 // Reservation IDs are not credentials. Only the transport-authenticated sender
 // may see or change a guest reservation; model-supplied phones are untrusted.
@@ -438,6 +439,11 @@ async function runTool(toolName, toolInput, session, inboundContext = {}) {
         };
       }
 
+      // Where a deposit is taken, the page books: give the link before the
+      // guest is asked for a name.
+      const depositPage = await depositBookingPage(session.restaurant.id, 'whatsapp');
+      if (depositPage) return depositPage;
+
       const { date, time, party_size } = toolInput;
       logger.info(`[TOOL] check_availability restaurant=${session.restaurant.id?.slice(0, 8)} date=${date} time=${time} size=${party_size}`);
 
@@ -537,6 +543,10 @@ async function runTool(toolName, toolInput, session, inboundContext = {}) {
         logger.error('create_reservation: restaurant context mismatch');
         return { success: false, error: 'Restaurant context is inconsistent. Please try again.' };
       }
+
+      // Where a deposit is taken, the page books (owner's rule of 29/12/2026).
+      const depositPage = await depositBookingPage(session.restaurant.id, 'whatsapp');
+      if (depositPage) return depositPage;
 
       try {
         // Pass full restaurant object with credentials
