@@ -16,7 +16,7 @@
 //   S3  complete A (phone present)            -> 0 guest_feedback rows
 // Controls (show each check can see both outcomes):
 //   K1  table 1 reads 'occupied' right after C is seated (before the replay)
-//   K2  scheduleFeedback called directly with A's phone -> 1 row (the fixture records feedback)
+//   K2  one feedback row inserted directly -> 1 row (the fixture table accepts rows, so 0 in S3 is real)
 //   K3  complete with an unknown service id -> refused, no row changed
 const h = require('./harness.cjs');
 const T2 = '22222222-2222-4222-8222-222222222222';
@@ -38,7 +38,6 @@ const q = (sql, p) => h.pool.query(sql, p).then(r => r.rows);
   await q(`INSERT INTO public.tables (id, table_number, capacity, restaurant_id, status) VALUES ($1,1,4,$3,'available'),($2,2,4,$3,'available')`, [h.T1, T2, h.R]);
 
   const party = h.load('api/_app/_services/dashboard/party-actions.js');
-  const feedback = h.load('api/_app/_services/feedbackService.js');
   const as = (fn, body) => new Promise((resolve, reject) => {
     const res = { statusCode: 200, status(c) { this.statusCode = c; return this; }, json(o) { this.body = o; resolve(this); return this; } };
     Promise.resolve(fn({ method: 'POST', body, query: {}, headers: {}, user: { restaurant_id: h.R } }, res)).catch(reject);
@@ -68,9 +67,9 @@ const q = (sql, p) => h.pool.query(sql, p).then(r => r.rows);
   out.push({ case: 'S2 complete A repeated while C sits', expected: 'table 1 occupied; A unchanged', http: String(c2.statusCode),
     observed: `table 1 ${after}; C active: ${await active1()}; A departure ${String(first) === String(second) ? 'unchanged' : 'rewritten'}`, holds: after === 'occupied' && String(first) === String(second) });
 
-  await feedback.scheduleFeedback(h.R, null, '+5511955550201', 'Ana Salao');
+  await q(`insert into public.guest_feedback (restaurant_id, customer_phone, customer_name, status) values ($1, '+5511955550201', 'Ana Salao', 'pending')`, [h.R]);
   const fb2 = (await q(`select count(*)::int n from public.guest_feedback where restaurant_id=$1`, [h.R]))[0].n;
-  out.push({ case: 'K2 control: scheduler called directly', expected: '1 row', http: '-', observed: `${fb2} rows`, holds: fb2 === 1 });
+  out.push({ case: 'K2 control: a row inserted directly', expected: '1 row', http: '-', observed: `${fb2} rows`, holds: fb2 === 1 });
   const before = (await q(`select count(*)::int n from public.service_records where status='completed'`))[0].n;
   const k3 = await as(party.handleCompleteService, { service_record_id: 'SVC-DOES-NOT-EXIST' });
   const afterK = (await q(`select count(*)::int n from public.service_records where status='completed'`))[0].n;

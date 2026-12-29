@@ -2,208 +2,21 @@
  * Feedback Service
  *
  * Manages post-visit feedback collection via WhatsApp.
- * - Schedule feedback after service completion
- * - Send pending feedback messages
+ * Nothing creates or sends feedback requests any more: the post-visit message
+ * goes out through the send-surveys cron (audit of 2026-12-28, F5). What is left
+ * reads the table and handles a reply to a request that already exists.
  * - Process guest replies (rating + comment)
  * - Aggregate feedback stats
  */
 
 const { supabaseAdmin } = require('../_lib/supabase');
-const { sendWhatsAppMessage } = require('../_lib/whatsapp-sender');
 const { createSecureLogger } = require('../_lib/secure-logger');
-const { guestSendAllowed } = require('../_lib/test-mode');
 const { lerNota } = require('../_lib/rating-reply');
 
 const logger = createSecureLogger('FeedbackService');
 
 /** Depois disto, quem escreve não está mais respondendo ao pedido de feedback. */
 const FEEDBACK_REPLY_WINDOW_HOURS = 48;
-
-/**
- * Schedule feedback for a completed service.
- * Inserts a pending feedback row that will be sent later by the cron.
- */
-async function scheduleFeedback(restaurantId, reservationId, customerPhone, customerName) {
-  if (!restaurantId || !customerPhone) {
-    logger.warn('scheduleFeedback: missing restaurantId or customerPhone');
-    return null;
-  }
-
-  // Check if feedback already scheduled for this reservation
-  if (reservationId) {
-    const { data: existing } = await supabaseAdmin
-      .from('guest_feedback')
-      .select('id')
-      .eq('reservation_id', reservationId)
-      .maybeSingle();
-
-    if (existing) {
-      logger.info('Feedback already scheduled for reservation', { reservationId });
-      return existing;
-    }
-  }
-
-  // Cooldown: don't send feedback to same phone+restaurant within 7 days
-  const cooldownCutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: recentFeedback } = await supabaseAdmin
-    .from('guest_feedback')
-    .select('id, created_at')
-    .eq('restaurant_id', restaurantId)
-    .eq('customer_phone', customerPhone)
-    .gte('created_at', cooldownCutoff)
-    .limit(1)
-    .maybeSingle();
-
-  if (recentFeedback) {
-    logger.info('Feedback cooldown active — skipping', { restaurantId, customerPhone, lastFeedback: recentFeedback.created_at });
-    return null;
-  }
-
-  const { data, error } = await supabaseAdmin
-    .from('guest_feedback')
-    .insert({
-      restaurant_id: restaurantId,
-      reservation_id: reservationId || null,
-      customer_phone: customerPhone,
-      customer_name: customerName || null,
-      status: 'pending',
-    })
-    .select('id')
-    .single();
-
-  if (error) {
-    logger.error('Failed to schedule feedback', { error: error.message });
-    return null;
-  }
-
-  logger.info('Feedback scheduled', { feedbackId: data.id, restaurantId });
-  return data;
-}
-
-/**
- * Send pending feedback messages whose delay has elapsed.
- * Called by the cron job every 30 minutes.
- * @param {number} batchSize - Max messages to send per run
- * @returns {number} Number of messages sent
- */
-async function sendPendingFeedback(batchSize = 50) {
-  // Fetch pending feedback with restaurant config for delay + template
-  const { data: pending, error } = await supabaseAdmin
-    .from('guest_feedback')
-    .select(`
-      id, restaurant_id, customer_phone, customer_name, created_at,
-      reservation_id
-    `)
-    .eq('status', 'pending')
-    .order('created_at')
-    .limit(batchSize);
-
-  if (error || !pending?.length) {
-    if (error) logger.error('Failed to fetch pending feedback', { error: error.message });
-    return 0;
-  }
-
-  // Fetch restaurant configs for all unique restaurant_ids
-  const restaurantIds = [...new Set(pending.map(f => f.restaurant_id))];
-  const { data: configs } = await supabaseAdmin
-    .schema('restaurant')
-    .from('restaurant_config')
-    .select('id, restaurant_name, feedback_config')
-    .in('id', restaurantIds);
-
-  const configMap = {};
-  for (const c of configs || []) {
-    configMap[c.id] = c;
-  }
-
-  let sentCount = 0;
-
-  for (const feedback of pending) {
-    const config = configMap[feedback.restaurant_id];
-    if (!config?.feedback_config?.enabled) {
-      // Feedback not enabled for this restaurant — skip silently
-      continue;
-    }
-
-    const delayMinutes = config.feedback_config.delay_minutes || 60;
-    const createdAt = new Date(feedback.created_at);
-    const sendAfter = new Date(createdAt.getTime() + delayMinutes * 60 * 1000);
-
-    if (new Date() < sendAfter) {
-      continue; // Not time yet
-    }
-
-    const name = feedback.customer_name || '';
-    const restaurantName = config.restaurant_name || 'our restaurant';
-
-    const customTemplate = config.feedback_config.message_template;
-    const message = customTemplate
-      ? customTemplate.replace('{name}', name).replace('{restaurant}', restaurantName)
-      : `Hi${name ? ' ' + name : ''}, thank you for dining with us at ${restaurantName}! We'd love to hear your feedback.\n\nHow was your experience? Please reply with a number from 1 to 5:\n1 ⭐ Poor\n2 ⭐⭐ Fair\n3 ⭐⭐⭐ Good\n4 ⭐⭐⭐⭐ Very Good\n5 ⭐⭐⭐⭐⭐ Excellent\n\nYou can also add a comment after your rating.`;
-
-    // A test restaurant asks for feedback only from its visitor's verified phone.
-    // A suppressed row is closed as expired: left pending it would fill the
-    // oldest-first batch and starve real restaurants.
-    const gate = await guestSendAllowed(feedback.restaurant_id, feedback.customer_phone);
-    if (!gate.allowed) {
-      if (gate.reason !== 'test_mode') logger.warn('Guest send skipped: test mode could not be checked');
-      else logger.info('Test mode: guest send suppressed');
-      if (gate.reason === 'test_mode') {
-        await supabaseAdmin.from('guest_feedback').update({ status: 'expired' })
-          .eq('id', feedback.id).eq('restaurant_id', feedback.restaurant_id);
-      }
-      continue;
-    }
-
-    const result = await sendWhatsAppMessage(feedback.customer_phone, message);
-
-    if (result.success) {
-      await supabaseAdmin
-        .from('guest_feedback')
-        .update({
-          status: 'sent',
-          sent_at: new Date().toISOString(),
-          whatsapp_message_id: result.messageId || null,
-        })
-        .eq('id', feedback.id);
-      sentCount++;
-    } else {
-      logger.error('Failed to send feedback message', {
-        feedbackId: feedback.id,
-        error: result.error,
-      });
-    }
-  }
-
-  logger.info('sendPendingFeedback complete', { processed: pending.length, sent: sentCount });
-  return sentCount;
-}
-
-/**
- * Expire feedback that was sent more than 24 hours ago without response.
- * @returns {number} Number expired
- */
-async function expireOldFeedback() {
-  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-  const { data, error } = await supabaseAdmin
-    .from('guest_feedback')
-    .update({ status: 'expired' })
-    .eq('status', 'sent')
-    .lt('sent_at', cutoff)
-    .select('id');
-
-  if (error) {
-    logger.error('Failed to expire old feedback', { error: error.message });
-    return 0;
-  }
-
-  const count = data?.length || 0;
-  if (count > 0) {
-    logger.info('Expired old feedback', { count });
-  }
-  return count;
-}
 
 /**
  * Process a feedback reply from a WhatsApp message.
@@ -384,9 +197,6 @@ async function getFeedbackStats(restaurantId, days = 7) {
 }
 
 module.exports = {
-  scheduleFeedback,
-  sendPendingFeedback,
-  expireOldFeedback,
   processFeedbackReply,
   findPendingFeedbackForPhone,
   getFeedbackStats,

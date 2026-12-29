@@ -48,7 +48,6 @@ const PHASE_V_WIRED_CRONS = [
 const PHASE_U_WIRED_CRONS = [
   '/api/cron/send-reminders',
   '/api/cron/send-campaigns',
-  '/api/cron/send-feedback',
   '/api/cron/send-surveys',
   '/api/cron/manager-briefings?type=morning',
   '/api/cron/manager-briefings?type=end_of_day',

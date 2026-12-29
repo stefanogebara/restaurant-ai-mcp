@@ -27,7 +27,6 @@ const PROD = process.env.PW_BASE_URL || 'https://seatable.one';
 const GATED_CRONS = [
   '/api/cron/send-reminders',
   '/api/cron/send-campaigns',
-  '/api/cron/send-feedback',
   '/api/cron/send-surveys',
   '/api/cron/manager-briefings?type=morning',
   '/api/cron/manager-briefings?type=end_of_day',

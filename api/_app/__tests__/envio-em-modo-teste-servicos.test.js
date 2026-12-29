@@ -51,50 +51,6 @@ function query(result, onUpdate) {
 }
 
 // ---------------------------------------------------------------------------
-describe('feedbackService.sendPendingFeedback', () => {
-  const mockSendWhatsAppMessage = jest.fn(async () => ({ success: true, messageId: 'wamid' }));
-  const updates = [];
-  let sendPendingFeedback;
-
-  beforeEach(() => {
-    jest.resetModules();
-    mockSendWhatsAppMessage.mockClear();
-    updates.length = 0;
-    jest.doMock('../_lib/whatsapp-sender', () => ({ sendWhatsAppMessage: (...a) => mockSendWhatsAppMessage(...a) }));
-    jest.doMock('../_lib/supabase', () => ({
-      supabaseAdmin: {
-        from: () => query({
-          data: [{ id: 'fb-1', restaurant_id: 'r1', customer_phone: '+5511999001234', customer_name: 'Ana', created_at: '2020-01-01T00:00:00Z' }],
-          error: null,
-        }, (values) => updates.push(values)),
-        schema: () => query({ data: [{ id: 'r1', restaurant_name: 'Casa', feedback_config: { enabled: true, delay_minutes: 1 } }], error: null }),
-      },
-    }));
-    ({ sendPendingFeedback } = require('../_services/feedbackService'));
-  });
-
-  test('a test restaurant guest gets no feedback request, and the row is closed so it cannot starve the batch', async () => {
-    mockAllowed = false;
-    expect(await sendPendingFeedback()).toBe(0);
-    expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
-    expect(updates).toEqual([{ status: 'expired' }]);
-    expect(mockSuppressedLog).toHaveBeenCalledWith('Test mode: guest send suppressed');
-  });
-
-  test('a failed test-mode check sends nothing and leaves the row pending (not expired)', async () => {
-    mockAllowed = 'unknown';
-    expect(await sendPendingFeedback()).toBe(0);
-    expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
-    expect(updates).toEqual([]);
-  });
-
-  test('a real restaurant guest still gets the feedback request', async () => {
-    expect(await sendPendingFeedback()).toBe(1);
-    expect(mockSendWhatsAppMessage).toHaveBeenCalledTimes(1);
-  });
-});
-
-// ---------------------------------------------------------------------------
 describe('campaignService.sendCampaignBatch', () => {
   const mockSendWhatsAppMessage = jest.fn(async () => ({ success: true, messageId: 'wamid' }));
   const mockSendTemplateMessage = jest.fn(async () => ({ success: true, messageId: 'wamid' }));
