@@ -82,7 +82,8 @@ it('offers the existing refund only for a captured deposit with a remaining bala
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Refund deposit' })).not.toBeInTheDocument());
 });
 
-it.each(['manager', 'staff', 'host'])('lets a %s release a hold with charge and refund hidden', async assignedRole => {
+it('lets a manager release a hold with charge and refund hidden', async () => {
+  const assignedRole = 'manager';
   role = assignedRole;
   const captured: NoShowReservationDeposit = {
     ...held, reservation_id: 'CAPTURED', deposit_state: 'captured', deposit_outstanding_amount: 25,
@@ -96,6 +97,12 @@ it.each(['manager', 'staff', 'host'])('lets a %s release a hold with charge and 
   fireEvent.click(screen.getByRole('button', { name: 'Release' }));
   await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   expect(apiPost).toHaveBeenCalledExactlyOnceWith('/release-deposit', { reservation_id: 'HELD' });
+});
+
+it.each(['staff', 'host'])('shows a %s no release, charge or refund', assignedRole => {
+  role = assignedRole;
+  render(<NoShowReservationDeposits deposits={[held]} onDepositAction={vi.fn()} />);
+  expect(screen.queryByRole('button', { name: /charge|refund|release/i })).not.toBeInTheDocument();
 });
 
 it('hides charge on owner_required and still lets staff release the hold', async () => {

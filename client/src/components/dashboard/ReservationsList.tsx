@@ -24,6 +24,8 @@ interface ReservationsListProps {
   onCheckIn: (reservation: UpcomingReservation) => void;
   onIntervention: (reservation: UpcomingReservation) => void;
   onDepositAction?: () => void;
+  /** Owner or manager. Hides the release of a hold from anyone else; the server refuses them too. */
+  canReleaseDeposit?: boolean;
   /** Opens the deposit request flow for suggested or replacement deposits. */
   onRequestDeposit?: (reservation: UpcomingReservation) => void;
   onAdd?: () => void;
@@ -45,6 +47,7 @@ export default function ReservationsList({
   onCheckIn,
   onIntervention,
   onDepositAction,
+  canReleaseDeposit = true,
   onRequestDeposit,
   onAdd,
   onEdit,
@@ -327,6 +330,7 @@ export default function ReservationsList({
               onCheckIn={() => onCheckIn(reservation)}
               onIntervention={() => onIntervention(reservation)}
               onDepositAction={onDepositAction}
+              canReleaseDeposit={canReleaseDeposit}
               onRequestDeposit={onRequestDeposit
                 ? () => onRequestDeposit(reservation)
                 : undefined}
@@ -352,6 +356,7 @@ interface ReservationRowProps {
   onCheckIn: () => void;
   onIntervention: () => void;
   onDepositAction?: () => void;
+  canReleaseDeposit?: boolean;
   /** Phase AA: fires when host clicks the deposit-suggest chip. */
   onRequestDeposit?: () => void;
   onEdit?: () => void;
@@ -363,7 +368,7 @@ interface ReservationRowProps {
   tableMap?: Map<string, number>;
 }
 
-function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositAction, onRequestDeposit, onEdit, onCancel, onCustomerClick, avgSpendPerCover, byPartySize, language, tableMap }: ReservationRowProps) {
+function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositAction, canReleaseDeposit, onRequestDeposit, onEdit, onCancel, onCustomerClick, avgSpendPerCover, byPartySize, language, tableMap }: ReservationRowProps) {
   const { t } = useTranslation();
   const tl = (key: string, fallback?: string) => t(`dashboard.reservationsList.${key}`, { defaultValue: fallback ?? key });
   // Mobile-only bottom sheet for Edit / Cancel / Call. Desktop has its own
@@ -745,6 +750,7 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
               reservationId={reservation.reservation_id}
               depositAmount={heldDepositAmount}
               currency={reservation.deposit_currency}
+              canRelease={canReleaseDeposit}
               onActionComplete={onDepositAction || (() => {})}
             />
           )}

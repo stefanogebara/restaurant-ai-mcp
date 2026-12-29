@@ -214,20 +214,23 @@ function buildPersonaPrompt(restaurantConfig, options = {}) {
   const policyLines = [];
   const dep = restaurantConfig.deposit_config;
   if (dep && dep.enabled === true && dep.amount) {
-    const minParty = dep.min_party_size || 1;
+    // The server asks for the deposit with EVERY booking, and only the booking
+    // page can take it: check_availability and create_reservation answer with
+    // the page address there. Until 29/12/2026 this line promised a deposit
+    // "for parties of N+" that the call then never took.
     const amount = dep.amount;
     const type = dep.type === 'per_person' ? 'per person' : 'flat';
     const isPT = baseLanguage === 'pt';
     const isES = baseLanguage === 'es';
     if (isPT) {
       const t = type === 'per person' ? `R$${amount} por pessoa` : `R$${amount} fixo`;
-      policyLines.push(`- Depósito: para grupos de ${minParty}+ pedimos um depósito de ${t} no momento da reserva. É retido (não cobrado) e devolvido se você comparecer.`);
+      policyLines.push(`- Depósito: toda reserva pede um depósito de ${t}, deixado na página de reservas do restaurante. É retido (não cobrado) e devolvido se você comparecer. Você não faz a reserva nesta conversa: passe o endereço da página que a ferramenta de reserva devolve, e não diga que um link foi enviado.`);
     } else if (isES) {
       const t = type === 'per person' ? `${amount} por persona` : `${amount} fijo`;
-      policyLines.push(`- Depósito: para grupos de ${minParty}+ pedimos un depósito de ${t} al reservar. Se retiene (no se cobra) y se libera al venir.`);
+      policyLines.push(`- Depósito: toda reserva pide un depósito de ${t}, que se deja en la página de reservas del restaurante. Se retiene (no se cobra) y se libera al venir. No haces la reserva en esta conversación: da la dirección de la página que devuelve la herramienta de reserva, y no digas que se envió un enlace.`);
     } else {
       const t = type === 'per person' ? `${amount} per person` : `flat ${amount}`;
-      policyLines.push(`- Deposit: parties of ${minParty}+ require a ${t} deposit at booking time. It's held (not charged) and released when you arrive.`);
+      policyLines.push(`- Deposit: every booking needs a ${t} deposit, left on the restaurant's booking page. It's held (not charged) and released when you arrive. You do not take the booking in this conversation: give the page address that the booking tool returns, and do not say a link was sent.`);
     }
   }
   // cancellation_policy may live on restaurant_config or on

@@ -90,6 +90,8 @@ process.env.BOOKING_HMAC_SECRET = 'test-booking-secret';
 const handler = require('../create-deposit-intent');
 
 // --- Helpers ---
+const daysAhead = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const IN_WINDOW = daysAhead(2);
 function makeRes() {
   return {
     statusCode: 200,
@@ -110,7 +112,7 @@ function makeReq(body) {
       restaurant_id: 'rest-1',
       party_size: 2,
       booking_token: 'tok',
-      date: '2027-01-10', time: '19:00',
+      date: IN_WINDOW, time: '19:00',
       customer_name: 'Test Guest', customer_phone: '+15550101100', customer_email: 'guest@example.test',
       ...body,
     },
@@ -137,6 +139,25 @@ beforeEach(() => {
   // .then() callback is a noop.
   mockQuoteInsert.mockResolvedValue({ error: null });
   mockAnalyticsInsert.mockResolvedValue({ error: null });
+});
+
+describe('booking window at a deposit restaurant', () => {
+  test('a date the hold cannot reach gets no quote and no Stripe hold', async () => {
+    const res = makeRes();
+    await handler(makeReq({ date: daysAhead(12) }), res);
+    expect(res.statusCode).toBe(409);
+    expect(res.body).toMatchObject({ success: false, code: 'too_far' });
+    expect(res.body.error).toMatch(/up to \d+ days in advance/);
+    expect(mockPaymentIntentCreate).not.toHaveBeenCalled();
+    expect(mockQuoteInsert).not.toHaveBeenCalled();
+  });
+
+  test('a date inside the window is quoted as before', async () => {
+    const res = makeRes();
+    await handler(makeReq({ date: daysAhead(3) }), res);
+    expect(res.statusCode).toBe(200);
+    expect(mockPaymentIntentCreate).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('Connect routing — no connected account', () => {
@@ -339,7 +360,7 @@ test('persists the exact quote before responding and keeps receipt email', async
   expect(payment.receipt_email).toBe('guest@example.test');
   expect(payment.metadata.quote_id).toBe(res.body.quote_id);
   expect(mockQuoteInsert).toHaveBeenCalledWith(expect.objectContaining({
-    id: res.body.quote_id, booking_date: '2027-01-10', booking_time: '19:00',
+    id: res.body.quote_id, booking_date: IN_WINDOW, booking_time: '19:00',
     restaurant_id: 'rest-1', amount_minor: 5000, intent_id: 'pi_test_123',
   }));
 });

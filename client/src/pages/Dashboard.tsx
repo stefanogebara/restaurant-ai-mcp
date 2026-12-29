@@ -12,6 +12,7 @@
  * Sidebar (DashboardLayout) is completely unchanged.
  */
 
+import { useAuth } from '../contexts/AuthContext';
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -67,6 +68,7 @@ function maybeTrackFirstReservation() {
 export default function Dashboard() {
   const { t, i18n } = useTranslation();
   useDocumentTitle(t('pageTitles.dashboard'));
+  const { role } = useAuth();
   const navigate = useNavigate();
 
   // Launch checklist: show after first subscription
@@ -468,6 +470,7 @@ export default function Dashboard() {
               onEdit={(r) => setEditReservation(r)}
               onCancel={(r) => setCancelReservation(r)}
               onRequestDeposit={(r) => setDepositRequestReservation(r)}
+              canReleaseDeposit={role === 'owner' || role === 'manager'}
               onDepositAction={() => { void refetch(); }}
               onCustomerClick={(r) => setSelectedCustomer(r)}
               avgSpendPerCover={avgSpendPerCover}

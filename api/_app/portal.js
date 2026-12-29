@@ -12,6 +12,7 @@
 
 const crypto = require('crypto');
 const { supabaseAdmin, bookGuestReservation } = require('./_lib/supabase');
+const { pageAdvanceDays, beyondDepositWindow, tooFarMessage } = require('./_lib/deposit-rules');
 const { checkGuestSlots } = require('./_lib/guest-slots');
 const { generateSecureReservationId } = require('./_lib/secure-id');
 const { checkAndApplyRateLimit, peekFailureCount, bumpFailureCount } = require('./_lib/rate-limit');
@@ -232,7 +233,8 @@ async function handleGetRestaurant(req, res) {
       business_hours: businessHours,
       max_party_size: reservationSettings.max_party_size || 12,
       min_party_size: reservationSettings.min_party_size || 1,
-      advance_booking_days: reservationSettings.advance_booking_days || 30,
+      // Shorter where a deposit is on: a card hold does not last 30 days.
+      advance_booking_days: pageAdvanceDays(data),
       average_dining_duration: data.average_dining_duration_minutes || 90,
       cancellation_policy: reservationSettings.cancellation_policy || null,
       deposit_config: data.deposit_config || { enabled: false },
@@ -368,7 +370,7 @@ async function handleGetAvailability(req, res) {
   const { data: restaurant, error: restError } = await supabaseAdmin
     .schema('restaurant')
     .from('restaurant_config')
-    .select('id, restaurant_name, reservation_settings')
+    .select('id, restaurant_name, reservation_settings, deposit_config, timezone')
     .eq('id', restaurant_id)
     .eq('is_active', true)
     .single();
@@ -378,6 +380,12 @@ async function handleGetAvailability(req, res) {
       success: false,
       message: 'Restaurant not found'
     });
+  }
+
+  // A date the hold cannot reach has no times here: a quote for it is refused
+  // too (create-deposit-intent), so offering it would only fail at the last step.
+  if (beyondDepositWindow(restaurant, date)) {
+    return res.status(200).json({ success: true, available: false, message: tooFarMessage(restaurant), slots: [] });
   }
 
   const starts = [];

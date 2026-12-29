@@ -14,15 +14,18 @@ interface DepositActionsProps {
   currency?: string | null;
   noShow?: boolean;
   canCharge?: boolean;
+  /** Owner or manager. The server refuses anyone else. */
+  canRelease?: boolean;
   onActionComplete: (result: DepositActionResult) => void;
 }
 
-export default function DepositActions({ reservationId, depositAmount, currency, noShow, canCharge, onActionComplete }: DepositActionsProps) {
+export default function DepositActions({ reservationId, depositAmount, currency, noShow, canCharge, canRelease = true, onActionComplete }: DepositActionsProps) {
   const { t, i18n } = useTranslation();
   const [action, setAction] = useState<DepositAction | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [settled, setSettled] = useState(false);
   const [chargeForbidden, setChargeForbidden] = useState(false);
+  const [releaseForbidden, setReleaseForbidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const amount = new Intl.NumberFormat(i18n.language, currency
@@ -31,9 +34,10 @@ export default function DepositActions({ reservationId, depositAmount, currency,
   const chargeLabel = t('dashboard.deposit.chargeAmount', { amount });
   const disabled = action !== null || settled;
   const showCharge = noShow && canCharge && !chargeForbidden;
+  const showRelease = canRelease && !releaseForbidden;
 
   const submit = async (next: DepositAction) => {
-    if (disabled || (next === 'capture' && !showCharge)) return;
+    if (disabled || (next === 'capture' && !showCharge) || (next === 'release' && !showRelease)) return;
     setAction(next);
     setError(null);
     try {
@@ -49,6 +53,9 @@ export default function DepositActions({ reservationId, depositAmount, currency,
       } else if (next === 'capture' && code === 'owner_required') {
         setChargeForbidden(true);
         setError(t('dashboard.deposit.ownerRequired'));
+      } else if (next === 'release' && code === 'manager_required') {
+        setReleaseForbidden(true);
+        setError(t('dashboard.deposit.managerRequired'));
       } else {
         setError(t(next === 'capture' ? 'dashboard.deposit.captureFailed' : 'dashboard.deposit.releaseFailed'));
       }
@@ -61,15 +68,17 @@ export default function DepositActions({ reservationId, depositAmount, currency,
   return (
     <div className="flex flex-wrap items-center gap-2">
       {error && <span role="alert" className="text-xs text-red-700">{error}</span>}
-      <button
-        type="button"
-        onClick={() => void submit('release')}
-        disabled={disabled}
-        className="rounded-full border border-border-gray px-3 py-2 text-xs font-medium text-deep-charcoal hover:bg-soft-gray disabled:opacity-50"
-        title={noShow ? undefined : t('dashboard.deposit.releaseTitle')}
-      >
-        {action === 'release' ? t('common.loading') : t('dashboard.deposit.release')}
-      </button>
+      {showRelease && (
+        <button
+          type="button"
+          onClick={() => void submit('release')}
+          disabled={disabled}
+          className="rounded-full border border-border-gray px-3 py-2 text-xs font-medium text-deep-charcoal hover:bg-soft-gray disabled:opacity-50"
+          title={noShow ? undefined : t('dashboard.deposit.releaseTitle')}
+        >
+          {action === 'release' ? t('common.loading') : t('dashboard.deposit.release')}
+        </button>
+      )}
       {showCharge && (
         <button
           type="button"

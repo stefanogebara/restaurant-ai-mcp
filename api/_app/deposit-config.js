@@ -38,6 +38,10 @@ module.exports = async (req, res) => {
       return await handleGet(restaurantId, res);
     }
     if (req.method === 'PATCH') {
+      // The deposit is the restaurant's money policy: same rule as charging one.
+      if (req.user.role !== 'owner') {
+        return res.status(403).json({ success: false, code: 'owner_required', error: 'Only the restaurant owner can change the deposit.' });
+      }
       return await handlePatch(restaurantId, req, res);
     }
     return res.status(405).json({ success: false, error: 'Method not allowed' });

@@ -276,6 +276,23 @@ describe('Portal: restaurant action', () => {
     expect(res.status).not.toHaveBeenCalledWith(400);
   });
 
+  test('a deposit restaurant offers only the days a card hold lasts', async () => {
+    const row = {
+      id: 'rest-1', restaurant_name: 'Test', restaurant_type: 'Italian', city: 'X', country: 'BR',
+      phone: '+55', email: 't@t.com', website: '', slug: 'test-restaurant', business_hours: {},
+      reservation_settings: { advance_booking_days: 30 }, average_dining_duration_minutes: 90,
+    };
+    mockSingle.mockResolvedValueOnce({ data: { ...row, deposit_config: { enabled: true, type: 'flat', amount: 20 } }, error: null });
+    let { req, res } = createMockReqRes({ query: { action: 'restaurant', slug: 'test-restaurant' } });
+    await handler(req, res);
+    expect(res.json.mock.calls[0][0].data.advance_booking_days).toBe(5);
+
+    mockSingle.mockResolvedValueOnce({ data: { ...row, deposit_config: { enabled: false } }, error: null });
+    ({ req, res } = createMockReqRes({ query: { action: 'restaurant', slug: 'test-restaurant' } }));
+    await handler(req, res);
+    expect(res.json.mock.calls[0][0].data.advance_booking_days).toBe(30);
+  });
+
   test('returns restaurant data for valid slug', async () => {
     mockSingle.mockResolvedValueOnce({
       data: {
@@ -530,6 +547,21 @@ describe('Portal: availability from the booking rule', () => {
     return { status: res.status.mock.calls[0][0], body: res.json.mock.calls[0][0] };
   }
   const answerAt = byTime => start => byTime[start.slice(11)] || { status: 'outside_hours' };
+
+  test('a deposit restaurant lists no times past the days a card hold lasts', async () => {
+    mockSingle.mockResolvedValueOnce({
+      data: { ...RESTAURANT, timezone: 'UTC', reservation_settings: { advance_booking_days: 400 }, deposit_config: { enabled: true, type: 'flat', amount: 20 } },
+      error: null,
+    });
+    const far = new Date(Date.now() + 12 * 86400000).toISOString().slice(0, 10);
+    const { req, res } = createMockReqRes({ query: { action: 'availability', restaurant_id: 'r1', date: far, party_size: '2' } });
+    await handler(req, res);
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json.mock.calls[0][0]).toMatchObject({
+      success: true, available: false, slots: [], message: 'Reservations can only be made up to 5 days in advance.',
+    });
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
 
   test('asks the rule for every half hour of the date, with the party as a number', async () => {
     await list({ party_size: '4' });
