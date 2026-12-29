@@ -12,7 +12,6 @@ const { logCustomerShowedUp } = require('../../_ml/data-logger');
 const { validateServiceRecord, sanitizeInput } = require('../../_lib/validation');
 const { DEFAULT_DINING_DURATION_MINUTES } = require('../../_lib/constants');
 const { createSecureLogger } = require('../../_lib/secure-logger');
-const { scheduleFeedback } = require('../feedbackService');
 const { settleChangedDepositForReservation } = require('../../_lib/deposit-change-release');
 
 const logger = createSecureLogger('HostDashboard');
@@ -293,20 +292,10 @@ async function handleCompleteService(req, res) {
     await logCustomerShowedUp(reservationId, seatedAt, departedAt);
   }
 
-  // Schedule post-visit feedback. Awaited so Vercel doesn't kill the
-  // Lambda before the schedule row lands — without this, every
-  // complete-service that ran fast enough to return before scheduleFeedback
-  // resolved silently dropped its post-visit survey.
-  const guestName = updateResult.service_record.guest_name;
-  const guestPhone = updateResult.service_record.customer_phone;
-  if (guestPhone) {
-    await Promise.race([
-      scheduleFeedback(restaurantId, reservationId, guestPhone, guestName).catch(err => {
-        logger.error('Failed to schedule feedback', { error: err.message });
-      }),
-      new Promise(resolve => setTimeout(resolve, 5000)),
-    ]);
-  }
+  // No feedback request is scheduled here. This step never ran: it read fields
+  // that updateServiceRecord does not return (audit of 2026-12-28, F5). The
+  // send-surveys cron reads completed services itself and sends the post-visit
+  // message, so a second request from here would reach the guest twice.
 
   const tableIdsRaw = updateResult.service_record.table_ids;
 
