@@ -1,6 +1,9 @@
 'use strict';
 // A1 — the booking page repeats the same booking after a lost response.
-// Status on 28/12/2026: still open (needs a request key and a migration).
+// Status on 29/12/2026: holds. The page sends one key per submission
+// (request_key) and the rule returns the first booking on a repeat.
+//   A1d  the same key with another time -> a second booking (the key is not a lock)
+//   A1e  no key at all (an older page)  -> books as before, no replay
 // Property P4 (repetition): one guest, one explicit booking, repeated because
 // the answer never arrived, must leave ONE confirmed reservation.
 // Fixture: São Paulo, open 18:00-23:00 every day, two tables of 4 (8 seats),
@@ -18,7 +21,8 @@ const DAY = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
 const hours = Object.fromEntries(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
   .map(d => [d, { is_open: true, open_time: '18:00', close_time: '23:00' }]));
 const body = { restaurant_id: h.R, customer_name: 'Lia Repete', customer_phone: '+5511955550101', party_size: 4, date: DAY, time: '20:00' };
-const reserve = () => h.call(portal, { method: 'POST', query: { action: 'reserve' }, body: { ...body } });
+const KEY = '3f2b8c1e-6a4d-4e2b-9c7a-1d5e8f0a2b4c';
+const reserve = (extra = { request_key: KEY }) => h.call(portal, { method: 'POST', query: { action: 'reserve' }, body: { ...body, ...extra } });
 const rows = async () => (await h.pool.query(
   `select count(*)::int n, coalesce(sum(party_size),0)::int seats, count(distinct reservation_id)::int codes
      from public.reservations where restaurant_id=$1 and customer_phone=$2 and status='confirmed'`, [h.R, body.customer_phone])).rows[0];
@@ -36,6 +40,13 @@ const rows = async () => (await h.pool.query(
   const r3 = await reserve(); const after3 = await rows();
   out.push({ case: 'A1b third identical request', expected: 'not "full" because of its own copies', http: String(r3.statusCode),
     observed: `${after3.n} rows; answer: ${r3.body?.code || r3.body?.message || 'ok'}`, holds: r3.statusCode < 400 && after3.n === 1 });
+
+  const r4 = await reserve({ request_key: KEY, time: '18:00', party_size: 2 }); const after4 = await rows();
+  out.push({ case: 'A1d same key, another time', expected: '201 and a 2nd row', http: String(r4.statusCode),
+    observed: `${after4.n} rows, ${after4.seats} seats`, holds: r4.statusCode === 201 && after4.n === 2 });
+  const r5 = await reserve({ request_key: undefined, time: '19:00', party_size: 1 }); const r6 = await reserve({ request_key: undefined, time: '19:00', party_size: 1 }); const after5 = await rows();
+  out.push({ case: 'A1e control: no key, sent twice', expected: 'duplicates (4 rows): shows the key is what stops it', http: `${r5.statusCode}, ${r6.statusCode}`,
+    observed: `${after5.n} rows`, holds: after5.n === 4 });
 
   // Negative control: the SQL rule with a retry key (the voice channel's shape).
   await h.pool.query(`delete from public.reservations where restaurant_id=$1`, [h.R]);

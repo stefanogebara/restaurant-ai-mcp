@@ -764,6 +764,68 @@ describe('Portal: reserve - locked booking function', () => {
     expect(mockInsert).not.toHaveBeenCalled();
   });
 
+  // Auditoria de 28/12/2026, F3: a página repetia o pedido quando a resposta se
+  // perdia e nasciam duas reservas. Agora ela manda uma chave por envio.
+  describe('retry key from the page', () => {
+    const KEY = '3f2b8c1e-6a4d-4e2b-9c7a-1d5e8f0a2b4c';
+    const created = { success: true, status: 'created',
+      data: { id: 'db-1', reservation_id: 'RES-LOCK-1', customer_name: 'Lock User', party_size: 4,
+        date: '2027-04-01', time: '19:00', reservation_status: 'confirmed' } };
+    async function send(body) {
+      setupPreChecksPass();
+      const { req, res } = createMockReqRes({ method: 'POST', body });
+      await handler(req, res);
+      return res;
+    }
+
+    test('the same key and details give the same database key; other details give another', async () => {
+      mockBookGuestReservation.mockResolvedValue(created);
+      await send({ ...BODY, request_key: KEY });
+      await send({ ...BODY, request_key: KEY, customer_phone: '+55 (11) 97777-7777' });
+      await send({ ...BODY, request_key: KEY, time: '20:00' });
+      const keys = mockBookGuestReservation.mock.calls.slice(-3).map(c => c[2].requestKey);
+      mockBookGuestReservation.mockReset();
+
+      expect(keys[0]).toMatch(/^page:v1:[0-9a-f]{64}$/);
+      expect(keys[1]).toBe(keys[0]);
+      expect(keys[2]).toMatch(/^page:v1:[0-9a-f]{64}$/);
+      expect(keys[2]).not.toBe(keys[0]);
+      expect(keys[0]).not.toContain(KEY);
+    });
+
+    test('a request without a key books as before, with no key', async () => {
+      mockBookGuestReservation.mockResolvedValueOnce(created);
+      const res = await send(BODY);
+      expect(res.status).toHaveBeenCalledWith(201);
+      expect(mockBookGuestReservation.mock.calls.at(-1)[2].requestKey).toBeUndefined();
+    });
+
+    test.each(['abc', 42, 'page:v1:' + 'a'.repeat(64), ''])('a malformed key (%p) is refused before booking', async (bad) => {
+      mockBookGuestReservation.mockClear();
+      const res = await send({ ...BODY, request_key: bad });
+      mockSingle.mockReset();
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(mockBookGuestReservation).not.toHaveBeenCalled();
+    });
+
+    test('a repeated request answers 200 with the first booking and sends nothing again', async () => {
+      mockBookGuestReservation.mockResolvedValueOnce({ success: false, status: 'existing',
+        data: { ...created.data, status: 'existing' } });
+      const res = await send({ ...BODY, request_key: KEY });
+      expect(res.status).toHaveBeenCalledWith(200);
+      const body = res.json.mock.calls[0][0];
+      expect(body.success).toBe(true);
+      expect(body.reservation).toEqual(expect.objectContaining({ id: 'RES-LOCK-1', status: 'confirmed', party_size: 4 }));
+    });
+
+    test('a repeat of a booking the guest already cancelled is refused with a clear code', async () => {
+      mockBookGuestReservation.mockResolvedValueOnce({ success: false, status: 'cancelled_intent', data: { status: 'cancelled_intent' } });
+      const res = await send({ ...BODY, request_key: KEY });
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json.mock.calls[0][0]).toEqual(expect.objectContaining({ success: false, code: 'booking_cancelled' }));
+    });
+  });
+
   test('a booking that lost the race for the last seats gets 409 with the seats left', async () => {
     setupPreChecksPass();
     mockBookGuestReservation.mockResolvedValueOnce({ success: false, status: 'unavailable', data: { status: 'unavailable', seats_available: 2 } });
