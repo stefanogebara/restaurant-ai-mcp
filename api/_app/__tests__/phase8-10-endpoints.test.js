@@ -247,7 +247,7 @@ describe('deposit-config', () => {
     jest.resetModules();
 
     mockVerifyAuth = jest.fn().mockResolvedValue({
-      user: { restaurant_id: 'rest-1' },
+      user: { restaurant_id: 'rest-1', role: 'owner' },
     });
 
     const schemaChain = { from: jest.fn() };
@@ -289,6 +289,27 @@ describe('deposit-config', () => {
     chain.update.mockReturnValue(updateChain);
     return chain;
   }
+
+  it.each(['manager', 'host', 'staff'])('PATCH is refused for a %s: only the owner sets the deposit', async (role) => {
+    mockVerifyAuth.mockResolvedValue({ user: { restaurant_id: 'rest-1', role } });
+    const chain = makeChain({ deposit_config: { enabled: false } });
+    mockSupabaseAdmin._schemaChain.from.mockReturnValue(chain);
+
+    const req = { method: 'PATCH', headers: { authorization: 'Bearer tok' }, body: { enabled: true, type: 'flat', amount: 50 } };
+    const res = mockRes();
+    await handler(req, res);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json.mock.calls[0][0].code).toBe('owner_required');
+    expect(chain.update).not.toHaveBeenCalled();
+  });
+
+  it('GET still answers a host, who needs to read the deposit', async () => {
+    mockVerifyAuth.mockResolvedValue({ user: { restaurant_id: 'rest-1', role: 'host' } });
+    mockSupabaseAdmin._schemaChain.from.mockReturnValue(makeChain({ deposit_config: { enabled: true, type: 'flat', amount: 20 } }));
+    const res = mockRes();
+    await handler({ method: 'GET', headers: { authorization: 'Bearer tok' } }, res);
+    expect(res.status).toHaveBeenCalledWith(200);
+  });
 
   it('GET returns deposit_config', async () => {
     const depositConfig = { enabled: true, type: 'flat', amount: 20 };
@@ -688,7 +709,7 @@ describe('release-deposit', () => {
     process.env.STRIPE_SECRET_KEY = 'sk_test_dummy';
 
     mockVerifyAuth = jest.fn().mockResolvedValue({
-      user: { restaurant_id: 'rest-1' },
+      user: { restaurant_id: 'rest-1', role: 'manager' },
     });
     mockStripePaymentIntentsCancel = jest.fn().mockResolvedValue({
       id: 'pi_test123',
@@ -748,6 +769,22 @@ describe('release-deposit', () => {
     expect(body.success).toBe(true);
     expect(body.message).toContain('released');
     expect(body.payment_intent_id).toBe('pi_test123');
+  });
+
+  it.each(['host', 'staff'])('refuses a %s: only the owner or a manager releases a hold by hand', async (role) => {
+    mockVerifyAuth.mockResolvedValue({ user: { restaurant_id: 'rest-1', role } });
+    const res = mockRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer tok' }, body: { reservation_id: 'res-1' } }, res);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json.mock.calls[0][0].code).toBe('manager_required');
+    expect(mockStripePaymentIntentsCancel).not.toHaveBeenCalled();
+  });
+
+  it('lets the owner release a hold', async () => {
+    mockVerifyAuth.mockResolvedValue({ user: { restaurant_id: 'rest-1', role: 'owner' } });
+    const res = mockRes();
+    await handler({ method: 'POST', headers: { authorization: 'Bearer tok' }, body: { reservation_id: 'res-1' } }, res);
+    expect(res.status).toHaveBeenCalledWith(200);
   });
 
   it('returns 401 when auth fails', async () => {

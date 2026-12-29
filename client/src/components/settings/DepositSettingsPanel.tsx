@@ -3,11 +3,14 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useDepositConfig, useUpdateDepositConfig } from '../../hooks/useDepositConfig';
 import { getCurrencySymbol } from '../../utils/currency';
+import { useAuth } from '../../contexts/AuthContext';
 
 export default function DepositSettingsPanel() {
   const { t } = useTranslation();
   const { data: config, isLoading } = useDepositConfig();
   const updateConfig = useUpdateDepositConfig();
+  // The server refuses anyone else; here it only keeps the controls honest.
+  const readOnly = useAuth().role !== 'owner';
 
   const [enabled, setEnabled] = useState(false);
   const [type, setType] = useState<'flat' | 'per_person'>('flat');
@@ -55,6 +58,7 @@ export default function DepositSettingsPanel() {
             type="checkbox"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
+            disabled={readOnly}
             className="sr-only peer"
           />
           <div className="w-10 h-6 bg-border-gray rounded-full peer-checked:bg-burgundy transition-colors" />
@@ -77,6 +81,7 @@ export default function DepositSettingsPanel() {
                 <button
                   key={dt}
                   type="button"
+                  disabled={readOnly}
                   onClick={() => setType(dt)}
                   className={`px-4 py-2 rounded-lg text-sm font-medium border transition-colors ${
                     type === dt
@@ -101,6 +106,7 @@ export default function DepositSettingsPanel() {
                 type="number"
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
+                disabled={readOnly}
                 min="1"
                 max="500"
                 step="1"
@@ -118,16 +124,20 @@ export default function DepositSettingsPanel() {
 
       {/* Save button */}
       <div className="mt-6 pt-4 border-t border-soft-gray">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={updateConfig.isPending}
-          className="px-5 py-2.5 bg-burgundy hover:bg-burgundy-dark disabled:bg-border-gray text-white font-semibold text-sm rounded-lg transition-colors"
-        >
-          {updateConfig.isPending ? t('common.loading') : t('settings.saveDepositSettings')}
-        </button>
+        {readOnly ? (
+          <p className="text-xs text-warm-stone">{t('settings.depositOwnerOnly')}</p>
+        ) : (
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={updateConfig.isPending}
+            className="px-5 py-2.5 bg-burgundy hover:bg-burgundy-dark disabled:bg-border-gray text-white font-semibold text-sm rounded-lg transition-colors"
+          >
+            {updateConfig.isPending ? t('common.loading') : t('settings.saveDepositSettings')}
+          </button>
+        )}
         {updateConfig.isSuccess && (
-          <span className="ml-3 text-xs text-rose-600 font-medium">{t('common.saved')}</span>
+          <span className="ml-3 text-xs text-emerald-700 font-medium">{t('common.saved')}</span>
         )}
         {updateConfig.isError && (
           <span className="ml-3 text-xs text-red-600 font-medium">

@@ -32,6 +32,7 @@ export default function NoShowReservationDeposits({ deposits, onDepositAction }:
               deposit={deposit}
               dateLabel={dateFormat.format(parseLocalDate(deposit.date))}
               canManageCharges={role === 'owner'}
+              canRelease={role === 'owner' || role === 'manager'}
               onDepositAction={onDepositAction}
             />
           ))}
@@ -43,10 +44,11 @@ export default function NoShowReservationDeposits({ deposits, onDepositAction }:
   );
 }
 
-function NoShowDepositRow({ deposit, dateLabel, canManageCharges, onDepositAction }: {
+function NoShowDepositRow({ deposit, dateLabel, canManageCharges, canRelease, onDepositAction }: {
   deposit: NoShowReservationDeposit;
   dateLabel: string;
   canManageCharges: boolean;
+  canRelease: boolean;
   onDepositAction: () => void;
 }) {
   const [settledHold, setSettledHold] = useState<'captured' | 'released' | 'expired' | null>(null);
@@ -77,6 +79,7 @@ function NoShowDepositRow({ deposit, dateLabel, canManageCharges, onDepositActio
             currency={deposit.deposit_currency}
             noShow
             canCharge={canManageCharges}
+            canRelease={canRelease}
             onActionComplete={result => {
               setSettledHold(result);
               onDepositAction();

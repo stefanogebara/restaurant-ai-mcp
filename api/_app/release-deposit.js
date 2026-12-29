@@ -22,6 +22,11 @@ module.exports = async (req, res) => {
   if (authResult.error) {
     return res.status(authResult.status || 401).json({ success: false, error: authResult.error });
   }
+  // Releasing by hand gives up the right to charge a no-show. The automatic
+  // release on arrival is a database trigger and does not pass through here.
+  if (!['owner', 'manager'].includes(authResult.user.role)) {
+    return res.status(403).json({ success: false, code: 'manager_required', error: 'Only the owner or a manager can release a deposit.' });
+  }
   req.user = authResult.user;
 
   const { reservation_id } = req.body || {};
