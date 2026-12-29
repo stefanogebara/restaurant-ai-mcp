@@ -3,16 +3,17 @@
 // Properties:
 //   S1 one table, one active party: a second walk-in on an occupied table is refused.
 //   S2 repetition: a repeated "complete service" changes nothing more.
-//   S3 completing a service with a guest phone schedules ONE feedback request.
+//   S3 completing a service schedules NO feedback request (send-surveys owns the post-visit message).
 // Fixture: one restaurant, tables 1 and 2 (4 seats each), both available.
 // Oracle: rows read directly from service_records, tables, guest_feedback.
 // Status on 28/12/2026: S2 and K3 hold after the completion fix. S1 and S1c hold
-// after seat_walk_in. S3 (keep-or-remove decision) is still open.
+// after seat_walk_in. S3 was closed by removing the step: the send-surveys cron
+// already sends the post-visit message, so S3 now expects 0 feedback rows.
 //   S1c two walk-ins for table 2 sent at the same moment -> exactly one accepted, 1 active record
 // Expected if the properties hold (written before running):
 //   S1  seat A at table 1, seat B at table 1 -> B refused; 1 active record on table 1
 //   S2  complete A; seat C at table 1; complete A again -> table 1 still 'occupied'
-//   S3  complete A (phone present)            -> 1 guest_feedback row
+//   S3  complete A (phone present)            -> 0 guest_feedback rows
 // Controls (show each check can see both outcomes):
 //   K1  table 1 reads 'occupied' right after C is seated (before the replay)
 //   K2  scheduleFeedback called directly with A's phone -> 1 row (the fixture records feedback)
@@ -55,7 +56,7 @@ const q = (sql, p) => h.pool.query(sql, p).then(r => r.rows);
 
   const c1 = await as(party.handleCompleteService, { service_record_id: aId });
   const fb = (await q(`select count(*)::int n from public.guest_feedback where restaurant_id=$1`, [h.R]))[0].n;
-  out.push({ case: 'S3 feedback after completion', expected: '1 feedback row', http: String(c1.statusCode), observed: `${fb} rows`, holds: fb === 1 });
+  out.push({ case: 'S3 no feedback row from completion', expected: '0 feedback rows', http: String(c1.statusCode), observed: `${fb} rows`, holds: fb === 0 });
 
   const c = await seat('Caio Salao', '+5511955550203');
   const k1 = await table1();
