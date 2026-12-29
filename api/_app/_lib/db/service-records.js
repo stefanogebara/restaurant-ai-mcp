@@ -111,17 +111,36 @@ const updateServiceRecord = async (restaurantId, serviceId, fields) => {
 
   logger.info(`[updateServiceRecord] Updating service ${serviceId} with:`, updates);
 
-  const { data, error } = await supabase
+  // Concluir é uma transição: só sai de 'active'. Sem esta condição, uma
+  // conclusão repetida (duplo toque, resposta perdida) regravava o registro e
+  // o painel liberava as mesas de novo, com outro grupo já sentado nelas.
+  const completing = fields.status === 'completed';
+  let query = supabase
     .from('service_records')
     .update(updates)
     .eq('restaurant_id', restaurantId)
-    .eq('service_id', serviceId)
-    .select()
-    .single();
+    .eq('service_id', serviceId);
+  if (completing) query = query.eq('status', 'active');
+  const { data, error } = await query.select().maybeSingle();
 
   if (error) {
     logger.error(`[updateServiceRecord] Error updating service ${serviceId}:`, error);
     return handleSupabaseResponse(null, error, 'UPDATE service record');
+  }
+
+  if (!data) {
+    // Nada foi gravado. Quem chama precisa saber por quê, para responder à
+    // repetição sem tocar em mesa nenhuma.
+    const { data: current } = await supabase
+      .from('service_records')
+      .select('status')
+      .eq('restaurant_id', restaurantId)
+      .eq('service_id', serviceId)
+      .maybeSingle();
+    let code = 'not_found';
+    if (current) code = current.status === 'completed' ? 'already_completed' : 'not_active';
+    logger.info(`[updateServiceRecord] Nothing updated for ${serviceId}: ${code}`);
+    return { success: false, error: true, code, message: 'Service record was not updated' };
   }
 
   logger.info(`[updateServiceRecord] Success for ${serviceId}:`, data);

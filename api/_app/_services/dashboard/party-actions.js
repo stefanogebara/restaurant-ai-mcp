@@ -98,7 +98,9 @@ async function handleCheckWalkIn(req, res) {
     });
   }
 
-  let availableTables = tablesResult.tables.filter(t => t.status === 'available');
+  // getAllTables devolve o estado como o painel o mostra ('Available'). A
+  // comparação exata com 'available' nunca casava com os dados de verdade.
+  let availableTables = tablesResult.tables.filter(t => String(t.status || '').toLowerCase() === 'available');
 
   if (preferred_location) {
     const preferredTables = availableTables.filter(t =>
@@ -339,6 +341,19 @@ async function handleCompleteService(req, res) {
   const updateResult = await updateServiceRecord(restaurantId, service_record_id, recordUpdates);
 
   if (!updateResult.success) {
+    // Repetição de uma conclusão já feita: responde o mesmo "ok" e para aqui.
+    // As mesas foram liberadas da primeira vez, e podem já ter outro grupo.
+    if (updateResult.code === 'already_completed') {
+      return res.status(200).json({
+        success: true,
+        already_completed: true,
+        message: 'Service was already completed',
+        tables_freed: []
+      });
+    }
+    if (updateResult.code === 'not_found') {
+      return res.status(404).json({ success: false, error: 'Service record not found' });
+    }
     return res.status(500).json({
       success: false,
       error: 'Failed to complete service'

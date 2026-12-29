@@ -407,6 +407,31 @@ describe('POST complete-service action', () => {
     );
   });
 
+  // Auditoria de 28/12/2026, F1: a segunda conclusão liberava a mesa de novo,
+  // com outro grupo já sentado nela.
+  test('a repeated completion answers 200 and frees no table', async () => {
+    mockUpdateServiceRecord.mockResolvedValueOnce({ success: false, error: true, code: 'already_completed' });
+    mockUpdateTable.mockClear();
+    const { req, res } = mockReqRes({ action: 'complete-service', body: { service_record_id: 'SRV-001' } });
+
+    await dashboardHandler(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true, already_completed: true, tables_freed: [] }));
+    expect(mockUpdateTable).not.toHaveBeenCalled();
+  });
+
+  test('an unknown service answers 404 and frees no table', async () => {
+    mockUpdateServiceRecord.mockResolvedValueOnce({ success: false, error: true, code: 'not_found' });
+    mockUpdateTable.mockClear();
+    const { req, res } = mockReqRes({ action: 'complete-service', body: { service_record_id: 'SRV-NOPE' } });
+
+    await dashboardHandler(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(mockUpdateTable).not.toHaveBeenCalled();
+  });
+
   test('rejects without service_record_id', async () => {
     const { req, res } = mockReqRes({
       action: 'complete-service',
@@ -561,6 +586,22 @@ describe('POST check-walk-in action', () => {
     expect(data.success).toBe(true);
     expect(data.can_accommodate).toBe(true);
     expect(data.recommendation).toBeDefined();
+  });
+
+  // Auditoria de 28/12/2026, F4: getAllTables devolve o estado como o painel
+  // o mostra ('Available'), e a busca comparava com 'available'. Com os dados
+  // de verdade ela nunca achava mesa, e a fila de espera não sentava ninguém.
+  test('offers a free table when the status arrives as the database layer sends it', async () => {
+    const free = { id: 't1', table_number: 1, capacity: 4, location: 'Main', status: 'Available' };
+    const busy = { id: 't2', table_number: 2, capacity: 2, location: 'Patio', status: 'Occupied' };
+    mockGetAllTables.mockResolvedValueOnce({ success: true, tables: [free, busy] });
+    mockFindBestTableCombination.mockClear();
+    const { req, res } = mockReqRes({ action: 'check-walk-in', body: { party_size: 2 } });
+
+    await dashboardHandler(req, res);
+
+    expect(mockFindBestTableCombination).toHaveBeenCalledWith([free], 2);
+    expect(res.json.mock.calls[0][0].can_accommodate).toBe(true);
   });
 
   test('returns can_accommodate=false when no tables match', async () => {
