@@ -17,7 +17,6 @@ const logger = createSecureLogger('CronHealth');
 const CRON_JOBS = [
   { name: 'check-late-reservations', intervalMinutes: 15 },     // */15
   { name: 'send-campaigns', intervalMinutes: 15 },              // */15
-  { name: 'send-feedback', intervalMinutes: 30 },               // hourly (top of hour → 60, but 30min tolerance)
   { name: 'send-surveys', intervalMinutes: 60 },                // hourly (:30)
   { name: 'send-reminders', intervalMinutes: 1440 },            // daily
   { name: 'update-churn-scores', intervalMinutes: 1440 },       // daily

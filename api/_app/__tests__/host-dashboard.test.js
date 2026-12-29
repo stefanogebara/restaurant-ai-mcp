@@ -394,20 +394,10 @@ describe('POST complete-service action', () => {
   // Auditoria de 28/12/2026, F5: o passo de feedback da conclusão nunca rodou,
   // e a pesquisa pós-visita já sai pelo cron send-surveys. Se a conclusão
   // voltar a agendar feedback, o cliente recebe duas mensagens.
-  test('completion schedules no feedback request, even when the record carries a phone', async () => {
+  test('nothing can schedule a feedback request: the scheduler and its sender are gone', () => {
     const feedback = require('../_services/feedbackService');
-    const spy = jest.spyOn(feedback, 'scheduleFeedback').mockResolvedValue(null);
-    mockUpdateServiceRecord.mockResolvedValueOnce({
-      success: true,
-      service_record: { service_id: 'SRV-001', table_ids: ['1'], status: 'completed', customer_phone: '+12025550123', customer_name: 'Alice' },
-    });
-    const { req, res } = mockReqRes({ action: 'complete-service', body: { service_record_id: 'SRV-001' } });
-
-    await dashboardHandler(req, res);
-
-    expect(res.status).toHaveBeenCalledWith(200);
-    expect(spy).not.toHaveBeenCalled();
-    spy.mockRestore();
+    expect(feedback.scheduleFeedback).toBeUndefined();
+    expect(feedback.sendPendingFeedback).toBeUndefined();
   });
 
   test('completes a service and frees tables', async () => {

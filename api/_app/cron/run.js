@@ -50,7 +50,6 @@ const JOBS = {
   'prospect-handoff-digest': (req, res) => require('../_crons/prospect-handoff-digest')(req, res),
   'refresh-restaurant-profiles': (req, res) => require('../_crons/refresh-restaurant-profiles')(req, res),
   'send-campaigns': (req, res) => require('../_crons/send-campaigns')(req, res),
-  'send-feedback': (req, res) => require('../_crons/send-feedback')(req, res),
   'send-reminders': (req, res) => require('../_crons/send-reminders')(req, res),
   'send-surveys': (req, res) => require('../_crons/send-surveys')(req, res),
   'sync-conversation-data': (req, res) => require('../_crons/sync-conversation-data')(req, res),

@@ -227,7 +227,6 @@ Restaurant config lives in `restaurant.restaurant_config` schema.
 |----------|----------|-------------|
 | Every 15 min | `/api/cron/check-late-reservations` | Marks 20+ min late reservations as no-show |
 | Every 15 min | `/api/cron/send-campaigns` | Sends scheduled retention campaigns |
-| Every 30 min | `/api/cron/send-feedback` | Sends post-visit feedback requests |
 | Daily 2 AM | `/api/cron/warm-seo-cache` | Pre-warms SEO page cache |
 | Daily 3 AM | `/api/cron/cleanup-expired-demos` | Deletes expired demo restaurants |
 | Daily 3 AM Mon | `/api/cron/refresh-restaurant-profiles` | Refreshes restaurant profile data |

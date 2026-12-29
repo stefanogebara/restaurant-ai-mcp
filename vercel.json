@@ -256,10 +256,6 @@
       "schedule": "0 12,14,16,18,20 * * *"
     },
     {
-      "path": "/api/cron/run?job=send-feedback",
-      "schedule": "0 * * * *"
-    },
-    {
       "path": "/api/cron/run?job=send-surveys",
       "schedule": "30 * * * *"
     },
