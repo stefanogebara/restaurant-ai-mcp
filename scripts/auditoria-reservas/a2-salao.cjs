@@ -6,8 +6,9 @@
 //   S3 completing a service with a guest phone schedules ONE feedback request.
 // Fixture: one restaurant, tables 1 and 2 (4 seats each), both available.
 // Oracle: rows read directly from service_records, tables, guest_feedback.
-// Status on 28/12/2026: S2 and K3 hold after the completion fix. S1 (needs one SQL
-// function for walk-in seating) and S3 (keep-or-remove decision) are still open.
+// Status on 28/12/2026: S2 and K3 hold after the completion fix. S1 and S1c hold
+// after seat_walk_in. S3 (keep-or-remove decision) is still open.
+//   S1c two walk-ins for table 2 sent at the same moment -> exactly one accepted, 1 active record
 // Expected if the properties hold (written before running):
 //   S1  seat A at table 1, seat B at table 1 -> B refused; 1 active record on table 1
 //   S2  complete A; seat C at table 1; complete A again -> table 1 still 'occupied'
@@ -73,6 +74,11 @@ const q = (sql, p) => h.pool.query(sql, p).then(r => r.rows);
   const k3 = await as(party.handleCompleteService, { service_record_id: 'SVC-DOES-NOT-EXIST' });
   const afterK = (await q(`select count(*)::int n from public.service_records where status='completed'`))[0].n;
   out.push({ case: 'K3 control: unknown service id', expected: 'refused, nothing changed', http: String(k3.statusCode), observed: `completed ${before} -> ${afterK}`, holds: k3.statusCode >= 400 && before === afterK });
+  const [p1, p2] = await Promise.all(['Duda Junta', 'Edu Junto'].map((n, i) => as(party.handleSeatParty,
+    { type: 'walk-in', customer_name: n, customer_phone: `+551195555021${i}`, party_size: 2, table_ids: [T2] })));
+  const on2 = (await q(`select count(*)::int n from public.service_records where restaurant_id=$1 and status='active' and '2' = any(table_ids)`, [h.R]))[0].n;
+  const codes = [p1.statusCode, p2.statusCode].sort().join(', ');
+  out.push({ case: 'S1c two walk-ins at the same moment', expected: 'one 200, one 409; 1 active on table 2', http: codes, observed: `${on2} active on table 2`, holds: codes === '200, 409' && on2 === 1 });
   console.table(out);
   await h.pool.end();
 })().catch(e => { console.error('A2 ERROR', e.stack || e.message); process.exit(1); });

@@ -683,7 +683,12 @@ describe('POST seat-party action', () => {
     }));
   });
 
-  test('seats party successfully', async () => {
+  // Auditoria de 28/12/2026, F2: o walk-in gravava o atendimento e depois as
+  // mesas, sem olhar o estado delas. Agora é uma função só, que trava e confere.
+  test('seats a walk-in through one transaction', async () => {
+    mockSeatBookedParty.mockResolvedValueOnce({ data: { state: 'seated', service_id: 'SRV-TEST-001', table_ids: ['t1'] } });
+    mockCreateServiceRecord.mockClear();
+    mockUpdateTable.mockClear();
     const { req, res } = mockReqRes({
       action: 'seat-party',
       body: validSeatBody,
@@ -693,9 +698,26 @@ describe('POST seat-party action', () => {
     expect(res.status).toHaveBeenCalledWith(200);
     const data = res.json.mock.calls[0][0];
     expect(data.success).toBe(true);
-    expect(data.service_record_id).toBeDefined();
-    expect(mockCreateServiceRecord).toHaveBeenCalled();
-    expect(mockUpdateTable).toHaveBeenCalled();
+    expect(data.service_record_id).toBe('SRV-TEST-001');
+    expect(mockSeatBookedParty).toHaveBeenCalledWith('seat_walk_in', expect.objectContaining({
+      p_restaurant_id: RESTAURANT_ID, p_service_id: 'SRV-TEST-001', p_table_ids: ['t1'],
+      p_customer_name: 'Alice Smith', p_customer_phone: '+1234567890', p_party_size: 2,
+    }));
+    expect(mockCreateServiceRecord).not.toHaveBeenCalled();
+    expect(mockUpdateTable).not.toHaveBeenCalled();
+  });
+
+  test('refuses a walk-in when the table was taken, and writes nothing itself', async () => {
+    mockSeatBookedParty.mockResolvedValueOnce({ data: { state: 'tables_unavailable' } });
+    mockCreateServiceRecord.mockClear();
+    mockUpdateTable.mockClear();
+    const { req, res } = mockReqRes({ action: 'seat-party', body: validSeatBody });
+    await dashboardHandler(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(409);
+    expect(res.json.mock.calls[0][0]).toEqual(expect.objectContaining({ success: false, error: 'The selected tables are no longer available' }));
+    expect(mockCreateServiceRecord).not.toHaveBeenCalled();
+    expect(mockUpdateTable).not.toHaveBeenCalled();
   });
 
   test('reconciles the hold after booked seating commits', async () => {
@@ -724,8 +746,8 @@ describe('POST seat-party action', () => {
     expect(mockSettleArrivalDeposit).not.toHaveBeenCalled();
   });
 
-  test('rolls back service record when table update fails', async () => {
-    mockUpdateTable.mockRejectedValueOnce(new Error('DB error'));
+  test('returns 500 when the walk-in transaction fails', async () => {
+    mockSeatBookedParty.mockResolvedValueOnce({ data: null, error: { code: 'XX000' } });
 
     const { req, res } = mockReqRes({
       action: 'seat-party',
@@ -734,9 +756,7 @@ describe('POST seat-party action', () => {
     await dashboardHandler(req, res);
 
     expect(res.status).toHaveBeenCalledWith(500);
-    expect(mockDeleteServiceRecord).toHaveBeenCalled();
-    const data = res.json.mock.calls[0][0];
-    expect(data.rollback_performed).toBe(true);
+    expect(res.json.mock.calls[0][0].success).toBe(false);
   });
 
   test('returns 500 when getAllTables fails during seat-party', async () => {
