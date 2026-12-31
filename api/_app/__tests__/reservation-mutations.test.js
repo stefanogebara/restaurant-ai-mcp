@@ -111,12 +111,21 @@ describe('a change of date at a restaurant that takes a deposit', () => {
   beforeEach(() => { mockConfig = deposit; mockConfigError = null; });
   afterAll(() => { mockConfig = null; mockConfigError = null; });
 
-  test('a date past the 5 days is refused before the booking is touched', async () => {
+  test('a date past the 5 days is refused, and the booking is only verified, never changed', async () => {
     const result = await modifyGuestReservation({ ...actor, newDate: day(12) });
     expect(result).toEqual({ success: false, changed: false, reservation: null,
       error: { code: 'too_far', message: 'Reservations can only be made up to 5 days in advance.' } });
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockRpc.mock.calls[0][1]).toMatchObject({ p_action: 'verify', p_changes: {} });
     expect(mockSettle).not.toHaveBeenCalled();
+  });
+
+  test('a wrong phone gets the usual not-found answer, not the date limit', async () => {
+    mockRpc.mockResolvedValue({ data: { success: false, error: { code: 'verification_failed' } }, error: null });
+    const result = await modifyGuestReservation({ ...actor, newDate: day(12) });
+    expect(result.error.code).toBe('verification_failed');
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(mockRpc.mock.calls[0][1]).toMatchObject({ p_action: 'verify' });
   });
 
   test('a date inside the 5 days goes to the shared rule', async () => {

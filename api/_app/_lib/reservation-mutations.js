@@ -69,7 +69,12 @@ async function request(action, input) {
     // the manage page, WhatsApp, voice and Google all get the same answer.
     if (changes.date !== undefined) {
       const tooFar = await require('./deposit-rules').depositWindowRefusal(tenant, changes.date);
-      if (tooFar) return failure('too_far', tooFar);
+      if (tooFar) {
+        // Prove the code and phone first: a caller with the wrong phone must
+        // get the same "not found" as ever, not a fact about this booking.
+        const proven = await request('verify', input);
+        return proven.success ? failure('too_far', tooFar) : proven;
+      }
     }
   }
 
