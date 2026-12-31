@@ -789,7 +789,10 @@
       "confirmAndHold": "Confirmar e Reservar {{amount}}",
       "paymentFailed": "O pagamento falhou",
       "unexpectedStatus": "Status de pagamento inesperado. Tente novamente.",
-      "unavailable": "O pagamento está temporariamente indisponível. Tente mais tarde ou entre em contato diretamente com o restaurante."
+      "unavailable": "O pagamento está temporariamente indisponível. Tente mais tarde ou entre em contato diretamente com o restaurante.",
+      "expiredTitle": "Este formulário de pagamento expirou.",
+      "expiredBody": "Nenhum valor foi reservado no seu cartão. Recomece para abrir um novo formulário.",
+      "startAgain": "Recomeçar"
     }
   },
   "stripeConnectNudge": {
