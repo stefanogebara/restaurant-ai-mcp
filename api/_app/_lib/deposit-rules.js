@@ -103,4 +103,33 @@ async function depositBookingPage(restaurantId, channel) {
   };
 }
 
-module.exports = { depositBookingPage, DEPOSIT_ADVANCE_DAYS, depositOn, pageAdvanceDays, beyondDepositWindow, tooFarMessage, bookingPageUrl };
+/**
+ * For a guest who moves an existing booking: the refusal to give when the new
+ * date is further ahead than a card hold lasts, or null when the move may go on.
+ *
+ * A change of date releases the old hold and asks for a new one
+ * (queue_changed_reservation_deposit_release), so the limit counts from today,
+ * like a new booking on the page.
+ *
+ * A failed read lets the move go to the shared rule, for the same reason as
+ * depositBookingPage: one restaurant's deposit must not stop changes everywhere.
+ *
+ * @param {string} restaurantId
+ * @param {string} date YYYY-MM-DD, the date the guest asks for
+ * @returns {Promise<string|null>}
+ */
+async function depositWindowRefusal(restaurantId, date) {
+  try {
+    const { supabaseAdmin } = require('./db/clients');
+    const { data, error } = await supabaseAdmin.schema('restaurant').from('restaurant_config')
+      .select('deposit_config, timezone, reservation_settings').eq('id', restaurantId).maybeSingle();
+    if (error) throw new Error(error.message);
+    return beyondDepositWindow(data, date) ? tooFarMessage(data) : null;
+  } catch (error) {
+    require('./secure-logger').createSecureLogger('DepositRules')
+      .warn('deposit policy could not be read; the change goes on', { restaurantId, error: error.message });
+    return null;
+  }
+}
+
+module.exports = { depositBookingPage, depositWindowRefusal, DEPOSIT_ADVANCE_DAYS, depositOn, pageAdvanceDays, beyondDepositWindow, tooFarMessage, bookingPageUrl };
