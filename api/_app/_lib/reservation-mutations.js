@@ -22,9 +22,9 @@ const ERRORS = {
   mutation_unavailable: 'Could not complete the reservation request. Please check its current details before retrying.',
 };
 
-function failure(code) {
+function failure(code, message) {
   code = Object.hasOwn(ERRORS, code) ? code : 'mutation_unavailable';
-  return { success: false, changed: false, reservation: null, error: { code, message: ERRORS[code] } };
+  return { success: false, changed: false, reservation: null, error: { code, message: message || ERRORS[code] } };
 }
 
 function phoneDigits(value) {
@@ -64,6 +64,13 @@ async function request(action, input) {
       changes.party_size = size;
     }
     if (!Object.keys(changes).length) return failure('invalid_input');
+    // Where the restaurant takes a deposit, a new date needs a new card hold,
+    // and a hold does not last past the page's booking window. Checked here so
+    // the manage page, WhatsApp, voice and Google all get the same answer.
+    if (changes.date !== undefined) {
+      const tooFar = await require('./deposit-rules').depositWindowRefusal(tenant, changes.date);
+      if (tooFar) return failure('too_far', tooFar);
+    }
   }
 
   try {

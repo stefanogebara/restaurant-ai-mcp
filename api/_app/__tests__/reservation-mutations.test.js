@@ -2,7 +2,13 @@
 const mockRpc = jest.fn();
 const mockSettle = jest.fn();
 jest.mock('../_lib/deposit-change-release', () => ({ settleChangedDepositForReservation: (...args) => mockSettle(...args) }));
-jest.mock('../_lib/supabase', () => ({ supabaseAdmin: { rpc: (...args) => mockRpc(...args) } }));
+let mockConfig = null;
+let mockConfigError = null;
+const mockConfigChain = { select: () => mockConfigChain, eq: () => mockConfigChain,
+  maybeSingle: () => Promise.resolve({ data: mockConfig, error: mockConfigError }) };
+const mockAdmin = { rpc: (...args) => mockRpc(...args), schema: () => ({ from: () => mockConfigChain }) };
+jest.mock('../_lib/supabase', () => ({ supabaseAdmin: mockAdmin }));
+jest.mock('../_lib/db/clients', () => ({ supabaseAdmin: mockAdmin }));
 const { verifyGuestReservation, modifyGuestReservation, cancelGuestReservation } = require('../_lib/reservation-mutations');
 const actor = { restaurantId: '11111111-1111-4111-8111-111111111111', reservationId: 'RES-20261110-AbCdEf012_-3', customerPhone: '+1 (555) 555-0101' };
 const row = { id: '22222222-2222-4222-8222-222222222222', restaurant_id: actor.restaurantId,
@@ -91,4 +97,54 @@ test('matches opaque formats exactly without imposing a voice-specific format gl
   mockRpc.mockResolvedValue(ok(false, { ...row, reservation_id: reservationId }));
   expect(await verifyGuestReservation({ ...actor, reservationId })).toMatchObject({ success: true });
   expect(mockRpc.mock.calls[0][1].p_reservation_id).toBe(reservationId);
+});
+
+
+// Owner's rule of 29/12/2026: a card hold lasts 7 days, so a deposit
+// restaurant books at most 5 days ahead. A change of date asks for a new hold,
+// so it follows the same limit, in every channel that uses this module (the
+// manage page, WhatsApp, voice and Google).
+describe('a change of date at a restaurant that takes a deposit', () => {
+  const day = offset => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const deposit = { timezone: 'UTC', reservation_settings: { advance_booking_days: 30 },
+    deposit_config: { enabled: true, type: 'per_person', amount: 20 } };
+  beforeEach(() => { mockConfig = deposit; mockConfigError = null; });
+  afterAll(() => { mockConfig = null; mockConfigError = null; });
+
+  test('a date past the 5 days is refused before the booking is touched', async () => {
+    const result = await modifyGuestReservation({ ...actor, newDate: day(12) });
+    expect(result).toEqual({ success: false, changed: false, reservation: null,
+      error: { code: 'too_far', message: 'Reservations can only be made up to 5 days in advance.' } });
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockSettle).not.toHaveBeenCalled();
+  });
+
+  test('a date inside the 5 days goes to the shared rule', async () => {
+    mockRpc.mockResolvedValue(ok(true));
+    expect((await modifyGuestReservation({ ...actor, newDate: day(3) })).success).toBe(true);
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+  });
+
+  test('a change of time or party size alone is not held to the date limit', async () => {
+    mockRpc.mockResolvedValue(ok(true));
+    expect((await modifyGuestReservation({ ...actor, newTime: '21:00', newPartySize: 3 })).success).toBe(true);
+  });
+
+  test('a cancel is never refused by the date limit', async () => {
+    mockRpc.mockResolvedValue(ok(true));
+    expect((await cancelGuestReservation(actor)).success).toBe(true);
+  });
+
+  test('a restaurant with no deposit keeps its own window', async () => {
+    mockConfig = { ...deposit, deposit_config: { enabled: false } };
+    mockRpc.mockResolvedValue(ok(true));
+    expect((await modifyGuestReservation({ ...actor, newDate: day(12) })).success).toBe(true);
+  });
+
+  test('a failed read of the deposit policy lets the shared rule decide', async () => {
+    mockConfig = null; mockConfigError = { message: 'boom' };
+    mockRpc.mockResolvedValue(ok(true));
+    expect((await modifyGuestReservation({ ...actor, newDate: day(12) })).success).toBe(true);
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+  });
 });
