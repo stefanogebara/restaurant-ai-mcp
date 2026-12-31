@@ -19,6 +19,12 @@
  *   UpdateBooking -> mutate_guest_reservation (api/_lib/reservation-mutations),
  *                    only for bookings Google itself created.
  * Slot times become the restaurant's local wall time before they are stored.
+ *
+ * Where a restaurant takes a deposit, a booking is made only on its booking
+ * page (owner's rule of 29/12/2026, api/_lib/deposit-rules.js). Google has no
+ * deposit step with us, so there it is offered no times and books nothing.
+ * UpdateBooking is not changed: a Google booking that already exists there was
+ * made before the deposit, and its guest must still be able to cancel it.
  */
 
 const crypto = require('crypto');
@@ -27,6 +33,7 @@ const { createSecureLogger } = require('../_lib/secure-logger');
 const { secureEquals } = require('../_lib/secure-compare');
 const { generateSecureReservationId } = require('../_lib/secure-id');
 const { modifyGuestReservation, cancelGuestReservation, verifyGuestReservation } = require('../_lib/reservation-mutations');
+const { depositOn, bookingPageUrl } = require('../_lib/deposit-rules');
 
 const logger = createSecureLogger('GoogleBookingServer');
 
@@ -127,7 +134,7 @@ async function handleBatchAvailabilityLookup(req, res) {
       ? await supabaseAdmin
         .schema('restaurant')
         .from('restaurant_config')
-        .select('id, timezone, average_dining_duration_minutes, reservation_settings')
+        .select('id, timezone, average_dining_duration_minutes, reservation_settings, deposit_config')
         .eq('id', restaurantId)
         .eq('is_active', true)
         .maybeSingle()
@@ -136,6 +143,8 @@ async function handleBatchAvailabilityLookup(req, res) {
     if (!config || !config.timezone) {
       return res.status(404).json({ error: 'Merchant not found' });
     }
+    // No times offered, so Google shows no booking it could not finish.
+    if (depositOn(config)) return res.status(200).json({ slots: [] });
 
     // Dates are the restaurant's local calendar days, from its own "today"
     // (not the server's UTC date), cut to the restaurant's booking window.
@@ -218,16 +227,20 @@ function googleStatus(status) {
   return s.toUpperCase();
 }
 
-async function restaurantTimezone(restaurantId) {
+async function activeRestaurant(restaurantId) {
   if (typeof restaurantId !== 'string' || !UUID.test(restaurantId)) return null;
   const { data } = await supabaseAdmin
     .schema('restaurant')
     .from('restaurant_config')
-    .select('id, timezone')
+    .select('id, timezone, slug, deposit_config')
     .eq('id', restaurantId)
     .eq('is_active', true)
     .maybeSingle();
-  return data?.timezone || null;
+  return data?.timezone ? data : null;
+}
+
+async function restaurantTimezone(restaurantId) {
+  return (await activeRestaurant(restaurantId))?.timezone || null;
 }
 
 async function handleCreateBooking(req, res) {
@@ -239,9 +252,22 @@ async function handleCreateBooking(req, res) {
 
   try {
     const restaurantId = slot.merchant_id;
-    const timezone = await restaurantTimezone(restaurantId);
-    if (!timezone) {
+    const restaurant = await activeRestaurant(restaurantId);
+    if (!restaurant) {
       return res.status(404).json({ error: 'Merchant not found' });
+    }
+    const timezone = restaurant.timezone;
+    // Read on every request, so a deposit turned on after Google cached a
+    // time still stops the free booking.
+    if (depositOn(restaurant)) {
+      const url = bookingPageUrl(restaurant.slug);
+      logger.info('[GoogleBooking] refused: the restaurant takes a deposit on its booking page');
+      return res.status(200).json({
+        booking_failure: {
+          cause: 'SLOT_UNAVAILABLE',
+          description: `This restaurant takes a deposit with every booking. Book on its booking page${url ? `: ${url}` : '.'}`,
+        },
+      });
     }
 
     const start = localSlot(slot, timezone);
