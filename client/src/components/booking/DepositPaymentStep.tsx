@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { loadStripe } from '@stripe/stripe-js';
 import type { StripeElementLocale } from '@stripe/stripe-js';
@@ -14,19 +14,47 @@ interface DepositPaymentStepProps {
   clientSecret: string;
   depositAmount: number;
   currency: string;
+  /** When the server stops honouring this quote. After it, Stripe refuses the card with a generic error. */
+  expiresAt?: string;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
-function DepositForm({ depositAmount, currency, onSuccess, onCancel }: Omit<DepositPaymentStepProps, 'clientSecret'>) {
+// Stop a little early: a hold placed in the last seconds could land after the
+// server has already closed the quote, leaving a hold with no reservation.
+const EXPIRY_MARGIN_MS = 30_000;
+// setTimeout overflows past ~24.8 days and would fire at once.
+const MAX_TIMER_MS = 2_000_000_000;
+
+function msUntilExpiry(expiresAt?: string): number | null {
+  if (!expiresAt) return null;
+  const at = Date.parse(expiresAt);
+  return Number.isNaN(at) ? null : at - EXPIRY_MARGIN_MS - Date.now();
+}
+
+function DepositForm({ depositAmount, currency, expiresAt, onSuccess, onCancel }: Omit<DepositPaymentStepProps, 'clientSecret'>) {
   const { t, i18n } = useTranslation();
   const stripe = useStripe();
   const elements = useElements();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [expired, setExpired] = useState(() => {
+    const left = msUntilExpiry(expiresAt);
+    return left !== null && left <= 0;
+  });
+
+  useEffect(() => {
+    const left = msUntilExpiry(expiresAt);
+    if (left === null) return;
+    if (left <= 0) { setExpired(true); return; }
+    const timer = setTimeout(() => setExpired(true), Math.min(left, MAX_TIMER_MS));
+    return () => clearTimeout(timer);
+  }, [expiresAt]);
 
   const handleSubmit = async () => {
     if (!stripe || !elements) return;
+    const left = msUntilExpiry(expiresAt);
+    if (left !== null && left <= 0) { setExpired(true); return; }
 
     setIsProcessing(true);
     setError(null);
@@ -37,6 +65,13 @@ function DepositForm({ depositAmount, currency, onSuccess, onCancel }: Omit<Depo
     });
 
     if (confirmError) {
+      // The server cancels an expired quote. Stripe then answers with a generic
+      // processing error, which reads as a bad card. Say what really happened.
+      if (confirmError.payment_intent?.status === 'canceled') {
+        setExpired(true);
+        setIsProcessing(false);
+        return;
+      }
       setError(confirmError.message || t('booking.deposit.paymentFailed'));
       setIsProcessing(false);
       return;
@@ -51,6 +86,24 @@ function DepositForm({ depositAmount, currency, onSuccess, onCancel }: Omit<Depo
   };
 
   const formatted = new Intl.NumberFormat(i18n.language, { style: 'currency', currency }).format(depositAmount);
+
+  if (expired) {
+    return (
+      <div className="space-y-5">
+        <div className="bg-amber-500/[7%] border border-amber-500/25 rounded-2xl p-4" role="alert" aria-live="assertive">
+          <p className="text-sm font-semibold text-deep-charcoal">{t('booking.deposit.expiredTitle')}</p>
+          <p className="text-xs text-warm-stone mt-1">{t('booking.deposit.expiredBody')}</p>
+        </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="w-full py-3.5 bg-burgundy hover:bg-burgundy-dark text-white font-semibold rounded-[100px] text-sm transition-colors"
+        >
+          {t('booking.deposit.startAgain')}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -113,7 +166,7 @@ function DepositForm({ depositAmount, currency, onSuccess, onCancel }: Omit<Depo
   );
 }
 
-export default function DepositPaymentStep({ clientSecret, depositAmount, currency, onSuccess, onCancel }: DepositPaymentStepProps) {
+export default function DepositPaymentStep({ clientSecret, depositAmount, currency, expiresAt, onSuccess, onCancel }: DepositPaymentStepProps) {
   const { t, i18n } = useTranslation();
 
   if (!clientSecret) return null;
@@ -148,7 +201,7 @@ export default function DepositPaymentStep({ clientSecret, depositAmount, curren
         },
       }}
     >
-      <DepositForm depositAmount={depositAmount} currency={currency} onSuccess={onSuccess} onCancel={onCancel} />
+      <DepositForm depositAmount={depositAmount} currency={currency} expiresAt={expiresAt} onSuccess={onSuccess} onCancel={onCancel} />
     </Elements>
   );
 }

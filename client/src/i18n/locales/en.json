@@ -789,7 +789,10 @@
       "confirmAndHold": "Confirm & Hold {{amount}}",
       "paymentFailed": "Payment failed",
       "unexpectedStatus": "Unexpected payment status. Please try again.",
-      "unavailable": "Payment is temporarily unavailable. Please try again later or contact the restaurant directly."
+      "unavailable": "Payment is temporarily unavailable. Please try again later or contact the restaurant directly.",
+      "expiredTitle": "This payment form expired.",
+      "expiredBody": "No hold was placed on your card. Start again to get a new form.",
+      "startAgain": "Start again"
     }
   },
   "stripeConnectNudge": {

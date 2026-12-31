@@ -47,6 +47,7 @@ interface DepositQuote {
   clientSecret: string;
   amount: number;
   currency: string;
+  expiresAt?: string;
   booking: PortalReservationInput;
   authorized: boolean;
 }
@@ -322,6 +323,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
         clientSecret: data.client_secret,
         amount: data.deposit_amount,
         currency: data.currency,
+        expiresAt: data.expires_at,
         booking,
         authorized: false,
       });
@@ -650,6 +652,7 @@ export default function BookingForm({ restaurant }: BookingFormProps) {
             clientSecret={depositQuote.clientSecret}
             depositAmount={depositQuote.amount}
             currency={depositQuote.currency}
+            expiresAt={depositQuote.expiresAt}
             onSuccess={handleDepositSuccess}
             onCancel={leaveDeposit}
           />
