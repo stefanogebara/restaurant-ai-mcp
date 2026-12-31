@@ -267,3 +267,47 @@ describe('BatchAvailabilityLookup asks the booking rule (check_guest_slots)', ()
     expect(res.body.slots).toBeUndefined();
   });
 });
+
+// Owner's rule of 29/12/2026: where a restaurant takes a deposit, a booking is
+// made only on its booking page. Google has no deposit step with us, so it
+// must neither offer times nor book there.
+describe('a restaurant that takes a deposit', () => {
+  const lookup = { merchant_id: RESTAURANT, party_size: 2, slot_time_range: {} };
+  beforeEach(() => {
+    mockConfig = {
+      id: RESTAURANT, timezone: 'America/Sao_Paulo', slug: 'cantina-bella-vista',
+      deposit_config: { enabled: true, type: 'per_person', amount: 20 },
+    };
+  });
+
+  test('CreateBooking does not book and names the booking page', async () => {
+    const res = await call({ action: 'CreateBooking', body: { slot: slot(), user_information: guest, idempotency_token: 'tok-9' } });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.booking).toBeUndefined();
+    expect(res.body.booking_failure.cause).toBe('SLOT_UNAVAILABLE');
+    expect(res.body.booking_failure.description).toContain('https://seatable.one/book/cantina-bella-vista');
+    expect(mockBook).not.toHaveBeenCalled();
+  });
+
+  test('BatchAvailabilityLookup offers no times and asks the booking rule nothing', async () => {
+    const res = await call({ action: 'BatchAvailabilityLookup', body: lookup });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toEqual({ slots: [] });
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  test('a guest can still cancel a Google booking made before the deposit was turned on', async () => {
+    mockExisting = { id: ROW, restaurant_id: RESTAURANT, reservation_id: 'RES-1', customer_phone: '+5511970000099' };
+    mockMutations.cancelGuestReservation.mockResolvedValue({ success: true, changed: true, reservation: { status: 'cancelled', party_size: 2 } });
+    const res = await call({ action: 'UpdateBooking', body: { booking: { booking_id: ROW, status: 'CANCELED' } } });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.booking.status).toBe('CANCELED');
+  });
+
+  test('with the deposit turned off, Google books as before', async () => {
+    mockConfig.deposit_config = { enabled: false, type: 'per_person', amount: 20 };
+    mockBook.mockResolvedValue({ success: true, status: 'created', data: { id: ROW } });
+    const res = await call({ action: 'CreateBooking', body: { slot: slot(), user_information: guest } });
+    expect(res.body.booking).toEqual(expect.objectContaining({ booking_id: ROW, status: 'CONFIRMED' }));
+  });
+});
