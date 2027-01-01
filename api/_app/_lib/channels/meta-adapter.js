@@ -158,7 +158,7 @@ class MetaAdapter extends ChannelAdapter {
     if (!/^\d{5,30}$/.test(context.receiver || '')) {
       return { success: false, error: 'Receiving Meta account not verified', definitiveFailure: true };
     }
-    return sendWhatsAppMessage(to, text, { provider: 'meta', phoneNumberId: context.receiver });
+    return sendWhatsAppMessage(to, text, { provider: 'meta', phoneNumberId: context.receiver, buttons: context.buttons });
   }
 
   async markAsRead(messageId, context = {}) {

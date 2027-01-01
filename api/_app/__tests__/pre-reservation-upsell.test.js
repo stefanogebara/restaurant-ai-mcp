@@ -11,6 +11,7 @@ var mockConsent = { allowed: true };
 jest.mock('../_lib/marketing-consent', () => ({
   marketingSendAllowed: async () => mockConsent,
   optOutFooter: () => 'Para não receber mais mensagens como esta, responda SAIR.',
+  optOutButton: () => ({ id: 'kw_SAIR', title: 'Sair das promoções' }),
 }));
 jest.mock('../_lib/test-mode', () => ({
   guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
@@ -187,7 +188,7 @@ describe('pre-reservation-upsell cron', () => {
 
     expect(res.status).toHaveBeenCalledWith(200);
     expect(mockSendWhatsAppMessage).toHaveBeenCalledTimes(1);
-    expect(mockSendWhatsAppMessage).toHaveBeenCalledWith('+1555000001', expect.any(String));
+    expect(mockSendWhatsAppMessage).toHaveBeenCalledWith('+1555000001', expect.any(String), expect.objectContaining({ buttons: expect.any(Array) }));
   });
 
   it('test mode: a test restaurant guest gets no upsell and costs no AI call', async () => {
@@ -311,7 +312,11 @@ describe('pre-reservation-upsell cron', () => {
     try {
       const res = mockRes();
       await handler(mockReq('Bearer test-secret'), res);
-      expect(mockSendWhatsAppMessage.mock.calls[0][1]).toContain('responda SAIR');
+      expect(mockSendWhatsAppMessage.mock.calls[0][1]).not.toContain('responda SAIR');
+      expect(mockSendWhatsAppMessage.mock.calls[0][2]).toMatchObject({
+        buttons: [{ id: 'kw_SAIR', title: 'Sair das promoções' }],
+        fallbackFooter: expect.stringContaining('responda SAIR'),
+      });
       
     } finally {
       

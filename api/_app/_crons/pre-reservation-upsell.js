@@ -21,7 +21,7 @@ const { sendWhatsAppMessage, isWhatsAppConfigured } = require('../_lib/whatsapp-
 const { generateUpsellMessage, buildFallbackMessage } = require('../_lib/upsell-generator');
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { guestSendAllowed } = require('../_lib/test-mode');
-const { marketingSendAllowed, optOutFooter } = require('../_lib/marketing-consent');
+const { marketingSendAllowed, optOutFooter, optOutButton } = require('../_lib/marketing-consent');
 const { initSentry } = require('../_lib/sentry');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { isCronEnabled } = require('../_lib/cron-config');
@@ -282,7 +282,9 @@ module.exports = async (req, res) => {
         }
 
         // Send via WhatsApp
-        const sendResult = await sendWhatsAppMessage(customer_phone, `${message}\n\n${optOutFooter(lang)}`);
+        // A button to stop these messages; where a button cannot go, the line that names the word.
+        const sendResult = await sendWhatsAppMessage(customer_phone, message,
+          { buttons: [optOutButton(lang)], fallbackFooter: optOutFooter(lang) });
 
         if (sendResult.success) {
           results.sent++;
