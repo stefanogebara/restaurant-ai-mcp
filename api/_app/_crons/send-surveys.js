@@ -13,7 +13,7 @@ const { supabaseAdmin } = require('../_lib/supabase');
 const { sendWhatsAppMessage, isWhatsAppConfigured } = require('../_lib/whatsapp-sender');
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { guestSendAllowed } = require('../_lib/test-mode');
-const { marketingSendAllowed, optOutFooter } = require('../_lib/marketing-consent');
+const { marketingSendAllowed, optOutFooter, optOutButton } = require('../_lib/marketing-consent');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { isCronEnabled } = require('../_lib/cron-config');
 const { bearerEquals } = require('../_lib/secure-compare');
@@ -128,8 +128,6 @@ async function sendPendingSurveys() {
         '5 - Excelente',
         '',
         'Voce tambem pode enviar um comentario apos a nota.',
-        '',
-        optOutFooter('pt'),
       ].join('\n');
 
       // A test restaurant surveys only its visitor's verified phone.
@@ -147,7 +145,9 @@ async function sendPendingSurveys() {
         continue;
       }
 
-      const result = await sendWhatsAppMessage(phone, message);
+      // A button to stop these messages; where a button cannot go, the line that names the word.
+      const result = await sendWhatsAppMessage(phone, message,
+        { buttons: [optOutButton('pt')], fallbackFooter: optOutFooter('pt') });
 
       if (result.success) {
         // Mark as sent

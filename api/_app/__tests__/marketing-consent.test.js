@@ -27,7 +27,7 @@ jest.mock('../_lib/db/clients', () => ({
   },
 }));
 
-const { marketingSendAllowed, optedOutAmong, recordMarketingOptOut, recordMarketingOptIn, optOutFooter } = require('../_lib/marketing-consent');
+const { marketingSendAllowed, optedOutAmong, recordMarketingOptOut, recordMarketingOptIn, optOutFooter, optOutButton, optInButton } = require('../_lib/marketing-consent');
 const R = '11111111-1111-4111-8111-111111111111';
 
 beforeEach(() => { mockRows = []; mockError = null; jest.clearAllMocks(); });
@@ -117,4 +117,15 @@ describe('recordMarketingOptIn (VOLTAR)', () => {
     expect(await recordMarketingOptIn(null, '5511987654321')).toBe('not_opted_out');
     expect(await recordMarketingOptIn(R, '')).toBe('not_opted_out');
   });
+});
+
+test('the buttons: at most 20 characters, in the guest\'s language, Portuguese... English by default', () => {
+  expect(optOutButton('pt-BR')).toEqual({ id: 'kw_SAIR', title: 'Sair das promoções' });
+  expect(optOutButton('es')).toEqual({ id: 'kw_BAJA', title: 'Darme de baja' });
+  expect(optOutButton('fr')).toEqual({ id: 'kw_STOP', title: 'Stop promotions' });
+  expect(optInButton('pt')).toEqual({ id: 'kw_VOLTAR', title: 'Voltar a receber' });
+  for (const lang of ['pt', 'es', 'en']) {
+    expect(optOutButton(lang).title.length).toBeLessThanOrEqual(20);
+    expect(optInButton(lang).title.length).toBeLessThanOrEqual(20);
+  }
 });

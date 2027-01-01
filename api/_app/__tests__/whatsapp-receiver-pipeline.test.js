@@ -84,6 +84,8 @@ jest.mock('../_services/whatsapp/conversation', () => ({
 }));
 jest.mock('../_services/whatsapp/keyword-handler', () => ({
   handleKeyword: jest.fn(async () => false),
+  // The real reading of a message's text; the opt-out buttons have their own test.
+  keywordText: text => (typeof text === 'string' ? text.trim().toUpperCase() : ''),
   isVerifiedReportManager: jest.fn(async () => true),
 }));
 jest.mock('../_services/pdfReportService', () => ({

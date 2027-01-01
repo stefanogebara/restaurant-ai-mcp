@@ -98,8 +98,11 @@ async function sendViaMeta(to, message, options = {}) {
         messaging_product: 'whatsapp',
         recipient_type: 'individual',
         to,
-        type: 'text',
-        text: { body: message },
+        ...(options.buttons?.length
+          ? { type: 'interactive', interactive: { type: 'button', body: { text: message },
+            action: { buttons: options.buttons.slice(0, 3).map(button => ({ type: 'reply',
+              reply: { id: String(button.id).slice(0, 256), title: String(button.title).slice(0, 20) } })) } } }
+          : { type: 'text', text: { body: message } }),
         ...(options.callbackData ? { biz_opaque_callback_data: options.callbackData } : {})
       })
     });
@@ -180,15 +183,24 @@ async function sendViaTwilio(to, message) {
  *   (e.g. the prospecting number). Defaults to WHATSAPP_PHONE_NUMBER_ID.
  * @returns {{ success: boolean, messageId?: string, error?: string }}
  */
+// Meta refuses a button message whose text is longer than this.
+const BUTTON_BODY_LIMIT = 1024;
+
 async function sendWhatsAppMessage(to, message, options = {}) {
   const provider = options.provider || 'meta';
 
   // Here and not in each caller: the Manager AI, the briefings and the campaigns all pass through.
   const body = whatsappBold(message);
+  // options.buttons: reply buttons under the text, Meta only and only while
+  // the text fits a button message. Where they cannot go, options.fallbackFooter
+  // (the line that names the word to type) goes under the text instead.
+  const wantsButtons = Array.isArray(options.buttons) && options.buttons.length > 0;
+  const withFooter = wantsButtons && options.fallbackFooter ? `${body}\n\n${options.fallbackFooter}` : body;
   if (provider === 'twilio') {
-    return sendViaTwilio(to, body);
+    return sendViaTwilio(to, withFooter);
   }
-  return sendViaMeta(to, body, options);
+  if (wantsButtons && body.length <= BUTTON_BODY_LIMIT) return sendViaMeta(to, body, options);
+  return sendViaMeta(to, withFooter, { ...options, buttons: undefined });
 }
 
 /**

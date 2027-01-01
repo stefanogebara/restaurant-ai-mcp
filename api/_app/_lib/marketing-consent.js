@@ -126,4 +126,23 @@ const FOOTER = {
 /** The line that tells a guest how to stop promotional messages. */
 const optOutFooter = language => FOOTER[String(language || '').slice(0, 2).toLowerCase()] || FOOTER.en;
 
-module.exports = { marketingSendAllowed, optedOutAmong, optedOutMatcher, recordMarketingOptIn, recordMarketingOptOut, optOutFooter };
+// The buttons a guest can tap in place of typing the word. The id carries the
+// word (kw_SAIR), so the title can change without breaking the tap. Titles: 20
+// characters at most, the limit of a WhatsApp reply button.
+const langOf = language => { const l = String(language || '').slice(0, 2).toLowerCase(); return FOOTER[l] ? l : 'en'; };
+const OUT_BUTTON = {
+  pt: { id: 'kw_SAIR', title: 'Sair das promoções' },
+  es: { id: 'kw_BAJA', title: 'Darme de baja' },
+  en: { id: 'kw_STOP', title: 'Stop promotions' },
+};
+const IN_BUTTON = {
+  pt: { id: 'kw_VOLTAR', title: 'Voltar a receber' },
+  es: { id: 'kw_ALTA', title: 'Volver a recibir' },
+  en: { id: 'kw_START', title: 'Get them again' },
+};
+/** The button that opts a guest out of promotional messages. */
+const optOutButton = language => ({ ...OUT_BUTTON[langOf(language)] });
+/** The button that undoes it. */
+const optInButton = language => ({ ...IN_BUTTON[langOf(language)] });
+
+module.exports = { optOutButton, optInButton, marketingSendAllowed, optedOutAmong, optedOutMatcher, recordMarketingOptIn, recordMarketingOptOut, optOutFooter };

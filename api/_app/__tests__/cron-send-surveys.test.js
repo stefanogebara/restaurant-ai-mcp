@@ -20,6 +20,7 @@ var mockConsent = { allowed: true };
 jest.mock('../_lib/marketing-consent', () => ({
   marketingSendAllowed: async () => mockConsent,
   optOutFooter: () => 'Para não receber mais mensagens como esta, responda SAIR.',
+  optOutButton: () => ({ id: 'kw_SAIR', title: 'Sair das promoções' }),
 }));
 jest.mock('../_lib/supabase', () => ({ supabaseAdmin: mockSupabaseAdmin }));
 jest.mock('../_lib/secure-logger', () => ({
@@ -183,7 +184,11 @@ describe('cron/send-surveys', () => {
       } finally { mockConsent = { allowed: true }; }
       arrangeOneSurvey();
       await run();
-      expect(mockSendWhatsAppMessage.mock.calls[0][1]).toContain('responda SAIR');
+      expect(mockSendWhatsAppMessage.mock.calls[0][1]).not.toContain('responda SAIR');
+      expect(mockSendWhatsAppMessage.mock.calls[0][2]).toMatchObject({
+        buttons: [{ id: 'kw_SAIR', title: 'Sair das promoções' }],
+        fallbackFooter: expect.stringContaining('responda SAIR'),
+      });
     });
 
     test('a test restaurant guest gets no survey and the service is not marked as surveyed', async () => {

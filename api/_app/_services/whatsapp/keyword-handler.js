@@ -3,6 +3,7 @@
 const { createSecureLogger } = require('../../_lib/secure-logger');
 const logger = createSecureLogger('WhatsApp');
 const { handleOptOut } = require('../campaignService');
+const { optOutButton, optInButton } = require('../../_lib/marketing-consent');
 const { sendWeeklyReportViaWhatsApp } = require('../pdfReportService');
 const { supabaseAdmin } = require('../../_lib/supabase');
 
@@ -32,6 +33,16 @@ const OPT_IN_REPLY = {
     failed: 'We could not save your request just now. Send START again in a few minutes.' },
 };
 
+/**
+ * The text the keyword step reads for a message. A tap on an opt-out or opt-in
+ * button (id kw_SAIR, kw_VOLTAR...) is read as its word, whatever the title says.
+ */
+function keywordText(text, interactiveSelection) {
+  const word = /^kw_([A-Z]+)$/.exec(interactiveSelection?.id || '')?.[1];
+  if (word && (OPT_OUT.includes(word) || OPT_IN[word])) return word;
+  return typeof text === 'string' ? text.trim().toUpperCase() : '';
+}
+
 async function isVerifiedReportManager(restaurantId, from) {
   if (!restaurantId || !from) return false;
   const { data, error } = await supabaseAdmin.schema('restaurant').from('restaurant_config')
@@ -56,9 +67,9 @@ async function isVerifiedReportManager(restaurantId, from) {
 async function handleKeyword(normalizedText, from, session = null, context = {}) {
   // The processor supplies a sender bound to the verified receiving account.
   // A keyword must never fall back to the default Meta number.
-  const sendText = async (body, purpose = 'keyword') => {
+  const sendText = async (body, purpose = 'keyword', buttons) => {
     if (typeof context.sendText !== 'function') throw new Error('Verified keyword sender unavailable');
-    const result = await context.sendText(body, purpose);
+    const result = await (buttons ? context.sendText(body, purpose, buttons) : context.sendText(body, purpose));
     if (!result?.entregue) throw new Error('Keyword reply was not accepted');
   };
   if (normalizedText === 'MODIFY' || normalizedText === 'MODIFICAR') {
@@ -191,7 +202,9 @@ async function handleKeyword(normalizedText, from, session = null, context = {})
     if (!restaurantId) return false;
     const outcome = await require('../../_lib/marketing-consent').recordMarketingOptIn(restaurantId, from);
     if (outcome === 'not_opted_out') return false;
-    await sendText(OPT_IN_REPLY[OPT_IN[normalizedText]][outcome === 'restored' ? 'restored' : 'failed']);
+    const language = OPT_IN[normalizedText];
+    if (outcome === 'restored') await sendText(OPT_IN_REPLY[language].restored, 'keyword', [optOutButton(language)]);
+    else await sendText(OPT_IN_REPLY[language].failed);
     return true;
   }
 
@@ -212,11 +225,13 @@ async function handleKeyword(normalizedText, from, session = null, context = {})
     // The database already failed for this message: do not tell the guest that they
     // are off the list when they are not. The next delivery tries again.
     if (!saved && context.optOutMustBeSaved) throw new Error('Opt-out was not saved');
-    await sendText(OPT_OUT_REPLY[optOutLanguage(normalizedText)][saved ? 'saved' : 'failed']);
+    const language = optOutLanguage(normalizedText);
+    if (saved) await sendText(OPT_OUT_REPLY[language].saved, 'keyword', [optInButton(language)]);
+    else await sendText(OPT_OUT_REPLY[language].failed);
     return true;
   }
 
   return false;
 }
 
-module.exports = { handleKeyword, isOptOut, isVerifiedReportManager };
+module.exports = { handleKeyword, isOptOut, keywordText, isVerifiedReportManager };

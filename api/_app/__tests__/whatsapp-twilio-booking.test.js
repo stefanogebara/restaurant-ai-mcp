@@ -58,6 +58,8 @@ jest.mock('../_services/memoryExtractor', () => ({
 
 jest.mock('../_services/whatsapp/keyword-handler', () => ({
   handleKeyword: jest.fn().mockResolvedValue(false),
+  // The real reading of a message's text; the opt-out buttons have their own test.
+  keywordText: text => (typeof text === 'string' ? text.trim().toUpperCase() : ''),
 }));
 
 // Mock the unified conversation processor — the message-processor imports this

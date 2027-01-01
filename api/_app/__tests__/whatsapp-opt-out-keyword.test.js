@@ -6,20 +6,21 @@
 const mockHandleOptOut = jest.fn();
 jest.mock('../_services/campaignService', () => ({ handleOptOut: (...a) => mockHandleOptOut(...a) }));
 const mockOptIn = jest.fn();
-jest.mock('../_lib/marketing-consent', () => ({ recordMarketingOptIn: (...a) => mockOptIn(...a) }));
+jest.mock('../_lib/marketing-consent', () => ({ ...jest.requireActual('../_lib/marketing-consent'), recordMarketingOptIn: (...a) => mockOptIn(...a) }));
+jest.mock('../_lib/db/clients', () => ({ supabaseAdmin: {} }));
 jest.mock('../_services/pdfReportService', () => ({ sendWeeklyReportViaWhatsApp: jest.fn() }));
 jest.mock('../_lib/supabase', () => ({ supabaseAdmin: {} }));
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }),
 }));
 
-const { handleKeyword, isOptOut } = require('../_services/whatsapp/keyword-handler');
+const { handleKeyword, isOptOut, keywordText } = require('../_services/whatsapp/keyword-handler');
 const session = { restaurant_id: '11111111-1111-4111-8111-111111111111' };
 const FROM = '5511987654321';
 const send = async (word, sess = session, context = {}) => {
   const sendText = jest.fn().mockResolvedValue({ entregue: true });
   const handled = await handleKeyword(word, FROM, sess, { sendText, ...context });
-  return { handled, reply: sendText.mock.calls[0]?.[0] };
+  return { handled, reply: sendText.mock.calls[0]?.[0], buttons: sendText.mock.calls[0]?.[2] };
 };
 
 beforeEach(() => { mockHandleOptOut.mockReset().mockResolvedValue(true); mockOptIn.mockReset().mockResolvedValue('restored'); });
@@ -109,5 +110,35 @@ describe('VOLTAR undoes SAIR', () => {
   test.each(['VOLTAR AMANHA', 'QUERO VOLTAR', 'VOLTA'])('%s is not the word', async word => {
     expect((await send(word)).handled).toBe(false);
     expect(mockOptIn).not.toHaveBeenCalled();
+  });
+});
+
+describe('buttons', () => {
+  test('the SAIR reply carries a button that undoes it, in the language of the word', async () => {
+    expect((await send('SAIR')).buttons).toEqual([{ id: 'kw_VOLTAR', title: 'Voltar a receber' }]);
+    expect((await send('BAJA')).buttons).toEqual([{ id: 'kw_ALTA', title: 'Volver a recibir' }]);
+    expect((await send('STOP')).buttons).toEqual([{ id: 'kw_START', title: 'Get them again' }]);
+  });
+
+  test('the VOLTAR reply carries a button that stops them again', async () => {
+    expect((await send('VOLTAR')).buttons).toEqual([{ id: 'kw_SAIR', title: 'Sair das promoções' }]);
+  });
+
+  test('a reply that says the save failed carries no button', async () => {
+    mockHandleOptOut.mockResolvedValue(false);
+    expect((await send('SAIR')).buttons).toBeUndefined();
+  });
+
+  test('a tap on one of these buttons is read as its word, whatever the title says', () => {
+    expect(keywordText('Sair das promoções', { id: 'kw_SAIR' })).toBe('SAIR');
+    expect(keywordText('Voltar a receber', { id: 'kw_VOLTAR' })).toBe('VOLTAR');
+    expect(keywordText('Volver a recibir', { id: 'kw_ALTA' })).toBe('ALTA');
+  });
+
+  test('any other button, or an id that names no opt word, is read by its text', () => {
+    expect(keywordText('📅 Nova reserva', { id: 'action_make_reservation' })).toBe('📅 NOVA RESERVA');
+    expect(keywordText('x', { id: 'kw_RELATORIO' })).toBe('X');
+    expect(keywordText('  sair ', null)).toBe('SAIR');
+    expect(keywordText(undefined, null)).toBe('');
   });
 });

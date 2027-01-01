@@ -20,7 +20,7 @@ const { getOrCreateSession, getSessionByPhone, setSessionRestaurant,
 const { getAllActiveRestaurants } = require('../restaurant-registry');
 const { getWhatsAppProvider } = require('../whatsapp-sender');
 const { processWithAI, cleanHistoryForStorage } = require('../../_services/whatsapp/conversation');
-const { handleKeyword, isOptOut } = require('../../_services/whatsapp/keyword-handler');
+const { handleKeyword, isOptOut, keywordText } = require('../../_services/whatsapp/keyword-handler');
 const { isRateLimited } = require('../../_services/whatsapp/rate-limiter');
 const { findPendingFeedbackForPhone, processFeedbackReply } = require('../../_services/feedbackService');
 const { handleSurveyReply } = require('../../_services/surveyReplyHandler');
@@ -517,7 +517,7 @@ async function processMessage(adapter, msg, options = {}) {
           logger.warn(`[${providerName}] Não foi possível checar se o restaurante ainda existe:`, e.message);
           // An opt-out needs only the id, and the provider may not deliver it again:
           // the keyword step below handles it and returns.
-          if (typeof text !== 'string' || !isOptOut(text.trim().toUpperCase())) {
+          if (!isOptOut(keywordText(text, interactiveSelection))) {
             return { handled: false, retryable: true, skipped: 'restaurant_lookup_failed' };
           }
           restaurantUnknown = true;
@@ -555,15 +555,16 @@ async function processMessage(adapter, msg, options = {}) {
   //     STOP) have a valid session. Previously ran at step 4, before session mgmt —
   //     which caused RELATORIO to silently fail because restaurantId was always null.
   if (text && typeof text === 'string') {
-    const normalizedText = text.trim().toUpperCase();
+    const normalizedText = keywordText(text, interactiveSelection);
     try {
       const handled = await handleKeyword(normalizedText, from, session, {
         ...receiverContext,
         optOutMustBeSaved: restaurantUnknown,
         beforeReportSend: () => reserveSendAttempt(identity, messageId),
         releaseRejectedReport: () => releaseRejectedSend(identity, messageId),
-        sendText: (body, purpose = 'keyword') =>
-          enviarComGuarda(adapter, from, body, purpose, receiverContext, sendAttempt),
+        sendText: (body, purpose = 'keyword', buttons) =>
+          enviarComGuarda(adapter, from, body, purpose,
+            buttons ? { ...receiverContext, buttons } : receiverContext, sendAttempt),
       });
       if (handled) {
         // The outer finally releases the account-scoped lock on this early exit.

@@ -24,6 +24,7 @@ var mockConsent = { allowed: true };
 jest.mock('../_lib/marketing-consent', () => ({
   marketingSendAllowed: async () => mockConsent,
   optOutFooter: () => 'Para não receber mais mensagens como esta, responda SAIR.',
+  optOutButton: () => ({ id: 'kw_SAIR', title: 'Sair das promoções' }),
 }));
 jest.mock('../_lib/test-mode', () => ({
   guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
