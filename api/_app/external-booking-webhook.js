@@ -215,7 +215,7 @@ module.exports = async (req, res) => {
       return res.status(500).json({ success: false, error: 'Failed to create reservation' });
     }
 
-    logger.info(`[ExternalBooking] Created reservation ${reservation.id} from ${source} for ${customerName}`);
+    logger.info(`[ExternalBooking] Created reservation ${reservation.id} from ${source}`, { customer_name: customerName });
     return res.status(201).json({
       success: true,
       action: 'created',

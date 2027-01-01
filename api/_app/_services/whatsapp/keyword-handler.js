@@ -120,7 +120,7 @@ async function handleKeyword(normalizedText, from, session = null, context = {})
       // restaurant_id and restaurant config are guaranteed available here.
       const restaurantId = session?.restaurant_id || session?.restaurant?.id || null;
       const language = session?.restaurant?.agent_language || 'pt-BR';
-      logger.info('[RELATORIO] start', { from, restaurantId });
+      logger.info('[RELATORIO] start', { phone: from, restaurantId });
 
       // Reports contain guest and revenue data. A restaurant-bound session is
       // not proof that the sender is the manager: any guest can open one.
@@ -153,7 +153,7 @@ async function handleKeyword(normalizedText, from, session = null, context = {})
           throw new Error('Report was not delivered');
         }
       } else {
-        logger.warn('RELATORIO keyword: no restaurant found in session', { from });
+        logger.warn('RELATORIO keyword: no restaurant found in session', { phone: from });
       }
     } catch (e) {
       logger.error('RELATORIO keyword handling error:', e.message);

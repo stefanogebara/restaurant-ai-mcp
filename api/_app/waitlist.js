@@ -241,7 +241,7 @@ async function sendSMSNotification(customerName, customerPhone, partySize) {
       from: process.env.TWILIO_PHONE_NUMBER,
       to: customerPhone,
     });
-    logger.info(`SMS sent to ${customerPhone}`);
+    logger.info('SMS sent', { phone: customerPhone });
     return true;
   } catch (error) {
     logger.error('Failed to send SMS:', error);

@@ -345,7 +345,7 @@ module.exports = async (req, res) => {
       // Method 0: Multi-tenant session lookup (for WhatsApp)
       if (!restaurant && MULTI_TENANT_MODE && senderPhone) {
         try {
-          logger.debug(`Multi-tenant mode: Checking session for ${senderPhone}`);
+          logger.debug('Multi-tenant mode: Checking session', { phone: senderPhone });
           const session = await getSessionByPhone(senderPhone);
 
           if (session && session.restaurant_confirmed && session.restaurant) {
@@ -374,11 +374,11 @@ module.exports = async (req, res) => {
       // Method 1: Look up by phone number (preferred - single-tenant mode)
       if (!restaurant && calledNumber) {
         try {
-          logger.debug(`Looking up restaurant by phone: ${calledNumber}`);
+          logger.debug('Looking up restaurant by phone', { phone: calledNumber });
           restaurant = await getRestaurantByPhone(calledNumber);
           logger.info(`Loaded restaurant: ${restaurant.name} (${restaurant.language})`);
         } catch (error) {
-          logger.warn(`Restaurant not found for phone ${calledNumber}:`, { message: error.message });
+          logger.warn('Restaurant not found for phone', { phone: calledNumber, message: error.message });
         }
       }
 

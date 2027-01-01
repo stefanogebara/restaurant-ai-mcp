@@ -115,7 +115,7 @@ async function sendReservationConfirmationSMS(customerPhone, reservationDetails)
       to: formattedPhone
     });
 
-    logger.info(`SMS confirmation sent to ${formattedPhone}`, { messageSid: message.sid });
+    logger.info('SMS confirmation sent', { phone: formattedPhone, messageSid: message.sid });
     return { success: true, messageSid: message.sid };
   } catch (error) {
     logger.error('Error sending SMS confirmation', error);

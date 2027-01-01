@@ -42,7 +42,7 @@ async function findRecentReservation(phoneNumber, restaurantId = null) {
       }
     }
 
-    logger.info(` Finding reservation for phone: ${phoneNumber} -> variants: ${phoneVariants.join(', ')}`);
+    logger.info(' Finding reservation by phone', { phone: phoneNumber, variants: phoneVariants.length });
 
     let query = centralSupabase
       .from('reservations')

@@ -24,7 +24,7 @@ async function getRestaurantByPhone(phoneNumber) {
   // Normalize phone number (remove spaces, dashes, etc.)
   const normalizedPhone = phoneNumber.replace(/[\s\-\(\)]/g, '');
 
-  logger.info(`[RestaurantLoader] Looking up restaurant for phone: ${phoneNumber} (normalized: ${normalizedPhone})`);
+  logger.info('[RestaurantLoader] Looking up restaurant by phone', { phone: normalizedPhone });
 
   try {
     // Query restaurant_config by phone number

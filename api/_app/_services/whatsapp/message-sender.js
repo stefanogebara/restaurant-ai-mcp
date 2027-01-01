@@ -81,7 +81,7 @@ async function sendInteractiveListMessage(to, bodyText, buttonText, sections, op
         definitiveFailure: response.status >= 400 && response.status < 500 };
     }
 
-    logger.info(` Interactive list sent to ${to}, messageId: ${data.messages?.[0]?.id}`);
+    logger.info(' Interactive list sent', { phone: to, messageId: data.messages?.[0]?.id });
     return { success: true, messageId: data.messages?.[0]?.id };
   } catch (error) {
     logger.error(' Interactive list send exception:', error);

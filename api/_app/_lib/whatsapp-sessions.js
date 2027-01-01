@@ -92,7 +92,7 @@ async function getOrCreateSession(senderPhone, conversationId, scope = null) {
   // cached restaurant after ownership of a receiving account changes.
   const cached = scope ? null : _getCachedSession(cacheKey);
   if (cached) {
-    logger.info(`[WhatsAppSessions] Cache hit for ${normalizedPhone} (session ${cached.id})`);
+    logger.info('[WhatsAppSessions] Cache hit', { phone: normalizedPhone, sessionId: cached.id });
     // Refresh expiry in DB fire-and-forget — don't block the response
     centralSupabase
       .from('whatsapp_sessions')
@@ -133,7 +133,7 @@ async function getOrCreateSession(senderPhone, conversationId, scope = null) {
         return null;
       }
 
-      logger.info(`[WhatsAppSessions] Existing session found for ${normalizedPhone}: ${existing.restaurant?.restaurant_name || 'No restaurant yet'}`);
+      logger.info(`[WhatsAppSessions] Existing session found: ${existing.restaurant?.restaurant_name || 'No restaurant yet'}`, { phone: normalizedPhone });
       if (!scope) _setCachedSession(cacheKey, existing);
       return existing;
     }
@@ -188,7 +188,7 @@ async function getOrCreateSession(senderPhone, conversationId, scope = null) {
 
       const isConflict = error.code === '23505';
       const isAborted = error.name === 'AbortError' || error.message?.includes('aborted') || error.message?.includes('signal');
-      logger.warn(`[SESSION_FAIL] insert attempt=${attempt} phone=${normalizedPhone} code=${error.code || 'N/A'} aborted=${isAborted} conflict=${isConflict} msg=${error.message?.slice(0, 100)}`);
+      logger.warn(`[SESSION_FAIL] insert attempt=${attempt} code=${error.code || 'N/A'} aborted=${isAborted} conflict=${isConflict} msg=${error.message?.slice(0, 100)}`, { phone: normalizedPhone });
 
       // Unique-violation means another Lambda won the race — committed row IS the right session.
       if (isConflict) {
@@ -212,11 +212,11 @@ async function getOrCreateSession(senderPhone, conversationId, scope = null) {
     }
 
     if (!newSession) {
-      logger.error(`[SESSION_FAIL] insert exhausted retries for ${normalizedPhone}: ${lastError?.message?.slice(0, 120)}`);
+      logger.error(`[SESSION_FAIL] insert exhausted retries: ${lastError?.message?.slice(0, 120)}`, { phone: normalizedPhone });
       return null;
     }
 
-    logger.info(`[WhatsAppSessions] New session created for ${normalizedPhone} id=${newSession.id}`);
+    logger.info(`[WhatsAppSessions] New session created id=${newSession.id}`, { phone: normalizedPhone });
     if (!scope) _setCachedSession(cacheKey, newSession);
     return newSession;
 
