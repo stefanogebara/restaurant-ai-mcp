@@ -14,6 +14,8 @@ const { createSecureLogger } = require('./secure-logger');
 const { whatsappBold } = require('./whatsapp-bold');
 
 const logger = createSecureLogger('WhatsAppSender');
+// A recipient's number goes to the log only under the key `phone`: the secure
+// logger masks by key name and leaves the message text as written.
 
 const WHATSAPP_API_URL = 'https://graph.facebook.com/v18.0';
 
@@ -118,7 +120,7 @@ async function sendViaMeta(to, message, options = {}) {
       };
     }
 
-    logger.info(`WhatsApp message sent to ${to}, msgId=${data.messages?.[0]?.id}`);
+    logger.info('WhatsApp message sent', { phone: to, msgId: data.messages?.[0]?.id });
     return { success: true, messageId: data.messages?.[0]?.id };
   } catch (error) {
     logger.error('WhatsApp send exception:', error);
@@ -158,7 +160,7 @@ async function sendViaTwilio(to, message) {
       to: toNumber
     });
 
-    logger.info(`Twilio WhatsApp message sent to ${to}, sid=${result.sid}`);
+    logger.info('Twilio WhatsApp message sent', { phone: to, sid: result.sid });
     return { success: true, messageId: result.sid };
   } catch (error) {
     logger.error('Twilio WhatsApp send exception:', error);
@@ -388,7 +390,7 @@ async function sendWhatsAppAudioMessage(to, audioUrl, options = {}) {
       return { success: false, error: data.error?.message || 'Failed to send audio', code: data.error?.code };
     }
 
-    logger.info(`WhatsApp audio sent to ${to}, msgId=${data.messages?.[0]?.id}`);
+    logger.info('WhatsApp audio sent', { phone: to, msgId: data.messages?.[0]?.id });
     return { success: true, messageId: data.messages?.[0]?.id };
   } catch (error) {
     logger.error('WhatsApp audio send exception:', error);
@@ -431,7 +433,7 @@ async function sendWhatsAppImageMessage(to, imageUrl, caption) {
 
     const data = await response.json();
     if (data.messages?.[0]?.id) {
-      logger.info('WhatsApp image sent', { to: to.slice(0, 4) + '****', messageId: data.messages[0].id });
+      logger.info('WhatsApp image sent', { phone: to, messageId: data.messages[0].id });
       return { success: true, messageId: data.messages[0].id };
     }
     logger.error('WhatsApp image send failed', { response: data });
@@ -489,7 +491,7 @@ async function sendWhatsAppDocumentMessage(to, documentUrl, caption = '', filena
         definitiveFailure: response.status >= 400 && response.status < 500 };
     }
 
-    logger.info(`WhatsApp document sent to ${to}, msgId=${data.messages?.[0]?.id}`);
+    logger.info('WhatsApp document sent', { phone: to, msgId: data.messages?.[0]?.id });
     return { success: true, messageId: data.messages?.[0]?.id };
   } catch (error) {
     logger.error('WhatsApp document send exception:', error);
