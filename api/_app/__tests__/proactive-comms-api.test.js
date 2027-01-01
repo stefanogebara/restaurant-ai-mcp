@@ -19,6 +19,12 @@ var mockSupabaseAdmin = {
 // Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
 // send is allowed unless a test sets mockGuestAllowed to false.
 var mockGuestAllowed = true;
+// The opt-out list itself: marketing-consent.test.js. Here it is a switch.
+var mockConsent = { allowed: true };
+jest.mock('../_lib/marketing-consent', () => ({
+  marketingSendAllowed: async () => mockConsent,
+  optOutFooter: () => 'Para não receber mais mensagens como esta, responda SAIR.',
+}));
 jest.mock('../_lib/test-mode', () => ({
   guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
   guestEmailAllowed: async () => mockGuestAllowed === true,
@@ -376,6 +382,30 @@ describe('proactive-comms API — POST send', () => {
       expect(updated).toBe(false);
     } finally {
       mockGuestAllowed = true;
+    }
+  });
+
+  test.each([
+    ['a guest who answered SAIR is refused with opted_out', { allowed: false, reason: 'opted_out' }, 409, 'opted_out'],
+    ['an unreadable opt-out list answers like a send failure', { allowed: false, reason: 'unknown' }, 502, 'send_failed'],
+  ])('%s, nothing is sent and the item stays approved', async (_name, consent, status, error) => {
+    let updated = false;
+    mockSchemaFrom.mockReturnValue({
+      select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({
+        data: { id: ITEM_ID, restaurant_id: RESTAURANT_ID, status: 'approved', draft_message: 'Olá!', customer_phone: '+5511999' }, error: null,
+      }) }) }) }),
+      update: () => { updated = true; return {}; },
+    });
+    mockConsent = consent;
+    try {
+      const res = mockRes();
+      await handler({ method: 'POST', headers: {}, query: { id: ITEM_ID, action: 'send' } }, res);
+      expect(res.status).toHaveBeenCalledWith(status);
+      expect(res.json.mock.calls[0][0]).toMatchObject({ success: false, error });
+      expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+      expect(updated).toBe(false);
+    } finally {
+      mockConsent = { allowed: true };
     }
   });
 

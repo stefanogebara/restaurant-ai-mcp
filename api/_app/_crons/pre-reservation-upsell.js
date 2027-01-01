@@ -21,6 +21,7 @@ const { sendWhatsAppMessage, isWhatsAppConfigured } = require('../_lib/whatsapp-
 const { generateUpsellMessage, buildFallbackMessage } = require('../_lib/upsell-generator');
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { guestSendAllowed } = require('../_lib/test-mode');
+const { marketingSendAllowed, optOutFooter } = require('../_lib/marketing-consent');
 const { initSentry } = require('../_lib/sentry');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { isCronEnabled } = require('../_lib/cron-config');
@@ -220,6 +221,17 @@ module.exports = async (req, res) => {
           continue;
         }
 
+        // A guest who answered SAIR gets no suggestion. Asked before the AI call too.
+        const consent = await marketingSendAllowed(restaurantId, customer_phone);
+        if (!consent.allowed) {
+          results.skipped++;
+          // Opted out: a row, so no later run asks again. Could not tell: no row, a later run retries.
+          if (consent.reason === 'opted_out') {
+            await logToUpsellMessages(restaurantId, reservation_id, customer_phone, null, null, 'skipped');
+          }
+          continue;
+        }
+
         const lang = detectLangFromPhone(customer_phone);
         const forms = formsOf(customer_phone);
         const guest = (profiles || []).filter((p) => forms.includes(p.customer_phone));
@@ -270,7 +282,7 @@ module.exports = async (req, res) => {
         }
 
         // Send via WhatsApp
-        const sendResult = await sendWhatsAppMessage(customer_phone, message);
+        const sendResult = await sendWhatsAppMessage(customer_phone, `${message}\n\n${optOutFooter(lang)}`);
 
         if (sendResult.success) {
           results.sent++;

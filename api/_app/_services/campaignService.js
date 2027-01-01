@@ -112,16 +112,9 @@ async function createCampaign(restaurantId, { name, segment, message, scheduledA
   }
 
   // Filter out opted-out customers
-  const phones = customers.map(c => c.phone);
-  const { data: optedOut } = await supabaseAdmin
-    .from('customer_consent')
-    .select('customer_phone')
-    .eq('restaurant_id', restaurantId)
-    .eq('consent_type', 'marketing')
-    .eq('opted_in', false)
-    .in('customer_phone', phones);
-
-  const optedOutPhones = new Set((optedOut || []).map(c => c.customer_phone));
+  // Compared by the forms of each number, not as written (../_lib/marketing-consent).
+  const optedOutPhones = await require('../_lib/marketing-consent')
+    .optedOutAmong(restaurantId, customers.map(c => c.phone));
   const eligibleCustomers = customers.filter(c => !optedOutPhones.has(c.phone));
 
   if (eligibleCustomers.length === 0) {
@@ -398,35 +391,8 @@ async function processActiveCampaigns() {
  * Handle opt-out from marketing messages.
  */
 async function handleOptOut(restaurantId, customerPhone) {
-  const { error } = await supabaseAdmin
-    .from('customer_consent')
-    .upsert({
-      restaurant_id: restaurantId,
-      customer_phone: customerPhone,
-      consent_type: 'marketing',
-      opted_in: false,
-      opted_out_at: new Date().toISOString(),
-    }, { onConflict: 'restaurant_id,customer_phone,consent_type' });
-
-  if (error) {
-    logger.error('Failed to record opt-out', { error: error.message });
-    return false;
-  }
-
-  // Also mark any pending campaign recipients as opted_out
-  await supabaseAdmin
-    .from('campaign_recipients')
-    .update({ status: 'opted_out' })
-    .eq('restaurant_id', restaurantId)
-    .eq('customer_phone', customerPhone)
-    .eq('status', 'pending');
-
-  logger.info('Customer opted out of marketing', {
-    phone: customerPhone.slice(0, 4) + '***',
-    restaurantId,
-  });
-
-  return true;
+  // One rule for saving an opt-out: ../_lib/marketing-consent.
+  return require('../_lib/marketing-consent').recordMarketingOptOut(restaurantId, customerPhone);
 }
 
 /**

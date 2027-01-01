@@ -6,6 +6,12 @@ const mockLogCronRun = jest.fn();
 // Test mode itself: test-mode.test.js. Here the guard is a switch: every guest
 // send is allowed unless a test sets mockGuestAllowed to false.
 var mockGuestAllowed = true;
+// The opt-out list itself: marketing-consent.test.js. Here it is a switch.
+var mockConsent = { allowed: true };
+jest.mock('../_lib/marketing-consent', () => ({
+  marketingSendAllowed: async () => mockConsent,
+  optOutFooter: () => 'Para não receber mais mensagens como esta, responda SAIR.',
+}));
 jest.mock('../_lib/test-mode', () => ({
   guestSendAllowed: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
   guestEmailAllowed: async () => mockGuestAllowed === true,
@@ -243,6 +249,72 @@ describe('pre-reservation-upsell cron', () => {
       expect(upserts).toEqual([]);
     } finally {
       mockGuestAllowed = true;
+    }
+  });
+
+  it('a guest who answered SAIR gets no suggestion, and a skipped row so no run asks again', async () => {
+    setTableData('restaurant_config', [
+      {
+        id: 'r1',
+        restaurant_name: 'Bella Italia',
+        restaurant_profile: { signature_dishes: [{ name: 'Pasta', description: 'Fresh' }] },
+        notification_preferences: { pre_reservation_upsell: true },
+      },
+    ]);
+    setTableData('reservations', [
+      { id: '1', reservation_id: 'res-001', customer_name: 'Alice', customer_phone: '+1555000001', date: '2026-03-15', time: '20:00', party_size: 2 },
+    ]);
+    setTableData('upsell_messages_log', []);
+    setTableData('customer_ltv', []);
+    setTableData('manager_memory', [{ content: 'Cacio e pepe' }]);
+    const upserts = [];
+    const base = mockFrom.getMockImplementation();
+    mockFrom.mockImplementation((table) => {
+      const q = base(table);
+      if (table === 'upsell_messages_log') q.upsert = jest.fn((row) => { upserts.push(row); return Promise.resolve({ data: null, error: null }); });
+      return q;
+    });
+    mockConsent = { allowed: false, reason: 'opted_out' };
+    try {
+      const res = mockRes();
+      await handler(mockReq('Bearer test-secret'), res);
+      expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+      expect(upserts).toHaveLength(1);
+    } finally {
+      mockConsent = { allowed: true };
+    }
+  });
+
+  it('a suggestion that is sent tells the guest the word that stops them', async () => {
+    setTableData('restaurant_config', [
+      {
+        id: 'r1',
+        restaurant_name: 'Bella Italia',
+        restaurant_profile: { signature_dishes: [{ name: 'Pasta', description: 'Fresh' }] },
+        notification_preferences: { pre_reservation_upsell: true },
+      },
+    ]);
+    setTableData('reservations', [
+      { id: '1', reservation_id: 'res-001', customer_name: 'Alice', customer_phone: '+1555000001', date: '2026-03-15', time: '20:00', party_size: 2 },
+    ]);
+    setTableData('upsell_messages_log', []);
+    setTableData('customer_ltv', []);
+    setTableData('manager_memory', [{ content: 'Cacio e pepe' }]);
+    const upserts = [];
+    const base = mockFrom.getMockImplementation();
+    mockFrom.mockImplementation((table) => {
+      const q = base(table);
+      if (table === 'upsell_messages_log') q.upsert = jest.fn((row) => { upserts.push(row); return Promise.resolve({ data: null, error: null }); });
+      return q;
+    });
+    mockSendWhatsAppMessage.mockResolvedValue({ success: true });
+    try {
+      const res = mockRes();
+      await handler(mockReq('Bearer test-secret'), res);
+      expect(mockSendWhatsAppMessage.mock.calls[0][1]).toContain('responda SAIR');
+      
+    } finally {
+      
     }
   });
 
