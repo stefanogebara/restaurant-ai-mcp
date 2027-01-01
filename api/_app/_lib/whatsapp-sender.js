@@ -258,7 +258,7 @@ async function sendTemplateMessage(to, templateName, languageCode = 'en', bodyPa
       return { success: false, error: data.error?.message || 'Failed to send template', errorCode: data.error?.code };
     }
 
-    logger.info(`Template '${templateName}' sent, messageId: ${data.messages?.[0]?.id}`);
+    logger.info(`Template '${templateName}' sent, messageId: ${String(data.messages?.[0]?.id).slice(-8)}`);
     // The id under which this person's messages arrive. A Brazilian mobile may lose its ninth digit in it.
     const waId = data.contacts?.[0]?.wa_id;
     return { success: true, messageId: data.messages?.[0]?.id, ...(waId ? { waId } : {}) };

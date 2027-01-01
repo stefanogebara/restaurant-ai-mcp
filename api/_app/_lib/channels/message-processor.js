@@ -220,7 +220,7 @@ async function processMessage(adapter, msg, options = {}) {
 
   // Only a COMPLETED message is duplicate. A failed attempt must be retried.
   if (messageId && await wasCompleted(identity, messageId)) {
-    logger.info(`[${providerName}] Duplicate message ${messageId}, skipping`);
+    logger.info(`[${providerName}] Duplicate message ${String(messageId).slice(-8)}, skipping`);
     return { handled: true };
   }
   if (await hasSendAttempt(identity, messageId)) {

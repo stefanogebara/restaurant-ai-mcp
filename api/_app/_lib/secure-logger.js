@@ -108,6 +108,19 @@ function maskValue(value, visibleChars = 2) {
 }
 
 /**
+ * Meta's message id (wamid) holds the recipient's phone number in base64, so
+ * the whole id in a log is the phone number for anyone who decodes it. Keep
+ * the last characters: they are the unique part and are enough to trace a
+ * message. Works on an id alone and on an id inside a longer text.
+ * @param {any} value
+ * @returns {any} the same value, with every wamid cut
+ */
+function shortMessageId(value) {
+  if (typeof value !== 'string' || !value.includes('wamid.')) return value;
+  return value.replace(/wamid\.[A-Za-z0-9+/_=-]+/g, id => `wamid…${id.slice(-8)}`);
+}
+
+/**
  * Recursively sanitize an object for logging
  * @param {any} obj - Object to sanitize
  * @param {Set} seen - Set of seen objects (for circular reference detection)
@@ -117,7 +130,7 @@ function sanitizeForLogging(obj, seen = new Set()) {
   if (obj === null || obj === undefined) return obj;
 
   // Handle primitive types
-  if (typeof obj !== 'object') return obj;
+  if (typeof obj !== 'object') return shortMessageId(obj);
 
   // Handle circular references
   if (seen.has(obj)) return '[Circular]';
@@ -136,7 +149,7 @@ function sanitizeForLogging(obj, seen = new Set()) {
     } else if (typeof value === 'object' && value !== null) {
       sanitized[key] = sanitizeForLogging(value, seen);
     } else {
-      sanitized[key] = value;
+      sanitized[key] = shortMessageId(value);
     }
   }
 
@@ -195,9 +208,9 @@ function createSecureLogger(prefix = '') {
      */
     info(message, data = null) {
       if (data) {
-        console.log(`${formatPrefix} ${message}`, sanitizeForLogging(data));
+        console.log(`${formatPrefix} ${shortMessageId(message)}`, sanitizeForLogging(data));
       } else {
-        console.log(`${formatPrefix} ${message}`);
+        console.log(`${formatPrefix} ${shortMessageId(message)}`);
       }
     },
 
@@ -208,9 +221,9 @@ function createSecureLogger(prefix = '') {
      */
     warn(message, data = null) {
       if (data) {
-        console.warn(`${formatPrefix} ${message}`, sanitizeForLogging(data));
+        console.warn(`${formatPrefix} ${shortMessageId(message)}`, sanitizeForLogging(data));
       } else {
-        console.warn(`${formatPrefix} ${message}`);
+        console.warn(`${formatPrefix} ${shortMessageId(message)}`);
       }
     },
 
@@ -221,16 +234,16 @@ function createSecureLogger(prefix = '') {
      */
     error(message, error = null) {
       if (error instanceof Error) {
-        console.error(`${formatPrefix} ${message}`, {
+        console.error(`${formatPrefix} ${shortMessageId(message)}`, {
           name: error.name,
           message: error.message,
           // Don't log full stack in production to avoid info leakage
           stack: process.env.NODE_ENV === 'development' ? error.stack : undefined,
         });
       } else if (error) {
-        console.error(`${formatPrefix} ${message}`, sanitizeForLogging(error));
+        console.error(`${formatPrefix} ${shortMessageId(message)}`, sanitizeForLogging(error));
       } else {
-        console.error(`${formatPrefix} ${message}`);
+        console.error(`${formatPrefix} ${shortMessageId(message)}`);
       }
     },
 
@@ -243,9 +256,9 @@ function createSecureLogger(prefix = '') {
       if (process.env.NODE_ENV !== 'development') return;
 
       if (data) {
-        console.log(`${formatPrefix} [DEBUG] ${message}`, sanitizeForLogging(data));
+        console.log(`${formatPrefix} [DEBUG] ${shortMessageId(message)}`, sanitizeForLogging(data));
       } else {
-        console.log(`${formatPrefix} [DEBUG] ${message}`);
+        console.log(`${formatPrefix} [DEBUG] ${shortMessageId(message)}`);
       }
     },
 
@@ -278,6 +291,7 @@ module.exports = {
   isSensitiveKey,
   maskValue,
   sanitizeForLogging,
+  shortMessageId,
   sanitizeHeaders,
   sanitizeBody,
   createSecureLogger,
