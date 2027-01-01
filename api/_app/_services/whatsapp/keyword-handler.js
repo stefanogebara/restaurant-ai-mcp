@@ -10,15 +10,27 @@ const { supabaseAdmin } = require('../../_lib/supabase');
 // cancels a booking.
 const OPT_OUT = ['STOP', 'UNSUBSCRIBE', 'PARAR', 'SAIR', 'BAJA'];
 const OPT_OUT_REPLY = {
-  pt: { saved: 'Pronto: você não vai mais receber mensagens promocionais nossas. Avisos das suas reservas continuam chegando.',
+  pt: { saved: 'Pronto: você não vai mais receber mensagens promocionais nossas. Avisos das suas reservas continuam chegando. Para voltar a receber, envie VOLTAR.',
     failed: 'Não conseguimos registrar o seu pedido agora. Envie SAIR de novo em alguns minutos.' },
-  es: { saved: 'Listo: ya no recibirás mensajes promocionales nuestros. Los avisos de tus reservas siguen llegando.',
+  es: { saved: 'Listo: ya no recibirás mensajes promocionales nuestros. Los avisos de tus reservas siguen llegando. Para volver a recibirlos, envía ALTA.',
     failed: 'No pudimos registrar tu pedido ahora. Envía BAJA de nuevo en unos minutos.' },
-  en: { saved: 'Done: you will no longer get promotional messages from us. Notices about your bookings still arrive.',
+  en: { saved: 'Done: you will no longer get promotional messages from us. Notices about your bookings still arrive. To get them again, send START.',
     failed: 'We could not save your request just now. Send STOP again in a few minutes.' },
 };
 const optOutLanguage = word => (word === 'SAIR' || word === 'PARAR' ? 'pt' : word === 'BAJA' ? 'es' : 'en');
 const isOptOut = (normalizedText) => OPT_OUT.includes(normalizedText);
+
+// The words that undo an opt-out. They act only for a guest who opted out:
+// from anyone else they are an ordinary message and go on to the conversation.
+const OPT_IN = { VOLTAR: 'pt', ALTA: 'es', START: 'en', SUBSCRIBE: 'en' };
+const OPT_IN_REPLY = {
+  pt: { restored: 'Pronto: você voltou a receber mensagens promocionais nossas. Para parar de novo, envie SAIR.',
+    failed: 'Não conseguimos registrar o seu pedido agora. Envie VOLTAR de novo em alguns minutos.' },
+  es: { restored: 'Listo: vuelves a recibir mensajes promocionales nuestros. Para dejar de recibirlos, envía BAJA.',
+    failed: 'No pudimos registrar tu pedido ahora. Envía ALTA de nuevo en unos minutos.' },
+  en: { restored: 'Done: you will get promotional messages from us again. To stop them, send STOP.',
+    failed: 'We could not save your request just now. Send START again in a few minutes.' },
+};
 
 async function isVerifiedReportManager(restaurantId, from) {
   if (!restaurantId || !from) return false;
@@ -174,6 +186,15 @@ async function handleKeyword(normalizedText, from, session = null, context = {})
   }
 
   // Opt-out keywords for marketing campaigns
+  if (OPT_IN[normalizedText]) {
+    const restaurantId = session?.restaurant_id || session?.restaurant?.id;
+    if (!restaurantId) return false;
+    const outcome = await require('../../_lib/marketing-consent').recordMarketingOptIn(restaurantId, from);
+    if (outcome === 'not_opted_out') return false;
+    await sendText(OPT_IN_REPLY[OPT_IN[normalizedText]][outcome === 'restored' ? 'restored' : 'failed']);
+    return true;
+  }
+
   if (isOptOut(normalizedText)) {
     // Not saved until the database says so: with no restaurant on the
     // conversation there is nothing to save, and the guest must not be told

@@ -77,6 +77,33 @@ async function recordMarketingOptOut(restaurantId, phone) {
 }
 
 /**
+ * Undo a guest's opt-out (VOLTAR). Only a guest who opted out has anything to
+ * undo: for anyone else nothing is written.
+ * @returns {Promise<'restored'|'not_opted_out'|'failed'>}
+ */
+async function recordMarketingOptIn(restaurantId, phone) {
+  const mine = forms(phone);
+  if (!restaurantId || !mine.length) return 'not_opted_out';
+  try {
+    const { data, error } = await supabaseAdmin.from('customer_consent').select('customer_phone')
+      .eq('restaurant_id', restaurantId).eq('consent_type', 'marketing').eq('opted_in', false);
+    if (error) throw new Error(error.message);
+    // The rows as they are stored, in whatever form the number was saved.
+    const stored = [...new Set((data || []).map(row => row.customer_phone)
+      .filter(saved => forms(saved).some(form => mine.includes(form))))];
+    if (!stored.length) return 'not_opted_out';
+    const { error: writeError } = await supabaseAdmin.from('customer_consent')
+      .update({ opted_in: true, opted_in_at: new Date().toISOString() })
+      .eq('restaurant_id', restaurantId).eq('consent_type', 'marketing').in('customer_phone', stored);
+    if (writeError) throw new Error(writeError.message);
+    return 'restored';
+  } catch (error) {
+    logger.error('Failed to record opt-in', { error: error.message });
+    return 'failed';
+  }
+}
+
+/**
  * For a job that walks many guests: one read, then has(phone) for each.
  * When the list cannot be read, every guest counts as opted out.
  * @returns {Promise<{has: (phone: string) => boolean}>}
@@ -99,4 +126,4 @@ const FOOTER = {
 /** The line that tells a guest how to stop promotional messages. */
 const optOutFooter = language => FOOTER[String(language || '').slice(0, 2).toLowerCase()] || FOOTER.en;
 
-module.exports = { marketingSendAllowed, optedOutAmong, optedOutMatcher, recordMarketingOptOut, optOutFooter };
+module.exports = { marketingSendAllowed, optedOutAmong, optedOutMatcher, recordMarketingOptIn, recordMarketingOptOut, optOutFooter };
