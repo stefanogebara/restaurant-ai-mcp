@@ -10,6 +10,7 @@ let mockRows = [];
 let mockError = null;
 const mockUpsert = jest.fn(() => Promise.resolve({ error: null }));
 const mockRecipients = jest.fn();
+const mockOptIn = jest.fn(() => Promise.resolve({ error: null }));
 jest.mock('../_lib/db/clients', () => ({
   supabaseAdmin: {
     from: table => {
@@ -19,13 +20,14 @@ jest.mock('../_lib/db/clients', () => ({
         return chain;
       }
       const chain = { select: () => chain, eq: () => chain, upsert: (...a) => mockUpsert(...a),
+        update: v => ({ eq: () => ({ eq: () => ({ in: (_c, phones) => mockOptIn(v, phones) }) }) }),
         then: (ok, fail) => Promise.resolve({ data: mockRows, error: mockError }).then(ok, fail) };
       return chain;
     },
   },
 }));
 
-const { marketingSendAllowed, optedOutAmong, recordMarketingOptOut, optOutFooter } = require('../_lib/marketing-consent');
+const { marketingSendAllowed, optedOutAmong, recordMarketingOptOut, recordMarketingOptIn, optOutFooter } = require('../_lib/marketing-consent');
 const R = '11111111-1111-4111-8111-111111111111';
 
 beforeEach(() => { mockRows = []; mockError = null; jest.clearAllMocks(); });
@@ -84,4 +86,35 @@ test('the footer names the word in the guest\'s language', () => {
   expect(optOutFooter('pt')).toContain('SAIR');
   expect(optOutFooter('es')).toContain('BAJA');
   expect(optOutFooter('en')).toContain('STOP');
+});
+
+describe('recordMarketingOptIn (VOLTAR)', () => {
+  test('a guest who opted out is put back, whatever form the number was saved in', async () => {
+    mockRows = [{ customer_phone: '+5511987654321' }, { customer_phone: '+5511912345678' }];
+    expect(await recordMarketingOptIn(R, '5511987654321')).toBe('restored');
+    expect(mockOptIn).toHaveBeenCalledTimes(1);
+    expect(mockOptIn.mock.calls[0][0]).toMatchObject({ opted_in: true });
+    expect(mockOptIn.mock.calls[0][0].opted_in_at).toEqual(expect.any(String));
+    expect(mockOptIn.mock.calls[0][1]).toEqual(['+5511987654321']);
+  });
+
+  test('a guest who never opted out: nothing is written', async () => {
+    mockRows = [{ customer_phone: '+5511912345678' }];
+    expect(await recordMarketingOptIn(R, '5511987654321')).toBe('not_opted_out');
+    expect(mockOptIn).not.toHaveBeenCalled();
+  });
+
+  test('a failed read or a failed write says failed', async () => {
+    mockError = { message: 'boom' };
+    expect(await recordMarketingOptIn(R, '5511987654321')).toBe('failed');
+    mockError = null;
+    mockRows = [{ customer_phone: '+5511987654321' }];
+    mockOptIn.mockResolvedValueOnce({ error: { message: 'boom' } });
+    expect(await recordMarketingOptIn(R, '5511987654321')).toBe('failed');
+  });
+
+  test('no restaurant or no phone: not_opted_out, nothing read', async () => {
+    expect(await recordMarketingOptIn(null, '5511987654321')).toBe('not_opted_out');
+    expect(await recordMarketingOptIn(R, '')).toBe('not_opted_out');
+  });
 });

@@ -5,6 +5,8 @@
 
 const mockHandleOptOut = jest.fn();
 jest.mock('../_services/campaignService', () => ({ handleOptOut: (...a) => mockHandleOptOut(...a) }));
+const mockOptIn = jest.fn();
+jest.mock('../_lib/marketing-consent', () => ({ recordMarketingOptIn: (...a) => mockOptIn(...a) }));
 jest.mock('../_services/pdfReportService', () => ({ sendWeeklyReportViaWhatsApp: jest.fn() }));
 jest.mock('../_lib/supabase', () => ({ supabaseAdmin: {} }));
 jest.mock('../_lib/secure-logger', () => ({
@@ -20,7 +22,7 @@ const send = async (word, sess = session, context = {}) => {
   return { handled, reply: sendText.mock.calls[0]?.[0] };
 };
 
-beforeEach(() => { mockHandleOptOut.mockReset().mockResolvedValue(true); });
+beforeEach(() => { mockHandleOptOut.mockReset().mockResolvedValue(true); mockOptIn.mockReset().mockResolvedValue('restored'); });
 
 test.each(['SAIR', 'PARAR', 'STOP', 'UNSUBSCRIBE', 'BAJA'])('%s is an opt-out word', word => {
   expect(isOptOut(word)).toBe(true);
@@ -60,4 +62,52 @@ test('with no restaurant on the conversation nothing is saved, and the guest is 
 test('when the opt-out must be saved and is not, the message is left for the next delivery', async () => {
   mockHandleOptOut.mockResolvedValue(false);
   await expect(send('SAIR', session, { optOutMustBeSaved: true })).rejects.toThrow('Opt-out was not saved');
+});
+
+describe('VOLTAR undoes SAIR', () => {
+  test('the SAIR reply tells the guest the word that undoes it', async () => {
+    expect((await send('SAIR')).reply).toMatch(/envie VOLTAR/);
+    expect((await send('BAJA')).reply).toMatch(/envía ALTA/);
+    expect((await send('STOP')).reply).toMatch(/send START/);
+  });
+
+  test('VOLTAR from a guest who opted out puts them back and answers in Portuguese', async () => {
+    const { handled, reply } = await send('VOLTAR');
+    expect(handled).toBe(true);
+    expect(mockOptIn).toHaveBeenCalledWith(session.restaurant_id, FROM);
+    expect(reply).toMatch(/voltou a receber/);
+    expect(reply).toMatch(/SAIR/);
+  });
+
+  test('ALTA answers in Spanish, START and SUBSCRIBE in English', async () => {
+    expect((await send('ALTA')).reply).toMatch(/vuelves a recibir/);
+    expect((await send('START')).reply).toMatch(/get promotional messages from us again/);
+    expect((await send('SUBSCRIBE')).reply).toMatch(/get promotional messages from us again/);
+  });
+
+  test('from a guest who never opted out, the word is an ordinary message: no reply here', async () => {
+    mockOptIn.mockResolvedValue('not_opted_out');
+    const { handled, reply } = await send('VOLTAR');
+    expect(handled).toBe(false);
+    expect(reply).toBeUndefined();
+  });
+
+  test('with no restaurant on the conversation it is an ordinary message', async () => {
+    const { handled } = await send('VOLTAR', {});
+    expect(handled).toBe(false);
+    expect(mockOptIn).not.toHaveBeenCalled();
+  });
+
+  test('when the save fails, the guest is told so and not that they are back', async () => {
+    mockOptIn.mockResolvedValue('failed');
+    const { handled, reply } = await send('VOLTAR');
+    expect(handled).toBe(true);
+    expect(reply).toMatch(/Não conseguimos registrar/);
+    expect(reply).not.toMatch(/voltou a receber/);
+  });
+
+  test.each(['VOLTAR AMANHA', 'QUERO VOLTAR', 'VOLTA'])('%s is not the word', async word => {
+    expect((await send(word)).handled).toBe(false);
+    expect(mockOptIn).not.toHaveBeenCalled();
+  });
 });
