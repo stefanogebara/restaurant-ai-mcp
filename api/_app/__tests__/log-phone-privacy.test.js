@@ -23,8 +23,8 @@ function sourceFiles(dir, out = []) {
 
 // What may not be written into a log's text: a phone, a recipient or sender,
 // a guest's name. An id, a yes/no match, or a value cut by hand is allowed.
-const PERSONAL = /phone|customer_?name|callednumber|^(to|from|sender|recipient)$/i;
-const HARMLESS = /id\b|Id\b|match|\.slice\(|\.length\b/i;
+const PERSONAL = /phone|email|customer_?name|callednumber|^(to|from|sender|recipient)$/i;
+const HARMLESS = /id\b|Id\b|match|\.slice\(|\.length\b|maskValue\(|emailErr/i;
 const LOG_CALL = /\b(logger|log)\.(info|warn|error|debug)\(/;
 
 test('no log line writes a phone number or a guest name into its text', () => {
@@ -52,6 +52,28 @@ test('no log line passes a phone under the key "from" or "to"', () => {
     });
   }
   expect(found).toEqual([]);
+});
+
+// logger.info('Sent to:', customerEmail): a bare value after the text is not
+// under any key, so the logger cannot mask it.
+test('no log line passes an email or a phone as a bare value after its text', () => {
+  const found = [];
+  for (const file of sourceFiles(ROOT)) {
+    fs.readFileSync(file, 'utf8').split('\n').forEach((line, index) => {
+      const bare = line.match(/\b(?:logger|log)\.(?:info|warn|error|debug)\([^{]*,\s*([\w.?]+)\);\s*$/);
+      if (bare && /email|phone|^to$|^from$/i.test(bare[1]) && !/err|\.message$/i.test(bare[1])) {
+        found.push(`${path.relative(ROOT, file)}:${index + 1}  ${bare[1]}`);
+      }
+    });
+  }
+  expect(found).toEqual([]);
+});
+
+describe('the secure logger masks an email under any of the key names in use', () => {
+  test.each(['email', 'customer_email', 'customerEmail', 'contactEmail', 'ownerEmail'])('%s', key => {
+    expect(isSensitiveKey(key)).toBe(true);
+    expect(JSON.stringify(sanitizeForLogging({ [key]: 'guest.person@example.com' }))).not.toContain('guest.person');
+  });
 });
 
 describe('the secure logger masks a phone under any of the key names in use', () => {

@@ -53,7 +53,7 @@ module.exports = async (req, res) => {
       const result = await acceptInvite(token, user.sub);
       if (!result.success) return res.status(400).json({ success: false, error: result.error });
 
-      logger.info(`Invite accepted by ${user.email} for restaurant ${result.member.restaurant_id}`);
+      logger.info(`Invite accepted for restaurant ${result.member.restaurant_id}`, { email: user.email });
       return res.status(200).json({ success: true, member: result.member });
     }
 

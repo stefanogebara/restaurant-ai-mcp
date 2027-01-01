@@ -165,7 +165,7 @@ async function sendPaymentReceiptEmail({ customerEmail, amount, currency, invoic
         </p>
       `),
     });
-    logger.info('Payment receipt email sent to:', customerEmail);
+    logger.info('Payment receipt email sent', { email: customerEmail });
   } catch (err) {
     logger.error('Failed to send receipt email:', err.message);
   }
@@ -203,7 +203,7 @@ async function sendPaymentFailedEmail({ customerEmail, amount, currency, invoice
         </p>
       `),
     });
-    logger.info('Payment failed email sent to:', customerEmail);
+    logger.info('Payment failed email sent', { email: customerEmail });
   } catch (err) {
     logger.error('Failed to send payment failed email:', err.message);
   }
@@ -241,7 +241,7 @@ async function sendTrialEndingEmail({ customerEmail, trialEndsAt }) {
         </p>
       `),
     });
-    logger.info('Trial ending email sent to:', customerEmail);
+    logger.info('Trial ending email sent', { email: customerEmail });
   } catch (err) {
     logger.error('Failed to send trial ending email:', err.message);
   }
@@ -294,7 +294,7 @@ async function sendRetentionCampaignEmail({ customerEmail, customerName, message
       logger.error('Failed to send retention email:', error.message || JSON.stringify(error));
       return { sent: false, reason: error.message || 'resend_error' };
     }
-    logger.info('Retention campaign email sent to:', customerEmail);
+    logger.info('Retention campaign email sent', { email: customerEmail });
     return { sent: true };
   } catch (err) {
     logger.error('Failed to send retention email:', err.message);
@@ -372,7 +372,7 @@ async function sendReservationConfirmationEmail({
         </p>
       `),
     });
-    logger.info('Reservation confirmation email sent to:', customerEmail);
+    logger.info('Reservation confirmation email sent', { email: customerEmail });
   } catch (err) {
     logger.error('Failed to send reservation confirmation email:', err.message);
   }
@@ -451,7 +451,7 @@ async function sendNewBookingAlertEmail({
         </p>
       `),
     });
-    logger.info('New booking alert sent to restaurant owner:', ownerEmail);
+    logger.info('New booking alert sent to restaurant owner', { email: ownerEmail });
   } catch (err) {
     logger.error('Failed to send new booking alert email:', err.message);
   }
@@ -515,7 +515,7 @@ async function sendReferralRewardEmail(to, { referrerName, refereeRestaurantName
       `),
       text: plainText,
     });
-    logger.info('Referral reward email sent to:', to);
+    logger.info('Referral reward email sent', { email: to });
   } catch (err) {
     logger.error('Failed to send referral reward email:', err.message);
   }
@@ -562,7 +562,7 @@ async function sendInviteEmail({ to, inviteUrl, role }) {
       logger.error('Invite email was not accepted by provider:', error?.message || 'missing email id');
       return { accepted: false };
     }
-    logger.info('Invite email sent to:', to);
+    logger.info('Invite email sent', { email: to });
     return { accepted: true };
   } catch (err) {
     logger.error('Failed to send invite email:', err.message);
@@ -634,7 +634,7 @@ async function sendReservationCancellationEmail({
         </p>
       `),
     });
-    logger.info('Reservation cancellation email sent to:', customerEmail);
+    logger.info('Reservation cancellation email sent', { email: customerEmail });
   } catch (err) {
     logger.error('Failed to send reservation cancellation email:', err.message);
   }
@@ -706,7 +706,7 @@ async function sendReservationModificationEmail({
         </p>
       `),
     });
-    logger.info('Reservation modification email sent to:', customerEmail);
+    logger.info('Reservation modification email sent', { email: customerEmail });
   } catch (err) {
     logger.error('Failed to send reservation modification email:', err.message);
   }

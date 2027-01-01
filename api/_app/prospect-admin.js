@@ -29,7 +29,7 @@
 
 const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { verifyAuth } = require('./_lib/auth');
-const { createSecureLogger } = require('./_lib/secure-logger');
+const { createSecureLogger, maskValue } = require('./_lib/secure-logger');
 const { supabaseAdmin } = require('./_lib/supabase');
 const { sendWhatsAppMessage } = require('./_lib/whatsapp-sender');
 const { getProspectingPhoneNumberId } = require('./_lib/prospecting/routing');
@@ -165,7 +165,7 @@ module.exports = async (req, res) => {
   if (auth.error) return res.status(auth.status || 401).json({ success: false, error: auth.error });
   const email = String((auth.user && auth.user.email) || '').toLowerCase();
   if (!email || !adminEmails().includes(email)) {
-    logger.warn(`prospect-admin denied for ${email || 'unknown'}`);
+    logger.warn(`prospect-admin denied for ${email ? maskValue(email) : 'unknown'}`);
     return res.status(403).json({ success: false, error: 'Forbidden' });
   }
 
@@ -437,7 +437,7 @@ module.exports = async (req, res) => {
         disparou,
         forcar: true, // teste manual: ignora cooldown
       });
-      logger.info(`prospect-admin testar-alerta-numero nivel=${disparou ? 'disjuntor' : 'aviso'} by=${email}`);
+      logger.info(`prospect-admin testar-alerta-numero nivel=${disparou ? 'disjuntor' : 'aviso'} by=${maskValue(email)}`);
       return res.status(200).json({
         success: true,
         data: { nivel: disparou ? 'disjuntor' : 'aviso', obs: 'disjuntor NAO foi acionado — so a mensagem' },
@@ -471,7 +471,7 @@ module.exports = async (req, res) => {
           active: false,
         });
       }
-      logger.info(`prospect-admin template-create name=${created.name} by=${email}`);
+      logger.info(`prospect-admin template-create name=${created.name} by=${maskValue(email)}`);
       return res.status(200).json({ success: true, data: created });
     }
 
@@ -495,14 +495,14 @@ module.exports = async (req, res) => {
         results.profile = true;
       }
       if (!Object.keys(results).length) return res.status(400).json({ success: false, error: 'nothing to update' });
-      logger.info(`prospect-admin wa-profile updated ${Object.keys(results).join('+')} by=${email}`);
+      logger.info(`prospect-admin wa-profile updated ${Object.keys(results).join('+')} by=${maskValue(email)}`);
       return res.status(200).json({ success: true, data: results });
     }
 
     if (req.method === 'POST' && action === 'template-upsert') {
       const result = await upsertTemplate(req.body || {});
       if (!result.ok) return res.status(400).json({ success: false, error: result.error });
-      logger.info(`prospect-admin template-upsert by=${email}`);
+      logger.info(`prospect-admin template-upsert by=${maskValue(email)}`);
       return res.status(200).json({ success: true });
     }
 
@@ -548,7 +548,7 @@ module.exports = async (req, res) => {
       const { runGymExercise } = require('./_lib/prospecting/prospect-sim');
       const result = await runGymExercise(scenarioId, { styleVersion });
       if (!result.ok) return res.status(400).json({ success: false, error: result.error });
-      logger.info(`prospect-admin gym-exercise scenario=${scenarioId} style=${styleVersion ?? 'active'} by=${email}`);
+      logger.info(`prospect-admin gym-exercise scenario=${scenarioId} style=${styleVersion ?? 'active'} by=${maskValue(email)}`);
       return res.status(200).json({ success: true, data: result });
     }
 
@@ -556,7 +556,7 @@ module.exports = async (req, res) => {
       const { saveStylePack } = require('./_lib/prospecting/prospect-store');
       const result = await saveStylePack(req.body || {});
       if (!result.ok) return res.status(400).json({ success: false, error: result.error });
-      logger.info(`prospect-admin style-pack-save v${result.version} by=${email}`);
+      logger.info(`prospect-admin style-pack-save v${result.version} by=${maskValue(email)}`);
       return res.status(200).json({ success: true, data: { version: result.version } });
     }
 
@@ -566,7 +566,7 @@ module.exports = async (req, res) => {
       const { activateStylePack } = require('./_lib/prospecting/prospect-store');
       const result = await activateStylePack(version);
       if (!result.ok) return res.status(400).json({ success: false, error: result.error });
-      logger.info(`prospect-admin style-pack ACTIVATE v${version} by=${email} — live brain updated`);
+      logger.info(`prospect-admin style-pack ACTIVATE v${version} by=${maskValue(email)} — live brain updated`);
       return res.status(200).json({ success: true });
     }
 
@@ -637,7 +637,7 @@ module.exports = async (req, res) => {
       }
       if (result.updated) {
         await recordEvent(leadId, `🏆 marcado como FECHADO por ${email} — Olímpia encerrada neste lead`);
-        logger.info(`prospect-admin WON lead=${leadId} by=${email}`);
+        logger.info(`prospect-admin WON lead=${leadId} by=${maskValue(email)}`);
       }
       return res.status(200).json({
         success: true,
@@ -662,7 +662,7 @@ module.exports = async (req, res) => {
           ? `⏸ agente pausado por ${email}`
           : `▶ agente reativado por ${email}`);
       }
-      logger.info(`prospect-admin ${action} lead=${leadId} by=${email}`);
+      logger.info(`prospect-admin ${action} lead=${leadId} by=${maskValue(email)}`);
       return res.status(200).json({ success: true, data: { action, lead_id: leadId } });
     }
 
@@ -695,7 +695,7 @@ module.exports = async (req, res) => {
         : motivo === 'noshow'
           ? `👻 no-show marcado por ${email} — agendamento reaberto`
           : `📅 remarcação pedida por ${email} — agendamento reaberto`);
-      logger.info(`prospect-admin remarcar(${motivo}) lead=${leadId} by=${email}`);
+      logger.info(`prospect-admin remarcar(${motivo}) lead=${leadId} by=${maskValue(email)}`);
       return res.status(200).json({ success: true, data: { motivo, mensagem: r.mensagem } });
     }
 
@@ -745,7 +745,7 @@ module.exports = async (req, res) => {
         await patchLead(leadId, { prospect_state: 'pausada' });
         await recordEvent(leadId, `🙋 ${email} assumiu a conversa (agente pausado)`);
       }
-      logger.info(`prospect-admin manual send lead=${leadId} by=${email} paused=${!keepActive}`);
+      logger.info(`prospect-admin manual send lead=${leadId} by=${maskValue(email)} paused=${!keepActive}`);
       return res.status(200).json({ success: true, data: { sent: true, paused: !keepActive } });
     }
 
@@ -753,7 +753,7 @@ module.exports = async (req, res) => {
     if (req.method === 'POST' && action === 'agent') {
       const enabled = !!(req.body && req.body.enabled);
       await setAgentEnabled(enabled, email);
-      logger.info(`prospect-admin GLOBAL agent ${enabled ? 'ENABLED' : 'DISABLED'} by=${email}`);
+      logger.info(`prospect-admin GLOBAL agent ${enabled ? 'ENABLED' : 'DISABLED'} by=${maskValue(email)}`);
       return res.status(200).json({ success: true, data: { agent_enabled: enabled } });
     }
 
@@ -767,7 +767,7 @@ module.exports = async (req, res) => {
       await supabaseAdmin.from('prospect_number_events').insert({
         event_type: 'manual', detail: `disparos reativados por ${email}`,
       });
-      logger.info(`prospect-admin dispatch RESUMED by=${email}`);
+      logger.info(`prospect-admin dispatch RESUMED by=${maskValue(email)}`);
       return res.status(200).json({ success: true });
     }
 
@@ -810,7 +810,7 @@ module.exports = async (req, res) => {
       const sendable = result.leads.filter((l) => l.whatsapp_status === 'pending');
       const toInsert = onlySendable ? sendable : result.leads;
       const { inserted } = await upsertDiscoveredLeads(toInsert);
-      logger.info(`prospect-admin discover "${query}" ${cityFull} found=${result.leads.length} sendable=${sendable.length} inserted=${inserted} by=${email}`);
+      logger.info(`prospect-admin discover "${query}" ${cityFull} found=${result.leads.length} sendable=${sendable.length} inserted=${inserted} by=${maskValue(email)}`);
       return res.status(200).json({
         success: true,
         data: {
@@ -848,7 +848,7 @@ module.exports = async (req, res) => {
         body: JSON.stringify({ job_id: job.jobId }),
       }).catch((err) => logger.error('worker kick failed:', err.message));
 
-      logger.info(`prospect-admin discovery-job ${body.mode} queries=${job.totalQueries} by=${email}`);
+      logger.info(`prospect-admin discovery-job ${body.mode} queries=${job.totalQueries} by=${maskValue(email)}`);
       return res.status(200).json({ success: true, data: job });
     }
 
@@ -871,7 +871,7 @@ module.exports = async (req, res) => {
       await supabaseAdmin.from('prospect_discovery_jobs')
         .update({ status: 'cancelled', updated_at: new Date().toISOString() })
         .eq('id', jobId).eq('status', 'running');
-      logger.info(`prospect-admin discovery-cancel job=${jobId} by=${email}`);
+      logger.info(`prospect-admin discovery-cancel job=${jobId} by=${maskValue(email)}`);
       return res.status(200).json({ success: true });
     }
 
@@ -882,7 +882,7 @@ module.exports = async (req, res) => {
       const campanha = (req.body && typeof req.body.campanha === 'string') ? req.body.campanha : null;
       const { dispatchIntros } = require('./_lib/prospecting/sequencer');
       const summary = await dispatchIntros({ limit, territorio, campanha });
-      logger.info(`prospect-admin dispatch limit=${limit} territorio=${territorio || '-'} campanha=${campanha || '-'} sent=${summary.sent} by=${email}`);
+      logger.info(`prospect-admin dispatch limit=${limit} territorio=${territorio || '-'} campanha=${campanha || '-'} sent=${summary.sent} by=${maskValue(email)}`);
       return res.status(200).json({ success: true, data: summary });
     }
 

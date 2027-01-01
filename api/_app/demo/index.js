@@ -118,7 +118,7 @@ async function sendDemoWelcomeEmail({ contactName, contactEmail, restaurantName,
         </div>
       `,
     });
-    logger.info('Demo welcome email sent to:', contactEmail);
+    logger.info('Demo welcome email sent', { email: contactEmail });
   } catch (err) {
     logger.error('Failed to send demo welcome email:', err.message);
   }
@@ -485,7 +485,7 @@ async function handleCreate(req, res) {
   // Enrichment already happened inline above before the insert — no second
   // pass needed here.
 
-  logger.info(`Demo created: ${restaurantId} for ${trimmedEmail || '(sem contato — captura tardia)'}`);
+  logger.info(`Demo created: ${restaurantId}`, { email: trimmedEmail || '(sem contato — captura tardia)' });
 
   return res.status(201).json({
     success: true,
