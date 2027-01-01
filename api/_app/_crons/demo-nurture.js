@@ -201,10 +201,10 @@ function makeNurtureSender(dayKey, ctaUrlFor) {
           ctaUrl: ctaUrlFor(demoToken),
         }),
       });
-      logger.info(`${dayKey} nurture email sent to: ${contactEmail}`);
+      logger.info(`${dayKey} nurture email sent`, { email: contactEmail });
       return { success: true };
     } catch (err) {
-      logger.error(`Failed to send ${dayKey} nurture email to ${contactEmail}:`, err.message);
+      logger.error(`Failed to send ${dayKey} nurture email`, { email: contactEmail, error: err.message });
       return { success: false, error: err.message };
     }
   };

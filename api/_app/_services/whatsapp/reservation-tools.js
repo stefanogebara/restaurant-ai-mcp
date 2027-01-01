@@ -702,7 +702,7 @@ async function runTool(toolName, toolInput, session, inboundContext = {}) {
               specialRequests: special_requests || '',
               language: session.restaurant.language || 'en',
             });
-            logger.info(` Confirmation email sent to ${customer_email}`);
+            logger.info(' Confirmation email sent', { customer_email });
           } catch (emailErr) {
             logger.warn(' Email confirmation failed (non-fatal):', emailErr.message);
           }

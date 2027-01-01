@@ -128,7 +128,7 @@ module.exports = async (req, res) => {
       restaurantType: validatedRestaurantType,
     } = parsed.input;
 
-    logger.info(' Starting onboarding for:', customer_email);
+    logger.info(' Starting onboarding', { customer_email });
     logger.info(' Restaurant:', restaurant_name);
 
     // Country has already been validated before any persistence or provisioning.

@@ -78,7 +78,7 @@ async function resolveRestaurantId(stripeObject, customerEmail = null, eventType
   // For creation events, NEVER fall back to email lookup — it's unsafe.
   // Throw so Stripe retries and we get alerted.
   if (isCreationEvent) {
-    logger.error('Cannot resolve restaurant_id for subscription creation event. Object metadata, customer metadata, and subscriptions table all failed. Customer:', stripeCustomerId, 'Email:', customerEmail);
+    logger.error('Cannot resolve restaurant_id for subscription creation event. Object metadata, customer metadata, and subscriptions table all failed.', { stripeCustomerId, email: customerEmail });
     return null;
   }
 
@@ -446,7 +446,7 @@ module.exports = async (req, res) => {
 
         logger.info('Customer:', session.customer);
         logger.info('Subscription:', session.subscription);
-        logger.info('Email:', session.customer_details?.email);
+        logger.info('Checkout customer', { email: session.customer_details?.email });
         logger.info('Metadata restaurant_id:', session.metadata?.restaurant_id || 'NOT SET');
 
         // Propagate restaurant_id to Stripe customer metadata so future events

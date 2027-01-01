@@ -176,10 +176,7 @@ module.exports = async (req, res) => {
         FromCountry
       } = req.body;
 
-      logger.info('=== INCOMING SMS ===');
-      logger.info('From:', From);
-      logger.info('To:', To);
-      logger.info('Body:', Body);
+      logger.info('=== INCOMING SMS ===', { phone: From, to_phone: To, length: Body?.length });
       logger.info('MessageSid:', MessageSid);
       logger.info('====================');
 

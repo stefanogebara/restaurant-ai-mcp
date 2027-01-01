@@ -14,6 +14,8 @@ const SENSITIVE_PATTERNS = [
   // A phone under any of the key names in use (customerPhone, sender_phone,
   // phoneNumber), but not an id such as phone_number_id.
   /phone$/i,
+  // An address under any key name in use (customerEmail, contactEmail).
+  /email$/i,
   /phone[_-]?number$/i,
   /^called[_-]?number$/i,
   /auth[_-]?token/i,
