@@ -150,7 +150,7 @@ async function handleCalculateAll(req, res) {
         }, { onConflict: 'customer_id,restaurant_id' });
 
       if (!upsertErr) upserted++;
-      else logger.error(`LTV upsert failed for ${phone}:`, upsertErr.message);
+      else logger.error('LTV upsert failed', { phone, error: upsertErr.message });
     }
 
     logger.info(`calculate-all: upserted ${upserted} LTV records for restaurant ${restaurantId}`);

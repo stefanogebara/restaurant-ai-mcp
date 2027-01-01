@@ -11,6 +11,11 @@ require('./sentry');
 // Patterns that indicate sensitive data
 const SENSITIVE_PATTERNS = [
   /api[_-]?key/i,
+  // A phone under any of the key names in use (customerPhone, sender_phone,
+  // phoneNumber), but not an id such as phone_number_id.
+  /phone$/i,
+  /phone[_-]?number$/i,
+  /^called[_-]?number$/i,
   /auth[_-]?token/i,
   /bearer/i,
   /password/i,

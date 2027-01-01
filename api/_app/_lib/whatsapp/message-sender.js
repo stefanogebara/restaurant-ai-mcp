@@ -35,7 +35,7 @@ async function sendWhatsAppMessage(to, message) {
       to: toNumber
     });
 
-    logger.info(` Message sent to ${to}: ${message.substring(0, 50)}...`);
+    logger.info(' Message sent', { phone: to, length: message.length });
     return { success: true, messageId: result.sid };
   } catch (error) {
     logger.error(' Send exception:', error);
@@ -72,7 +72,7 @@ async function sendTemplateMessage(to, contentSid, contentVariables = {}) {
       contentVariables: JSON.stringify(contentVariables)
     });
 
-    logger.info(` Template sent to ${to}: ${contentSid}`);
+    logger.info(' Template sent', { phone: to, contentSid });
     return { success: true, messageId: result.sid };
   } catch (error) {
     logger.error(' Template send exception:', error);

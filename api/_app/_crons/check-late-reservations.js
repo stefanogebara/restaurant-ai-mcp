@@ -138,7 +138,7 @@ module.exports = async (req, res) => {
 
         if (!updated) continue;
 
-        logger.info(`Marked as no-show: ${resId} (${customerName} at ${time})`);
+        logger.info('Marked as no-show', { reservationId: resId, customer_name: customerName, time });
 
         // Release assigned tables only while reserved. A late arrival may
         // have occupied the table after we marked the no-show.

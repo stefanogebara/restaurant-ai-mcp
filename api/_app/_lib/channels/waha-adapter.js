@@ -159,7 +159,7 @@ class WAHAAdapter extends ChannelAdapter {
       return { success: false, error: 'Receiving WAHA session not verified', definitiveFailure: true };
     }
     if (this.testMode) {
-      logger.info(`[TEST MODE] Suppressed send to ${to}: ${text.substring(0, 100)}`);
+      logger.info('[TEST MODE] Suppressed send', { phone: to, length: text.length });
       return { success: true, testMode: true };
     }
     const chatId = to.includes('@') ? to : `${to}@c.us`;

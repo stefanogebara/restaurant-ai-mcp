@@ -487,7 +487,7 @@ async function updateCustomerHistory(customerPhone, outcome, partySize) {
       if (insertError) {
         logger.error('Error creating customer history:', insertError);
       } else {
-        logger.info(`✅ Created customer history for ${customerPhone}`);
+        logger.info('✅ Created customer history', { phone: customerPhone });
       }
     } else {
       // Update existing customer history
@@ -513,7 +513,7 @@ async function updateCustomerHistory(customerPhone, outcome, partySize) {
       if (updateError) {
         logger.error('Error updating customer history:', updateError);
       } else {
-        logger.info(`✅ Updated customer history for ${customerPhone}`);
+        logger.info('✅ Updated customer history', { phone: customerPhone });
       }
     }
   } catch (error) {

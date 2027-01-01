@@ -281,7 +281,7 @@ async function processMessage(adapter, msg, options = {}) {
   // Lambdas). Sem o await isto seria uma Promise — sempre truthy — e TODA
   // mensagem seria descartada como se tivesse estourado o limite.
   if ((await claimRateCount(identity, messageId)) && await isRateLimited(processingKey)) {
-    logger.info(`[${providerName}] Rate limited ${from}`);
+    logger.info(`[${providerName}] Rate limited`, { phone: from });
     await markRateBlocked(identity, messageId);
     return { handled: true };
   }
@@ -875,7 +875,7 @@ async function sendWelcomeButtons(adapter, from, session) {
 
   try {
     await adapter.sendButtons(from, bodyText, buttons);
-    logger.info(`[${adapter.providerName}] Welcome buttons sent to ${from}`);
+    logger.info(`[${adapter.providerName}] Welcome buttons sent`, { phone: from });
   } catch (err) {
     logger.warn('Welcome buttons failed (non-fatal):', err.message);
   }

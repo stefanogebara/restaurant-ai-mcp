@@ -43,7 +43,7 @@ async function sendTemplateMessage(to, contentSid, contentVariables = {}) {
       ? twilioWhatsAppNumber
       : `whatsapp:${twilioWhatsAppNumber}`;
 
-    logger.info(` Sending template ${contentSid} to ${to}`);
+    logger.info('Sending template', { contentSid, phone: to });
 
     const result = await client.messages.create({
       from: fromNumber,
@@ -52,7 +52,7 @@ async function sendTemplateMessage(to, contentSid, contentVariables = {}) {
       contentVariables: JSON.stringify(contentVariables)
     });
 
-    logger.info(` Template sent to ${to}, messageId: ${result.sid}`);
+    logger.info('Template sent', { phone: to, messageId: result.sid });
     return { success: true, messageId: result.sid };
   } catch (error) {
     logger.error(' Template send exception:', error);
@@ -266,7 +266,7 @@ module.exports = async (req, res) => {
       );
 
       if (sendResult.success) {
-        logger.info(`Reminder sent to ${customer_name} (${customer_phone})`);
+        logger.info('Reminder sent', { customer_name, customer_phone });
         results.sent++;
         results.details.push({
           reservation_id,
@@ -297,7 +297,7 @@ module.exports = async (req, res) => {
           }));
         }
       } else {
-        logger.error(`Failed to send reminder to ${customer_name}:`, sendResult.error);
+        logger.error('Failed to send reminder', { customer_name, error: sendResult.error });
         results.failed++;
         results.details.push({
           reservation_id,
