@@ -6,7 +6,18 @@ const { handleOptOut } = require('../campaignService');
 const { sendWeeklyReportViaWhatsApp } = require('../pdfReportService');
 const { supabaseAdmin } = require('../../_lib/supabase');
 
-const OPT_OUT = ['STOP', 'UNSUBSCRIBE', 'PARAR'];
+// SAIR and PARAR for Portuguese, BAJA for Spanish. CANCELAR is not here: it
+// cancels a booking.
+const OPT_OUT = ['STOP', 'UNSUBSCRIBE', 'PARAR', 'SAIR', 'BAJA'];
+const OPT_OUT_REPLY = {
+  pt: { saved: 'Pronto: você não vai mais receber mensagens promocionais nossas. Avisos das suas reservas continuam chegando.',
+    failed: 'Não conseguimos registrar o seu pedido agora. Envie SAIR de novo em alguns minutos.' },
+  es: { saved: 'Listo: ya no recibirás mensajes promocionales nuestros. Los avisos de tus reservas siguen llegando.',
+    failed: 'No pudimos registrar tu pedido ahora. Envía BAJA de nuevo en unos minutos.' },
+  en: { saved: 'Done: you will no longer get promotional messages from us. Notices about your bookings still arrive.',
+    failed: 'We could not save your request just now. Send STOP again in a few minutes.' },
+};
+const optOutLanguage = word => (word === 'SAIR' || word === 'PARAR' ? 'pt' : word === 'BAJA' ? 'es' : 'en');
 const isOptOut = (normalizedText) => OPT_OUT.includes(normalizedText);
 
 async function isVerifiedReportManager(restaurantId, from) {
@@ -164,11 +175,14 @@ async function handleKeyword(normalizedText, from, session = null, context = {})
 
   // Opt-out keywords for marketing campaigns
   if (isOptOut(normalizedText)) {
-    let saved = true;
+    // Not saved until the database says so: with no restaurant on the
+    // conversation there is nothing to save, and the guest must not be told
+    // they are off a list they are still on.
+    let saved = false;
     try {
       const restaurantId = session?.restaurant_id || session?.restaurant?.id;
       if (restaurantId) {
-        saved = (await handleOptOut(restaurantId, from)) !== false;
+        saved = (await handleOptOut(restaurantId, from)) === true;
       }
     } catch (e) {
       saved = false;
@@ -177,11 +191,7 @@ async function handleKeyword(normalizedText, from, session = null, context = {})
     // The database already failed for this message: do not tell the guest that they
     // are off the list when they are not. The next delivery tries again.
     if (!saved && context.optOutMustBeSaved) throw new Error('Opt-out was not saved');
-    await sendText(
-      normalizedText === 'PARAR'
-        ? 'Voce foi removido da nossa lista de marketing. Nao recebera mais mensagens promocionais.'
-        : 'You have been unsubscribed from marketing messages. You will no longer receive promotional messages from us.'
-    );
+    await sendText(OPT_OUT_REPLY[optOutLanguage(normalizedText)][saved ? 'saved' : 'failed']);
     return true;
   }
 

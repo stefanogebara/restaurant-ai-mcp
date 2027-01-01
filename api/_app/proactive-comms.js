@@ -23,6 +23,7 @@ const { setInternalCors, handlePreflight } = require('./_lib/cors');
 const { checkAndApplyRateLimit } = require('./_lib/rate-limit');
 const { createSecureLogger } = require('./_lib/secure-logger');
 const { guestSendAllowed } = require('./_lib/test-mode');
+const { marketingSendAllowed } = require('./_lib/marketing-consent');
 const { sendWhatsAppMessage, isWhatsAppConfigured } = require('./_lib/whatsapp-sender');
 
 const logger = createSecureLogger('proactive-comms-api');
@@ -237,6 +238,19 @@ async function handlePost(req, res, restaurantId, user) {
       error: 'test_mode',
       test_mode: true,
       message: 'This is a test restaurant: messages go only to the verified test phone.',
+    });
+  }
+
+  // A guest who answered SAIR gets no proactive message, even an approved one.
+  const consent = await marketingSendAllowed(restaurantId, item.customer_phone);
+  if (!consent.allowed && consent.reason !== 'opted_out') {
+    return res.status(502).json({ success: false, error: 'send_failed' });
+  }
+  if (!consent.allowed) {
+    return res.status(409).json({
+      success: false,
+      error: 'opted_out',
+      message: 'This guest asked to stop promotional messages.',
     });
   }
 

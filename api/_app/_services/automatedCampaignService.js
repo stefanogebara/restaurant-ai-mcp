@@ -94,14 +94,8 @@ async function recordSend(restaurantId, customerId, triggerType, period) {
  * Get opted-out customer phones for a restaurant.
  */
 async function getOptedOutPhones(restaurantId) {
-  const { data } = await supabaseAdmin
-    .from('customer_consent')
-    .select('customer_phone')
-    .eq('restaurant_id', restaurantId)
-    .eq('consent_type', 'marketing')
-    .eq('opted_in', false);
-
-  return new Set((data || []).map(c => c.customer_phone));
+  // has(phone) compares by the forms of the number (../_lib/marketing-consent).
+  return require('../_lib/marketing-consent').optedOutMatcher(restaurantId);
 }
 
 /**

@@ -13,6 +13,7 @@ const { supabaseAdmin } = require('../_lib/supabase');
 const { sendWhatsAppMessage, isWhatsAppConfigured } = require('../_lib/whatsapp-sender');
 const { createSecureLogger } = require('../_lib/secure-logger');
 const { guestSendAllowed } = require('../_lib/test-mode');
+const { marketingSendAllowed, optOutFooter } = require('../_lib/marketing-consent');
 const { logCronRun } = require('../_lib/cron-tracker');
 const { isCronEnabled } = require('../_lib/cron-config');
 const { bearerEquals } = require('../_lib/secure-compare');
@@ -127,6 +128,8 @@ async function sendPendingSurveys() {
         '5 - Excelente',
         '',
         'Voce tambem pode enviar um comentario apos a nota.',
+        '',
+        optOutFooter('pt'),
       ].join('\n');
 
       // A test restaurant surveys only its visitor's verified phone.
@@ -134,6 +137,13 @@ async function sendPendingSurveys() {
       if (!gate.allowed) {
         if (gate.reason === 'test_mode') logger.info('Test mode: guest send suppressed');
         else logger.warn('Guest send skipped: test mode could not be checked');
+        continue;
+      }
+
+      // A guest who answered SAIR gets no survey.
+      const consent = await marketingSendAllowed(restaurant.id, svc.customer_phone);
+      if (!consent.allowed) {
+        if (consent.reason === 'opted_out') logger.info('Survey skipped: the guest opted out');
         continue;
       }
 

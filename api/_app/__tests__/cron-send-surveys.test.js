@@ -15,6 +15,12 @@ jest.mock('../_lib/test-mode', () => ({
   guestEmailAllowed: async () => mockGuestAllowed === true,
   guestEmailDecision: async () => (mockGuestAllowed === true ? { allowed: true } : { allowed: false, reason: mockGuestAllowed === 'unknown' ? 'unknown' : 'test_mode' }),
 }));
+// The opt-out list itself: marketing-consent.test.js. Here it is a switch.
+var mockConsent = { allowed: true };
+jest.mock('../_lib/marketing-consent', () => ({
+  marketingSendAllowed: async () => mockConsent,
+  optOutFooter: () => 'Para não receber mais mensagens como esta, responda SAIR.',
+}));
 jest.mock('../_lib/supabase', () => ({ supabaseAdmin: mockSupabaseAdmin }));
 jest.mock('../_lib/secure-logger', () => ({
   createSecureLogger: () => ({ error: jest.fn(), info: jest.fn(), warn: jest.fn() }),
@@ -165,6 +171,20 @@ describe('cron/send-surveys', () => {
       await handler({ method: 'GET', headers: { authorization: 'Bearer test-cron-secret' } }, res);
       return res;
     };
+
+    test('a guest who answered SAIR gets no survey, and the survey tells the others the word', async () => {
+      const update = arrangeOneSurvey();
+      mockConsent = { allowed: false, reason: 'opted_out' };
+      try {
+        const res = await run();
+        expect(res.json).toHaveBeenCalledWith({ success: true, sent: 0 });
+        expect(mockSendWhatsAppMessage).not.toHaveBeenCalled();
+        expect(update).not.toHaveBeenCalled();
+      } finally { mockConsent = { allowed: true }; }
+      arrangeOneSurvey();
+      await run();
+      expect(mockSendWhatsAppMessage.mock.calls[0][1]).toContain('responda SAIR');
+    });
 
     test('a test restaurant guest gets no survey and the service is not marked as surveyed', async () => {
       const update = arrangeOneSurvey();
