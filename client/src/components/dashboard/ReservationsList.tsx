@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
+import { SECTION_TITLE } from './typeTokens';
 import { useTranslation } from 'react-i18next';
 import ThiingsIcon from '../common/ThiingsIcon';
 import StatusLegend, { chipClassesForStatus, type StatusLegendItem } from '../common/StatusLegend';
@@ -146,8 +147,8 @@ export default function ReservationsList({
       <div className="px-3 sm:px-6 py-4 sm:py-5 border-b border-glass-border-dark">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 max-w-full">
-            <span className="text-[12px] sm:text-[12px] font-semibold uppercase tracking-[0.14em] text-muted-stone">{tl('upcoming')}</span>
-            <span className="text-[11px] font-semibold bg-[#9F1239]/[8%] text-[#9F1239] px-2.5 py-0.5 rounded-full">
+            <span className={SECTION_TITLE}>{tl('upcoming')}</span>
+            <span className="text-[11px] font-medium bg-[#9F1239]/[8%] text-[#9F1239] px-2.5 py-0.5 rounded-full">
               {displayed.length}
             </span>
             {refreshMode === 'periodic' ? (
@@ -155,7 +156,7 @@ export default function ReservationsList({
                 {t('common.updatesAutomatically')}
               </span>
             ) : displayed.length > 0 && dayFilter === 'today' && (
-              <span className="flex items-center gap-1 text-[10px] font-medium text-rose-600">
+              <span className="flex items-center gap-1 text-[11px] font-medium text-rose-600">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
@@ -194,7 +195,7 @@ export default function ReservationsList({
               >
                 {tl('thisWeek')}
                 {weekReservations.length > 0 && (
-                  <span className="ml-1.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[#9F1239]/[10%] text-[10px] font-semibold text-[#9F1239]">
+                  <span className="ml-1.5 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[#9F1239]/[10%] text-[11px] font-medium text-[#9F1239]">
                     {weekReservations.length}
                   </span>
                 )}
@@ -204,7 +205,7 @@ export default function ReservationsList({
               <button
                 type="button"
                 onClick={onAdd}
-                className="text-xs font-semibold px-3 py-1 min-h-[40px] sm:min-h-0 rounded-lg bg-[#9F1239]/[8%] text-[#9F1239] hover:bg-[#9F1239]/[14%] transition-colors"
+                className="text-xs font-medium px-3 py-1 min-h-[40px] sm:min-h-0 rounded-lg bg-[#9F1239]/[8%] text-[#9F1239] hover:bg-[#9F1239]/[14%] transition-colors"
               >
                 {tl('addReservation')}
               </button>
@@ -296,7 +297,7 @@ export default function ReservationsList({
           <div className="w-12 h-12 rounded-2xl bg-soft-gray flex items-center justify-center mb-3 mx-auto">
             <ThiingsIcon name="calendar-x" pxSize={20} className="text-muted-stone" />
           </div>
-          <p className="text-sm font-semibold text-deep-charcoal mb-1">{tl('allClear')}</p>
+          <p className="text-sm font-medium text-deep-charcoal mb-1">{tl('allClear')}</p>
           <p className="text-xs text-stone-gray">
             {dayFilter === 'tomorrow' ? tl('noTomorrow')
               : dayFilter === 'week' ? tl('noThisWeek')
@@ -307,7 +308,7 @@ export default function ReservationsList({
             <button
               type="button"
               onClick={onAdd}
-              className="mt-3 text-xs font-semibold px-4 py-2 rounded-lg bg-[#9F1239]/[8%] text-[#9F1239] hover:bg-[#9F1239]/[14%] transition-colors"
+              className="mt-3 text-xs font-medium px-4 py-2 rounded-lg bg-[#9F1239]/[8%] text-[#9F1239] hover:bg-[#9F1239]/[14%] transition-colors"
             >
               {tl('addReservation')}
             </button>
@@ -318,7 +319,7 @@ export default function ReservationsList({
           <div className="w-12 h-12 rounded-2xl bg-soft-gray flex items-center justify-center mb-3 mx-auto">
             <ThiingsIcon name="search" pxSize={20} className="text-muted-stone" />
           </div>
-          <p className="text-sm font-semibold text-deep-charcoal mb-1">{tl('noResults')}</p>
+          <p className="text-sm font-medium text-deep-charcoal mb-1">{tl('noResults')}</p>
           <p className="text-xs text-stone-gray">{tl('noResultsHint')}</p>
         </div>
       ) : (
@@ -439,7 +440,7 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
     : 'px-3 sm:px-6'
 }`}>
       {/* Avatar */}
-      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-[11px] sm:text-[13px] font-semibold text-warm-stone flex-shrink-0" style={avatarStyle}>
+      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center text-[11px] sm:text-[13px] font-medium text-warm-stone flex-shrink-0" style={avatarStyle}>
         {initials}
       </div>
 
@@ -454,14 +455,14 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
             <button
               type="button"
               onClick={onCustomerClick}
-              className="text-[13px] sm:text-sm font-semibold text-deep-charcoal tracking-tight truncate hover:text-burgundy transition-colors text-left py-2.5 -my-2.5 sm:py-0 sm:my-0"
+              className="text-[13px] sm:text-sm font-medium text-deep-charcoal tracking-tight truncate hover:text-burgundy transition-colors text-left py-2.5 -my-2.5 sm:py-0 sm:my-0"
               title={reservation.customer_name}
             >
               {reservation.customer_name}
             </button>
           ) : (
             <span
-              className="text-[13px] sm:text-sm font-semibold text-deep-charcoal tracking-tight truncate"
+              className="text-[13px] sm:text-sm font-medium text-deep-charcoal tracking-tight truncate"
               title={reservation.customer_name}
             >
               {reservation.customer_name}
@@ -536,7 +537,7 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
       {/* Time */}
       <div className="text-right flex-shrink-0">
         <div className="text-[12px] sm:text-[13px] font-medium text-stone-gray">{formatTime(reservation.time)}</div>
-        <div className="text-[10px] sm:text-[11px] text-muted-stone">{getMealPeriod(reservation.time)}</div>
+        <div className="text-[11px] sm:text-[11px] text-muted-stone">{getMealPeriod(reservation.time)}</div>
       </div>
 
       {/* Status / Action */}
@@ -546,7 +547,7 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
             type="button"
             onClick={onCheckIn}
             aria-label={tl('checkIn')}
-            className={`text-xs font-semibold px-3 py-1 rounded-full ${statusBadge.classes}`}
+            className={`text-xs font-medium px-3 py-1 rounded-full ${statusBadge.classes}`}
           >
             <span className="inline-flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 flex-shrink-0" />
@@ -561,20 +562,20 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
             type="button"
             onClick={onIntervention}
             aria-label={tl('takeActionAriaLabel')}
-            className="text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white transition-colors inline-flex items-center gap-1.5 shadow-sm"
+            className="text-xs font-medium px-3 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white transition-colors inline-flex items-center gap-1.5 shadow-sm"
           >
             <ThiingsIcon name="lightning" pxSize={13} className="text-ocre-600" />
             {tl('takeActionButton')}
           </button>
         ) : reservation.intervention_taken ? (
-          <span className="text-xs font-semibold px-3 py-1 rounded-full bg-rose-600/[8%] text-rose-600">
+          <span className="text-xs font-medium px-3 py-1 rounded-full bg-rose-600/[8%] text-rose-600">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 flex-shrink-0" />
               {tl('actionTaken')}
             </span>
           </span>
         ) : (
-          <span className={`text-xs font-semibold px-3 py-1 rounded-full ${statusBadge.classes}`}>
+          <span className={`text-xs font-medium px-3 py-1 rounded-full ${statusBadge.classes}`}>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 flex-shrink-0" />
               {statusBadge.label}
@@ -590,7 +591,7 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
             type="button"
             onClick={onCheckIn}
             aria-label={tl('checkIn')}
-            className={`relative text-[10px] font-semibold px-2 py-0.5 rounded-full before:absolute before:-inset-y-[10px] before:-inset-x-1 before:content-[''] ${statusBadge.classes}`}
+            className={`relative text-[11px] font-medium px-2 py-0.5 rounded-full before:absolute before:-inset-y-[10px] before:-inset-x-1 before:content-[''] ${statusBadge.classes}`}
           >
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 flex-shrink-0" />
@@ -601,7 +602,7 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
           <button
             type="button"
             onClick={onIntervention}
-            className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-600/[8%] text-amber-600"
+            className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-600/[8%] text-amber-600"
           >
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 flex-shrink-0" />
@@ -612,7 +613,7 @@ function ReservationRow({ reservation, onCheckIn, onIntervention, onDepositActio
           // Previously this rendered just a colored dot with no label —
           // hosts on iPad / phone couldn't tell what the colored circle
           // meant. Now we also surface the short status label.
-          <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${statusBadge.classes}`}>
+          <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${statusBadge.classes}`}>
             <span className="inline-flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-current opacity-60 flex-shrink-0" />
               {statusBadge.label}
@@ -787,7 +788,7 @@ function CrmBadges({ reservation }: { reservation: UpcomingReservation }) {
   return (
     <div className="flex items-center gap-1 mt-1 flex-wrap">
       {badges.map((b, i) => (
-        <span key={i} className={`inline-flex items-center gap-0.5 text-[10px] font-medium px-1.5 py-0.5 rounded-full ${b.color}`}>
+        <span key={i} className={`inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded-full ${b.color}`}>
           <span>{b.icon}</span>
           <span className="truncate max-w-[80px]">{b.label}</span>
         </span>

@@ -56,6 +56,14 @@ three variables in `client/src/index.css`; Tailwind's `font-sans`, `font-serif` 
 - **Subtitles**: `text-lg` (18 px)
 - **Body**: `text-sm` (14 px) or `text-base` (16 px)
 - **Never** mix font sizes within the same hierarchy level on the same surface.
+- **The "Hoje" page (1 Jan 2027)**: two families only. Coconat is for the page title and
+  the large numerals; everything else is the body font. Mono stays for what is read digit
+  by digit (phones, codes, the hour ruler). Two label styles, both in
+  `client/src/components/dashboard/typeTokens.ts`: `SECTION_TITLE` names a block and
+  `CAPTION` sits under a number or beside the title. Body text uses weights 400 and 500;
+  600 belongs to the section title. Inside `.dashboard` an `h1` is Coconat like on every
+  page, and `h2`–`h4` are body text unless they carry `font-serif`. Guard:
+  `client/src/test/__tests__/hojeUmaVoz.test.ts`.
 
 (Typography is intentionally unchanged from Nordic Clean — Seatable's restaurant-soft tone stays. We don't swap to Geist like TwinMe does because Seatable's positioning is hospitality, not tech.)
 

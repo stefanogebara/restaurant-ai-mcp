@@ -305,7 +305,13 @@
   }
 }
 
-.dashboard h1, .dashboard h2, .dashboard h3, .dashboard h4 {
+/* Painel, mesas e partitura (01/01/2027). O h1 é o título da página e fica na
+   Coconat, como em toda página. Os títulos pequenos de bloco (h2 a h4) ficam na
+   fonte do texto, a não ser que peçam `font-serif`. O seletor tem o peso de um
+   elemento só, de propósito: a regra antiga pesava mais que as classes e
+   apagava o `tracking-[…]` e o `font-serif` escritos no próprio título.
+   Guarda: src/test/__tests__/hojeUmaVoz.test.ts. */
+:where(.dashboard) :is(h2, h3, h4):where(:not(.font-serif)) {
   font-family: var(--font-body);
   font-synthesis: weight;
   letter-spacing: normal;

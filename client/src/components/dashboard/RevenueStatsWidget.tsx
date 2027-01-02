@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { SECTION_TITLE } from './typeTokens';
 import { useRevenueStats } from '../../hooks/useRevenueStats';
 import { useStaffingForecast } from '../../hooks/useStaffingForecast';
 import { useRestaurantCurrency } from '../../hooks/useRestaurantCurrency';
@@ -36,11 +37,11 @@ export default function RevenueStatsWidget() {
   return (
     <div className="glass-card p-6 space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-[11px] tracking-[0.2em] uppercase text-[#1C1917]">
+        <h2 className={SECTION_TITLE}>
           {t('dashboard.revenueForecast')}
         </h2>
         <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold text-deep-charcoal">{formatCurrency(totalProjected, currency)}</span>
+          <span className="text-sm font-medium text-deep-charcoal">{formatCurrency(totalProjected, currency)}</span>
           <span className="text-xs text-warm-stone">/ 7 {t('dashboard.days', 'days')}</span>
         </div>
       </div>

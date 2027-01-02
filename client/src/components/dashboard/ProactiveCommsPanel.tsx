@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SECTION_TITLE } from './typeTokens';
 import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import {
@@ -48,7 +49,7 @@ export default function ProactiveCommsPanel() {
       <section className="py-6">
         <div className="flex items-center gap-2 mb-3">
           <ThiingsIcon name="sparkles" size="xs" className="text-muted-stone" />
-          <h3 className="font-serif text-2xl text-deep-charcoal">
+          <h3 className={SECTION_TITLE}>
             {t('proactiveComms.title', 'Guests to reach out to')}
           </h3>
         </div>
@@ -99,7 +100,7 @@ export default function ProactiveCommsPanel() {
     <section className="py-6">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h3 className="font-serif text-2xl text-deep-charcoal">
+          <h3 className={SECTION_TITLE}>
             {t('proactiveComms.title', 'Guests to reach out to')}
           </h3>
           {(pendingCount > 0 || approvedCount > 0) && (
@@ -172,11 +173,11 @@ function ProactiveCommCard({
   const statusBadge = (() => {
     switch (item.status) {
       case 'pending':
-        return <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-amber-700">{t('proactiveComms.pending', 'pending')}</span>;
+        return <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] uppercase tracking-wider text-amber-700">{t('proactiveComms.pending', 'pending')}</span>;
       case 'approved':
-        return <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-emerald-700">{t('proactiveComms.approved', 'approved')}</span>;
+        return <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] uppercase tracking-wider text-emerald-700">{t('proactiveComms.approved', 'approved')}</span>;
       case 'sent':
-        return <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] uppercase tracking-wider text-emerald-700">{t('proactiveComms.sent', 'sent')}</span>;
+        return <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] uppercase tracking-wider text-emerald-700">{t('proactiveComms.sent', 'sent')}</span>;
       default:
         return null;
     }
@@ -192,7 +193,7 @@ function ProactiveCommCard({
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] uppercase tracking-wider text-muted-stone font-semibold">{typeLabel}</span>
+            <span className="text-[11px] uppercase tracking-wider text-muted-stone font-medium">{typeLabel}</span>
             {statusBadge}
           </div>
           <div className="truncate text-sm font-medium text-deep-charcoal">
@@ -212,7 +213,7 @@ function ProactiveCommCard({
           )}
 
           <div>
-            <label htmlFor={`draft-${item.id}`} className="mb-1.5 block text-xs font-semibold text-deep-charcoal">
+            <label htmlFor={`draft-${item.id}`} className="mb-1.5 block text-xs font-medium text-deep-charcoal">
               {t('proactiveComms.draftLabel', 'Draft message (edit as needed)')}
             </label>
             <textarea
@@ -241,7 +242,7 @@ function ProactiveCommCard({
                   type="button"
                   onClick={onApprove}
                   disabled={isUpdating || !draft.trim()}
-                  className="px-4 py-1.5 text-sm font-semibold text-white bg-burgundy hover:bg-burgundy-dark rounded-full transition-colors disabled:opacity-50"
+                  className="px-4 py-1.5 text-sm font-medium text-white bg-burgundy hover:bg-burgundy-dark rounded-full transition-colors disabled:opacity-50"
                 >
                   {t('proactiveComms.approve', 'Approve')}
                 </button>
@@ -261,7 +262,7 @@ function ProactiveCommCard({
                   type="button"
                   onClick={onSend}
                   disabled={isSending || !draft.trim()}
-                  className="px-4 py-1.5 text-sm font-semibold text-white bg-burgundy hover:bg-burgundy-dark rounded-full transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
+                  className="px-4 py-1.5 text-sm font-medium text-white bg-burgundy hover:bg-burgundy-dark rounded-full transition-colors disabled:opacity-50 inline-flex items-center gap-1.5"
                 >
                   {isSending && <Loader2 aria-hidden="true" className="w-3 h-3 animate-spin" />}
                   {t('proactiveComms.sendWhatsApp', 'Send via WhatsApp')}
