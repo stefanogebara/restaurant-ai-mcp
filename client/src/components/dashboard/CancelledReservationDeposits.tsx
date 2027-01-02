@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SECTION_TITLE } from './typeTokens';
 import { useTranslation } from 'react-i18next';
 import type { CancelledReservationDeposit } from '../../types/host.types';
 import { parseLocalDate } from '../../utils/timeFormatting';
@@ -20,7 +21,7 @@ export default function CancelledReservationDeposits({ deposits, onDepositAction
 
   return (
     <section aria-labelledby="cancelled-deposits-heading" className="mt-4 border-t hairline px-3 pt-4 sm:px-6">
-      <h2 id="cancelled-deposits-heading" className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">
+      <h2 id="cancelled-deposits-heading" className={SECTION_TITLE}>
         {t('dashboard.deposit.cancelledTitle')}
       </h2>
       {unresolved ? (

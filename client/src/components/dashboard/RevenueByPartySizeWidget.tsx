@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { SECTION_TITLE } from './typeTokens';
 import { useRevenueStats } from '../../hooks/useRevenueStats';
 import { useRestaurantCurrency } from '../../hooks/useRestaurantCurrency';
 import { formatCurrency } from '../../utils/currency';
@@ -27,7 +28,7 @@ export default function RevenueByPartySizeWidget() {
 
   return (
     <div className="glass-card p-6 space-y-4">
-      <h2 className="text-[11px] tracking-[0.2em] uppercase text-[#1C1917] flex items-center gap-2">
+      <h2 className={`${SECTION_TITLE} flex items-center gap-2`}>
         <ThiingsIcon name="users" pxSize={14} className="text-muted-stone" />
         {t('dashboard.revenueByPartySize', 'Revenue by Party Size')}
       </h2>
@@ -45,7 +46,7 @@ export default function RevenueByPartySizeWidget() {
                   <span className="text-muted-stone">
                     {formatCurrency(b.avg_per_cover, currency)}/{t('dashboard.cover', 'cover')}
                   </span>
-                  <span className="font-semibold text-deep-charcoal min-w-[64px] text-right">
+                  <span className="font-medium text-deep-charcoal min-w-[64px] text-right">
                     {formatCurrency(b.avg_total, currency)}/{t('dashboard.table', 'table')}
                   </span>
                 </div>
@@ -56,7 +57,7 @@ export default function RevenueByPartySizeWidget() {
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <span className="text-[10px] text-muted-stone">{b.count} {t('dashboard.services', 'services')}</span>
+              <span className="text-[11px] text-muted-stone">{b.count} {t('dashboard.services', 'services')}</span>
             </div>
           );
         })}

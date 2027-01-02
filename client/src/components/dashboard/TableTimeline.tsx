@@ -11,6 +11,7 @@
  * Aqui fica só o desenho compacto.
  */
 import { useTranslation } from 'react-i18next';
+import { SECTION_TITLE_BASE } from './typeTokens';
 import type { Table, ActiveParty, UpcomingReservation } from '../../types/host.types';
 import { useServiceTimeline, fmtHour } from '../../hooks/useServiceTimeline';
 
@@ -55,7 +56,7 @@ export default function TableTimeline({
   return (
     <section aria-label={t('tableTimeline.title', 'Essa mesa libera a tempo?')}>
       <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-1">
-        <h2 className={`text-[12px] uppercase tracking-[0.14em] ${mut}`}>
+        <h2 className={`${SECTION_TITLE_BASE} ${mut}`}>
           {t('tableTimeline.title', 'Essa mesa libera a tempo?')}
         </h2>
         {conflict && (

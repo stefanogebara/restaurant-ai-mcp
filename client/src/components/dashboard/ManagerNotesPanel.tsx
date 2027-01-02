@@ -7,6 +7,7 @@
  */
 
 import { useState } from 'react';
+import { SECTION_TITLE } from './typeTokens';
 import { useTranslation } from 'react-i18next';
 import ThiingsIcon from '../common/ThiingsIcon';
 import ConfirmModal from '../common/ConfirmModal';
@@ -47,7 +48,7 @@ export default function ManagerNotesPanel() {
     <div className="glass-card p-5">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-[11px] tracking-[0.2em] uppercase text-[#1C1917]">
+          <h3 className={SECTION_TITLE}>
             {t('dashboard.managerNotes.title')}
           </h3>
           <p className="text-xs text-muted-stone mt-0.5">{t('dashboard.managerNotes.subtitle')}</p>
@@ -135,7 +136,7 @@ export default function ManagerNotesPanel() {
           <div className="w-12 h-12 rounded-2xl bg-soft-gray flex items-center justify-center mb-3 mx-auto">
             <ThiingsIcon name="lightbulb" pxSize={20} />
           </div>
-          <p className="text-sm font-semibold text-deep-charcoal mb-1">{t('dashboard.managerNotes.noNotesTitle')}</p>
+          <p className="text-sm font-medium text-deep-charcoal mb-1">{t('dashboard.managerNotes.noNotesTitle')}</p>
           <p className="text-xs text-muted-stone">{t('dashboard.managerNotes.noNotes')}</p>
         </div>
       ) : (

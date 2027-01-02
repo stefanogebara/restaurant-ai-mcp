@@ -13,6 +13,7 @@
  */
 
 import { useAuth } from '../contexts/AuthContext';
+import { CAPTION } from '../components/dashboard/typeTokens';
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
@@ -355,7 +356,7 @@ export default function Dashboard() {
                 {t('dashboard.overview')}
               </h1>
               <div className="flex items-center gap-2 mt-1 flex-wrap">
-                <p className="text-[12px] sm:text-[13px] text-muted-stone font-mono uppercase tracking-widest">
+                <p className={CAPTION}>
                   {fullDateStr}
                 </p>
                 <StripeConnectStatusBadge />
@@ -369,7 +370,7 @@ export default function Dashboard() {
                 onClick={toggleServiceMode}
                 aria-pressed={isNight}
                 aria-label={t('dashboard.serviceMode', 'Modo Serviço')}
-                className={`inline-flex items-center gap-2 min-h-[36px] px-3 py-2 rounded-[100px] border text-[11px] font-mono uppercase tracking-[0.12em] transition-colors ${
+                className={`inline-flex items-center gap-2 min-h-[36px] px-3 py-2 rounded-[100px] border text-[12px] uppercase tracking-[0.05em] transition-colors ${
                   isNight
                     ? 'border-white/20 text-white/70 hover:text-white'
                     : 'border-border-gray text-muted-stone hover:text-deep-charcoal hover:bg-soft-gray'
@@ -412,14 +413,14 @@ export default function Dashboard() {
               {/* Reservations */}
               <div>
                 <p className="font-serif text-[30px] sm:text-[38px] leading-none text-deep-charcoal tabular-nums">{todayReservations.length}</p>
-                <p className="text-[12px] uppercase tracking-[0.05em] text-muted-stone mt-3">
+                <p className={`${CAPTION} mt-3`}>
                   {t('dashboard.stats.reservations', 'Reservations')}
                 </p>
               </div>
               {/* Guests Expected */}
               <div>
                 <p className="font-serif text-[30px] sm:text-[38px] leading-none text-deep-charcoal tabular-nums">{guestsExpected}</p>
-                <p className="text-[12px] uppercase tracking-[0.05em] text-muted-stone mt-3">
+                <p className={`${CAPTION} mt-3`}>
                   {t('dashboard.stats.guests', 'Guests')}
                 </p>
               </div>
@@ -428,14 +429,14 @@ export default function Dashboard() {
                 <p className="font-serif text-[30px] sm:text-[38px] leading-none text-deep-charcoal tabular-nums">
                   {occupiedTables}/{totalTables}
                 </p>
-                <p className="text-[12px] uppercase tracking-[0.05em] text-muted-stone mt-3">
+                <p className={`${CAPTION} mt-3`}>
                   {t('dashboard.stats.capacity', 'Tables Available')}
                 </p>
               </div>
               {/* Waitlist */}
               <div>
                 <p className="font-serif text-[30px] sm:text-[38px] leading-none text-deep-charcoal tabular-nums">{waitlistCount ?? '—'}</p>
-                <p className="text-[12px] uppercase tracking-[0.05em] text-muted-stone mt-3">
+                <p className={`${CAPTION} mt-3`}>
                   {t('waitlist.title', 'Waitlist')}
                 </p>
               </div>

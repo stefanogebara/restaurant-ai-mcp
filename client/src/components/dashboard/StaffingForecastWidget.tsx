@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { SECTION_TITLE } from './typeTokens';
 import { useStaffingForecast } from '../../hooks/useStaffingForecast';
 
 export default function StaffingForecastWidget() {
@@ -25,7 +26,7 @@ export default function StaffingForecastWidget() {
 
   return (
     <div className="glass-card p-6 space-y-4">
-      <h2 className="text-[11px] tracking-[0.2em] uppercase text-[#1C1917]">
+      <h2 className={SECTION_TITLE}>
         {t('dashboard.staffingForecast')}
       </h2>
 
@@ -34,7 +35,7 @@ export default function StaffingForecastWidget() {
           {forecast.map((day) => (
             <div key={day.date} className="flex items-start justify-between gap-4">
               <div className="min-w-[44px]">
-                <span className="text-sm font-semibold text-deep-charcoal">
+                <span className="text-sm font-medium text-deep-charcoal">
                   {new Date(day.date + 'T12:00:00Z').toLocaleDateString(dateLocale, { weekday: 'short', timeZone: 'UTC' })}
                 </span>
                 <span className="block text-xs text-warm-stone">

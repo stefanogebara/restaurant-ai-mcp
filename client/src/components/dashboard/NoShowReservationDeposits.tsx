@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SECTION_TITLE } from './typeTokens';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../contexts/AuthContext';
 import type { NoShowReservationDeposit } from '../../types/host.types';
@@ -21,7 +22,7 @@ export default function NoShowReservationDeposits({ deposits, onDepositAction }:
 
   return (
     <section aria-labelledby="no-show-deposits-heading" className="mt-4 border-t hairline px-3 pt-4 sm:px-6">
-      <h2 id="no-show-deposits-heading" className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">
+      <h2 id="no-show-deposits-heading" className={SECTION_TITLE}>
         {t('dashboard.deposit.noShowTitle')}
       </h2>
       {deposits ? (

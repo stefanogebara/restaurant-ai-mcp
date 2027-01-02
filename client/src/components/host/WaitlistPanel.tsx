@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { SECTION_TITLE } from '../dashboard/typeTokens';
 import { useTranslation, Trans } from 'react-i18next';
 import { authFetch } from '../../services/api';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -118,9 +119,9 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
   if (data?.plan_gated) {
     return (
       <div className="p-4" role="status">
-        <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">{t('waitlist.title')}</h2>
+        <h2 className={SECTION_TITLE}>{t('waitlist.title')}</h2>
         <p className="mt-3 text-sm text-stone-gray">{t('waitlist.planGated')}</p>
-        <a href="/subscription/manage" className="inline-flex mt-3 text-sm font-semibold text-burgundy hover:underline">
+        <a href="/subscription/manage" className="inline-flex mt-3 text-sm font-medium text-burgundy hover:underline">
           {t('waitlist.viewPlans')}
         </a>
       </div>
@@ -133,14 +134,14 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
       <div className="p-4 border-b border-glass-border-dark">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <div className="flex items-center gap-2.5">
-            <h2 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">{t('waitlist.title')}</h2>
-            <span className="text-[11px] font-semibold bg-soft-gray text-stone-gray px-2.5 py-0.5 rounded-full">
+            <h2 className={SECTION_TITLE}>{t('waitlist.title')}</h2>
+            <span className="text-[11px] font-medium bg-soft-gray text-stone-gray px-2.5 py-0.5 rounded-full">
               {activeCount}
             </span>
           </div>
           <button
             onClick={() => setShowAddModal(true)}
-            className="px-3 py-1.5 bg-burgundy hover:bg-burgundy/90 text-white text-sm font-semibold rounded-lg transition-all"
+            className="px-3 py-1.5 bg-burgundy hover:bg-burgundy/90 text-white text-sm font-medium rounded-lg transition-all"
           >
             + {t('waitlist.addGuest')}
           </button>
@@ -165,7 +166,7 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
                 }`}
               >
                 {tab.label}
-                <span className={`ml-1.5 px-1.5 py-0.5 text-[10px] rounded-full ${
+                <span className={`ml-1.5 px-1.5 py-0.5 text-[11px] rounded-full ${
                   activeTab === tab.key ? 'bg-soft-gray text-deep-charcoal' : 'bg-border-gray text-stone-gray'
                 }`}>
                   {tab.count}
@@ -230,7 +231,7 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
             {tableReadyEntries.length > 0 && (
               <div className="mb-2">
                 <div className="px-4 py-2 bg-emerald-50/60 border-l-4 border-emerald-600">
-                  <span className="text-xs font-semibold text-emerald-700 uppercase tracking-wide">
+                  <span className="text-xs font-medium text-emerald-700 uppercase tracking-wide">
                     {t('waitlist.tableReady')} ({tableReadyEntries.length})
                   </span>
                 </div>
@@ -253,7 +254,7 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
             {reviewEntries.length > 0 && (
               <div className="mb-2">
                 <div className="px-4 py-2 bg-amber-50/60 border-l-4 border-amber-600">
-                  <span className="text-xs font-semibold text-amber-700 uppercase tracking-wide">
+                  <span className="text-xs font-medium text-amber-700 uppercase tracking-wide">
                     {t('waitlist.needsReview')} ({reviewEntries.length})
                   </span>
                 </div>
@@ -275,7 +276,7 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
             {waitingEntries.length > 0 && (
               <div>
                 <div className="px-4 py-2 bg-soft-gray border-l-4 border-stone-gray">
-                  <span className="text-xs font-bold text-stone-gray uppercase tracking-wide">
+                  <span className="text-xs font-medium text-stone-gray uppercase tracking-wide">
                     {t('waitlist.waiting')} ({waitingEntries.length})
                   </span>
                 </div>
@@ -329,7 +330,7 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
               <Trans
                 i18nKey="waitlist.removeConfirm"
                 values={{ name: confirmRemove.name }}
-                components={{ 1: <span className="font-semibold text-deep-charcoal" /> }}
+                components={{ 1: <span className="font-medium text-deep-charcoal" /> }}
               />
             </p>
             <div className="flex gap-3">
@@ -344,7 +345,7 @@ export default function WaitlistPanel({ onSeatNow, timeZone }: WaitlistPanelProp
                   removeMutation.mutate(confirmRemove.id);
                   setConfirmRemove(null);
                 }}
-                className="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl transition-colors"
+                className="flex-1 px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white font-medium rounded-xl transition-colors"
               >
                 {t('waitlist.remove')}
               </button>

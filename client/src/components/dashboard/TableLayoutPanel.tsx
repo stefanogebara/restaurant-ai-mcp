@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SECTION_TITLE } from './typeTokens';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -101,13 +102,13 @@ export default function TableLayoutPanel({
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-5 border-b border-glass-border-dark">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 max-w-full">
-            <span className="text-[13px] font-semibold uppercase tracking-widest text-deep-charcoal whitespace-nowrap">{t('tableLayout.title')}</span>
+            <span className={`${SECTION_TITLE} whitespace-nowrap`}>{t('tableLayout.title')}</span>
             {refreshMode === 'periodic' ? (
               <span className="text-[11px] font-medium text-muted-stone">
                 {t('common.updatesAutomatically')}
               </span>
             ) : (
-              <span className="relative flex items-center gap-1.5 text-xs font-semibold text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full">
+              <span className="relative flex items-center gap-1.5 text-xs font-medium text-rose-700 bg-rose-50 px-2.5 py-1 rounded-full">
                 <span className="relative flex h-2 w-2 flex-shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
@@ -120,7 +121,7 @@ export default function TableLayoutPanel({
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Link
               to="/host-dashboard/floor-plan"
-              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-glass-border-dark px-3 py-2 text-xs font-semibold text-deep-charcoal transition-colors hover:bg-soft-gray"
+              className="inline-flex min-h-[36px] items-center gap-2 rounded-lg border border-glass-border-dark px-3 py-2 text-xs font-medium text-deep-charcoal transition-colors hover:bg-soft-gray"
             >
               <ThiingsIcon name="edit" pxSize={14} />
               <span>{t('tableLayout.editFloorPlan', 'Edit Floor Plan')}</span>
@@ -223,7 +224,7 @@ export default function TableLayoutPanel({
             {/* Joinable info */}
             {selectedTable.is_joinable && selectedTable.joinable_with?.length > 0 && (
               <div className="mb-4 p-3 bg-[#9F1239]/5 border border-[#9F1239]/15 rounded-xl">
-                <div className="text-sm font-semibold text-[#9F1239] mb-1.5">{t('tableLayout.joinableTables')}</div>
+                <div className="text-sm font-medium text-[#9F1239] mb-1.5">{t('tableLayout.joinableTables')}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {selectedTable.joinable_with.map((linkedId: string) => {
                     const linked = tables.find((tbl) => tbl.id === linkedId);
@@ -290,7 +291,7 @@ export default function TableLayoutPanel({
               <Link
                 to="/host-dashboard/floor-plan"
                 onClick={() => setSelectedTable(null)}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-glass-border-dark px-4 py-3 text-sm font-semibold text-deep-charcoal transition-colors hover:bg-soft-gray"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-glass-border-dark px-4 py-3 text-sm font-medium text-deep-charcoal transition-colors hover:bg-soft-gray"
               >
                 <ThiingsIcon name="edit" pxSize={16} />
                 <span>{t('tableLayout.editInFloorPlan', 'Edit in Floor Plan')}</span>
@@ -298,7 +299,7 @@ export default function TableLayoutPanel({
               <button
                 type="button"
                 onClick={() => setSelectedTable(null)}
-                className="min-h-[44px] rounded-xl border border-glass-border-dark px-4 py-3 text-sm font-semibold text-stone-700 transition-colors hover:bg-soft-gray"
+                className="min-h-[44px] rounded-xl border border-glass-border-dark px-4 py-3 text-sm font-medium text-stone-700 transition-colors hover:bg-soft-gray"
               >
                 {t('common.cancel', 'Cancel')}
               </button>
@@ -362,7 +363,7 @@ function ActionButton({ label, sublabel, color, icon, onClick }: ActionButtonPro
         </svg>
       </div>
       <div className="text-left flex-1">
-        <div className={`font-semibold text-sm ${c.title}`}>{label}</div>
+        <div className={`font-medium text-sm ${c.title}`}>{label}</div>
         <div className={`text-xs ${c.sub}`}>{sublabel}</div>
       </div>
     </button>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { SECTION_TITLE } from './typeTokens';
 import { useTranslation } from 'react-i18next';
 import type { ActiveParty } from '../../types/host.types';
 import ThiingsIcon from '../common/ThiingsIcon';
@@ -48,12 +49,12 @@ export default function ActivePartiesPanel({
       <div className="flex items-center justify-between px-6 py-5 border-b border-glass-border-dark">
         <div>
           <div className="flex items-center gap-2.5">
-            <h3 className="text-[12px] uppercase tracking-[0.14em] text-muted-stone">{t('dashboard.activeParties')}</h3>
-            <span className="text-[11px] font-semibold bg-[#9F1239]/[8%] text-[#9F1239] px-2.5 py-0.5 rounded-full">
+            <h3 className={SECTION_TITLE}>{t('dashboard.activeParties')}</h3>
+            <span className="text-[11px] font-medium bg-[#9F1239]/[8%] text-[#9F1239] px-2.5 py-0.5 rounded-full">
               {parties.length}
             </span>
             {parties.length > 0 && (
-              <span className="flex items-center gap-1 text-[10px] font-medium text-rose-600">
+              <span className="flex items-center gap-1 text-[11px] font-medium text-rose-600">
                 <span className="relative flex h-2 w-2">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-500" />
@@ -76,7 +77,7 @@ export default function ActivePartiesPanel({
           <div className="w-14 h-14 bg-soft-gray rounded-2xl flex items-center justify-center mx-auto mb-3">
             <ThiingsIcon name="layout-grid" pxSize={28} />
           </div>
-          <p className="text-sm font-semibold text-deep-charcoal mb-1">{t('dashboard.activePartiesPanel.noActive')}</p>
+          <p className="text-sm font-medium text-deep-charcoal mb-1">{t('dashboard.activePartiesPanel.noActive')}</p>
           <p className="text-xs text-stone-gray">{t('dashboard.activePartiesPanel.addHint')}</p>
         </div>
       ) : (
@@ -121,7 +122,7 @@ function PartyRow({ party, billValue, onBillChange, onComplete }: PartyRowProps)
     <div>
       <div className="flex items-start justify-between mb-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#9F1239]/15 to-[#9F1239]/10 flex items-center justify-center text-[10px] font-bold text-[#9F1239] border border-[#9F1239]/20 flex-shrink-0">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#9F1239]/15 to-[#9F1239]/10 flex items-center justify-center text-[11px] font-medium text-[#9F1239] border border-[#9F1239]/20 flex-shrink-0">
             {(party.customer_name || '--')
               .split(' ')
               .map((n) => n[0])
@@ -129,7 +130,7 @@ function PartyRow({ party, billValue, onBillChange, onComplete }: PartyRowProps)
               .join('')
               .toUpperCase()}
           </div>
-          <div className="font-semibold text-deep-charcoal text-sm truncate min-w-0" title={party.customer_name || ''}>
+          <div className="font-medium text-deep-charcoal text-sm truncate min-w-0" title={party.customer_name || ''}>
             {party.customer_name}
           </div>
         </div>
@@ -141,10 +142,10 @@ function PartyRow({ party, billValue, onBillChange, onComplete }: PartyRowProps)
       <div className="flex items-center gap-3 text-xs text-stone-gray mb-2">
         <span className="font-medium">{party.party_size} {t('dashboard.activePartiesPanel.guests')}</span>
         {party.tables && party.tables.length > 0 && (
-          <span className="bg-soft-gray px-2 py-0.5 rounded-lg text-xs font-semibold max-w-[120px] truncate">{t('dashboard.activePartiesPanel.table')} {party.tables.join(', ')}</span>
+          <span className="bg-soft-gray px-2 py-0.5 rounded-lg text-xs font-medium max-w-[120px] truncate">{t('dashboard.activePartiesPanel.table')} {party.tables.join(', ')}</span>
         )}
         {isOverdue && (
-          <span className="text-red-600 font-semibold">{t('dashboard.activePartiesPanel.overdue')}</span>
+          <span className="text-red-600 font-medium">{t('dashboard.activePartiesPanel.overdue')}</span>
         )}
       </div>
 
@@ -164,7 +165,7 @@ function PartyRow({ party, billValue, onBillChange, onComplete }: PartyRowProps)
               }}
             />
           </div>
-          <div className="flex justify-between text-[10px] text-muted-stone mb-1">
+          <div className="flex justify-between text-[11px] text-muted-stone mb-1">
             <span>{party.time_elapsed_minutes}m {t('dashboard.activePartiesPanel.elapsed')}</span>
             <span>{party.time_remaining_minutes > 0 ? `${party.time_remaining_minutes}m ${t('dashboard.activePartiesPanel.left')}` : t('dashboard.activePartiesPanel.overdue')}</span>
           </div>
