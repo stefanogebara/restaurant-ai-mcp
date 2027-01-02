@@ -1,183 +1,306 @@
 # Estado do repositório — Seatable
 
-> Reescrito pelo `/intel` de 2026-09-07. Janela: desde o último commit de intel
-> (`0914f9e`/`e12595c`, PR #108, 2026-09-01) até `edda6b0` (2026-09-04), 29
-> commits não-merge em `main`. Fora de `main`: dois PRs abertos (`#140` draft,
-> `#90` parado há 12 dias) e quatro PRs de dependabot abertos hoje de manhã.
-> Reescrito a cada `/intel`. Fonte: o git e o GitHub, não o config.
+> Reescrito pelo `/intel` de 2026-11-30. **Achado que precede o git desta
+> janela, e que muda como ler todo o resto deste arquivo:** desde o último
+> commit de intel realmente mesclado em `main` (`a7225181`, PR #145,
+> 2026-09-11), **nenhuma rodada de `/intel` chegou a ser revisada ou
+> mesclada** — nem uma. Formou-se uma cadeia de nove rodadas sucessivas, cada
+> uma herdando e superando a anterior em vez de redigitar o trabalho
+> (`intel/2026-09-14` → `09-21` → `09-28` → `2026-10-26` PR #214 → `11-02`
+> PR #218 → `11-09` PR #286 → `11-16` PR #350 → `11-23` PR #370), e o
+> `docs/intel/` em `main` ficou **congelado no snapshot de 2026-09-07** por
+> quase três meses enquanto o código seguia a ~4 PRs/dia. Esta rodada faz a
+> mesma coisa que as nove anteriores recomendaram fazer e nenhuma conseguiu:
+> consolida a arqueologia inteira (lida nas sete rodadas anteriores, cujo
+> conteúdo foi reaproveitado aqui, não redescoberto) e cobre a janela
+> completa — `a7225181` (11/09) até `10b3c630` (28/11, `HEAD` de `main`),
+> **291 commits não-merge, 119 PRs mergeados**. Esta é, de longe, a maior
+> janela desta série. **Quando esta rodada for revisada, as PRs #214, #218,
+> #286, #350 e #370 devem ser fechadas sem merge** — cada uma já recomendou
+> isso para a seguinte, e ficou sem ninguém para executar. Reescrito a cada
+> `/intel`. Fonte: o git e o GitHub, não o config.
 
 ## O parágrafo
 
-A semana não teve feature nova — teve uma auditoria que virou caçada, e a
-caçada achou uma falha de segurança de verdade. O gatilho foi mecânico: o
-PR #111 (31/08) construiu um verificador que compara todo `.select()`/`.from()`
-do repo contra o `information_schema` real do Supabase, em vez de uma lista
-escrita à mão de "problemas já conhecidos". Rodado, ele achou **72 referências
-a colunas fantasma em 22 arquivos** — nomes de coluna que o código lê e que
-não existem na tabela. Quatro rodadas de correção (PRs #114, #129, #131, #132)
-fecharam a lista até zero, e no meio da terceira apareceu o achado sério:
-`verify-session.js` pedia `customer_email` de uma coluna que não existe em
-`restaurant_config` (a real é `email`); o `SELECT` falhava inteiro, o bloco de
-posse era pulado e **qualquer usuário autenticado lia a sessão de checkout do
-Stripe de qualquer outro dono** — e-mail, valor, plano — só por ter o
-`session_id`. Corrigido e testado (7 testes, 3 provados vermelhos contra a
-versão antiga). No mesmo lote: o agente de voz nunca lia a config do
-restaurante (7 colunas erradas, `configForPrompt` sempre caía no fallback
-genérico), as campanhas pós-visita nunca enviaram nada desde sempre
-(`service_records` não tem `customer_email` nem `completed_at`), `whatsapp-
-settings.js` sempre mostrava zero de uso, e `customer_history` — já registrada
-como morta no `CLAUDE.md` — teve o mapeamento confirmado contra produção e o
-erro parou de ser engolido em silêncio (o modelo de no-show continua tratando
-todo cliente como novo; repontar para `customer_ltv` foi deixado como decisão
-de produto, não bug). Em paralelo, a Olímpia teve sua própria rodada de
-correção de mira: a regex de celular inventava número a partir de classe CSS
-e float de JSON (10 de 19 sites testados davam falso positivo), a caça ficava
-travada sem `SCRAPINGDOG_API_KEY` mesmo tendo um leitor grátis, e uma casa de
-culto (2926 avaliações) quase recebeu intro comercial por entrar no ICP pelo
-início do nome. Por baixo disso, duas frentes de custo do `CLAUDE.md` foram
-atacadas de vez: 36 funções de cron viraram 3 despachantes (191→159 funções,
-15min→11min de build) e o build passa a pular quando o commit não toca nada
-servido (medido: 80,8% do CPU do ciclo). E a segurança de dependência foi
-zerada — 50 vulnerabilidades (`npm audit fix`, sem `--force` exceto `sharp`) —
-com scan automático configurado pela primeira vez.
+Onze semanas sem revisão humana do próprio `/intel` é o achado mais caro
+desta rodada — maior que qualquer item de mercado. Por baixo disso, o
+repositório não parou: rodou, aproximadamente em ordem, (1) o piloto do Racha
+na Olímpia e dois rounds de segurança no detector de confirmação de
+indicação (12–30/09); (2) uma auditoria de "verdade na interface" de 14+ PRs
+que fechou com `410` todo endpoint mostrando número sem fonte rastreável —
+risco de churn como probabilidade, projeção de dois anos como receita, DNA
+de cliente vazando entre inquilinos por desenho (11–12/10); (3) duas ondas de
+integridade no WhatsApp — condição de corrida de capacidade e cancelamento
+de reserva de outro hóspede por `reservation_id` sozinho (16–21/10); (4) um
+**vazamento cross-tenant real em produção**, por dois mecanismos
+independentes — `restaurant_id` lido de um campo de JWT editável pelo
+próprio usuário, e uma policy de RLS que abria `agent_conversations`
+(transcrição + telefone de quem ligou) para qualquer autenticado via
+PostgREST direto (#219, 07/11); (5) a fiação de segurança para um número de
+voz **compartilhado entre restaurantes**, construída do zero na mesma
+semana (61 PRs, #220–#284); (6) uma segunda auditoria, pior que a primeira:
+Google e parceiro **nunca reservaram uma vez em produção** — `CreateBooking`
+inseria sem `reservation_id` (sempre falhava) e o webhook de parceiro batia
+numa tabela inexistente (sempre 403) — corrigida unificando todo canal numa
+função Postgres só (`book_guest_reservation`/`mutate_guest_reservation`,
+11–16/11); (7) o ciclo de vida completo do depósito de reserva via Stripe
+Connect, que antes eram três endpoints soltos (18–20/11); (8) uma auditoria
+de latência real em São Paulo que achou o painel a ~10s frio por geografia
+nunca fixada, corrigida movendo funções para `fra1` ao lado do banco
+(21/11); e (9), a maior mudança estrutural da janela: **toda a árvore
+`api/` virou `api/_app/`** — 162 funções serverless consolidadas em
+`api/index.js`, build de ~11 min para 74s (#372, 24/11), seguida em três
+dias por uma migração **forçada** (não escolhida) para a API Realtime GA da
+OpenAI — a beta parou de responder com `beta_api_shape_disabled` — e por um
+incidente real de produção com exposição de dados: a IA lia de volta um
+telefone diferente do que seria salvo, e o WhatsApp de confirmação (código +
+botões) foi entregue a um estranho (#379, 28/11, corrigido com fluxo de
+confirmação em duas chamadas).
 
 ## O que shipou
 
-- **A auditoria de colunas fantasma, do gatilho ao zero** (#111→#114→#129→
-  #131→#132): `schema-snapshot.json` (colunas reais de 17 tabelas, tiradas do
-  `information_schema` de produção) substitui o allowlist manual de
-  `audit:phantom-columns`. 72 referências corrigidas em 22 arquivos. A mais
-  séria: `verify-session.js` deixava qualquer usuário logado ler a sessão de
-  checkout do Stripe de outro dono (e-mail, valor, plano) — o `error` do
-  Supabase nunca era lido, o `SELECT` falhava calado, o gate de posse nunca
-  rodava. Também corrigido: o agente de voz nunca lia a config real do
-  restaurante (7 colunas erradas em `elevenlabs-agent-create.js`); campanhas
-  pós-visita e pedido de review no Google nunca saíram (`service_records` sem
-  `customer_email`/`completed_at` — `completed_at` na verdade é
-  `actual_departure`); contador de uso do WhatsApp sempre zero; `handoff_to_
-  human` (do #109) respondia em inglês para cliente brasileiro porque o
-  fallback de restaurante também lia coluna errada (`language`/`restaurant_
-  slug` em vez de `agent_language`/`slug`). `customer_history` confirmada
-  morta (schema `restaurant`, zero linhas, `restaurant_id` não existe) — LGPD
-  deletion corrigido, erro passa a subir em vez de virar "cliente novo" em
-  silêncio; repontar o no-show model para `customer_ltv` fica em aberto, por
-  decisão.
-- **Cron: 36 funções → 3 despachantes** (#135) — `api/_crons/` (não vira
-  função própria) + `run.js`(60s)/`run-2min.js`/`run-5min.js`, agrupados por
-  teto de `maxDuration`. 191→159 funções, build 15min→11min. `health.js`
-  ficou standalone de propósito (não tem cron, mover quebraria `GET /api/
-  cron/health`). **`vercel.json` mudou de rota **e** de cadência** — o
-  `CLAUDE.md` ainda documenta caminhos diretos (`/api/cron/check-late-
-  reservations` etc.) e frequências antigas; hoje `sync-conversation-data` e
-  `validate-conversations` rodam de hora em hora (eram `*/15`), `send-
-  feedback` também (era 30 min), e a tabela do `CLAUDE.md` nem lista boa parte
-  dos 39 crons reais (a maioria da Olímpia). Não é `intel.config.json`, é
-  `CLAUDE.md` — fica registrado aqui, não é deste pipeline corrigir.
-- **Build pulado quando nada servido muda** (#128) — Ignored Build Step mede
-  `vite build` (38s) contra o empacotamento de função (~13min de 191 funções);
-  9 dos últimos 38 commits antes desta mudança eram só doc/lição/intel.
-  Falha para o lado de construir (git raso, sem base, qualquer erro → builda).
-- **Segurança de dependência zerada** (#117, #124, #133, #136 em sequência) —
-  50 vulnerabilidades (20 raiz, 30 client) a zero via `npm audit fix` sem
-  `--force` (exceto `sharp`, dev-only, bump maior testado à mão). Duas
-  dependências fantasma achadas no caminho: `node-fetch` (só transitiva do
-  SDK Anthropic, virou `fetch` nativo — o bump do SDK para 0.122 já tinha
-  quebrado 4 rotas do ElevenLabs por isso) e `jsonwebtoken` (só transitiva do
-  Twilio, autentica todo JWT do repo — um bump de SMS derrubaria login). Scan
-  de dependência (`dependabot.yml`, agrupado por ecossistema) configurado pela
-  primeira vez — o repo tinha três lockfiles e zero scan.
-- **CodeRabbit revisando de verdade** (#116) — `auto_review.drafts` estava
-  `false`; como todo PR desta esteira nasce draft, nada era revisado, sete PRs
-  seguidos saíram verdes por "review skipped" — inclusive PRs mexendo em RLS
-  e WhatsApp. Corrigido. Registrado no cabeçalho: o repo também está abaixo do
-  corte de 10 estrelas que libera revisão automática por padrão do plano —
-  isso não tem correção por YAML.
-- **9 tabelas expostas via RLS fechadas** (#112) — 4 de fato tinham grant para
-  `anon`/`authenticated` (das 9 que o advisor apontou). A mais séria:
-  `restaurant.stripe_connect_accounts` era `SELECT` para qualquer usuário
-  **logado**, vazando `stripe_account_id`/`payouts_enabled` dos 65
-  restaurantes entre inquilinos.
-- **CI: live-smoke falha rápido e sem vazar credencial** (#137) — estava
-  vermelho em 100% das runs desde 02/09 por dois secrets faltando
-  (`SANDBOX_EMAIL`/`SANDBOX_PASSWORD`), e a revisão pegou que a correção
-  original vazava a senha para todo passo do job (`npm ci` incluído). Trocado
-  por flag de presença; valor só chega aos passos de login.
-- **e2e: 536 testes e 0 rodavam** (#90, ainda aberto — ver "em voo") — um spec
-  do Racha lia um `.env` do Windows local no carregamento do módulo; `ENOENT`
-  derrubava a coleta do Playwright inteira antes de qualquer teste existir.
-- **Prospecção — três acertos de mira**: regex de celular parava de inventar
-  número a partir de CSS/JSON (#113, 0%→100% de precisão em 19 sites reais);
-  caça ao celular deixou de depender de `SCRAPINGDOG_API_KEY` como trava dura
-  — leitor grátis primeiro, pago só quando o grátis não achou (#138, 82% dos
-  sites abrem com o grátis); link de WhatsApp do Elementor reconhecido, dedup
-  de intro cruza o lote inteiro (não só dentro da rodada — `+5511946310342`
-  tinha recebido 7 intros em um mês), e ICP para de aceitar casa de culto pelo
-  início do nome (#139).
+- **Racha-notify deixa de recusar todo alerta de dinheiro** (12/09, três
+  commits no mesmo dia) — a rota só aceitava o schema do aviso de
+  recebedor e devolvia 400 para `reconcile_drift`/`reconcile_heartbeat`
+  (cuja ausência É o alarme), disputa e estorno falho; nenhum alerta de
+  dinheiro do Racha jamais tinha chegado a um humano. Um `200` que pulava
+  os dois canais de entrega também parou de ser lido como "entregue".
+- **Piloto do Racha na Olímpia + detector de confirmação de indicação**
+  (PRs #161, #162, #164) — duas rodadas de ataque adversarial até o
+  detector de "sim" parar de ler negação como confirmação ("não pode
+  chamar", "sim, mas ele não quer"); virou lista FECHADA de mensagens
+  inteiras normalizadas, porque negação não se enumera.
+- **Landing: herói fotográfico em produção** (25/09, `d38c5b5`) — publicado
+  por rota de artefato estático que substitui o `index.html` da raiz,
+  **sem relação com o PR #140** (ainda aberto, implementação React
+  diferente do mesmo herói) — as duas versões coexistem até hoje.
+- **Auditoria de "verdade na interface", 14+ PRs em dois dias** (#173–#197,
+  11–12/10) — padrão único: nenhuma tela mostra número sem fonte
+  rastreável. Os mais sérios: risco de churn exibido como "100% de risco"
+  quando a função é heurística 0–100, não probabilidade; valor futuro
+  projetado por 2 anos sem desconto como se fosse receita (R$ 23.400 para
+  duas visitas); endpoint global de `customer-dna` fechado com 410 — lia
+  `customer_behavioral_profiles` sem `restaurant_id`, vazando DNA de
+  cliente entre restaurantes por desenho; `/api/revenue` legado (colunas
+  que não existem no schema atual) também fechado com 410; paginação de
+  chamadas concatenando `offset`/`limit` como string (segunda página de 50
+  buscava 5.000 linhas); teste de envio de WhatsApp que virava pesquisa a
+  cada clique.
+- **WhatsApp — integridade da reserva, duas ondas** (#201–#205, 16–19/10;
+  #208–#213, 20–21/10) — função Postgres só para service-role serializando
+  admissão por restaurante (fecha condição de corrida de capacidade
+  explorável por retry/replay); as três ferramentas de reserva passam a
+  exigir que o telefone autenticado do remetente bata com o telefone salvo
+  do hóspede (antes, `reservation_id` sozinho autorizava cancelar ou
+  alterar a reserva de **outro** hóspede); paginação do seletor de
+  restaurante do número compartilhado (Meta limita a 10, a primeira versão
+  mandava 19 numa lista só); token da Graph API tirado da URL para o
+  cabeçalho `Authorization`.
+- **Vazamento cross-tenant de voz/chamada, corrigido em duas frentes**
+  (#219, 07/11) — `api/_lib/auth.js` (hoje `api/_app/_lib/auth.js`) parou
+  de confiar em `user_metadata` do JWT, editável pelo próprio usuário, para
+  resolver `restaurant_id`; `public.agent_conversations` tinha RLS
+  habilitado mas com policy liberando leitura a **qualquer** autenticado
+  via PostgREST direto — revogado por completo, leitura só por service-role.
+  Mesma classe de erro do `verify-session.js` registrado em setembro
+  (campo de posse nunca checado), com uma segunda causa independente que
+  aquele não tinha.
+- **Número de voz compartilhado entre restaurantes — toda a fiação de
+  segurança construída numa janela só** (61 PRs, #220–#284, 07–09/11):
+  `shared-voice-binding.js` (novo) e `platform-phone-policy.js` (novo)
+  resolvem qual conversa pertence a qual inquilino numa linha com N
+  restaurantes atrás dela, com reforço progressivo — falhar fechado em
+  posse ambígua de número Twilio, rejeitar auth legada na linha
+  compartilhada, aceitar apelido falado com desambiguação por cidade,
+  reconhecer texto de prévia sem vazar para o restaurante errado, e por
+  fim reservar a linha compartilhada **antes** de procurar inquilino
+  dedicado — a inversão que fechou a ambiguidade original.
+- **Fly: empacotamento e runtime do servidor de voz corrigidos** (#258,
+  08/11) — `fly.toml` apontava para `api/voice-server/Dockerfile`,
+  caminho que não existe, `known_gap` desde agosto. **Fechado.**
+- **A segunda auditoria: Google e parceiro nunca reservaram uma vez em
+  produção** (PR #328, 11/11, reproduzido em Postgres descartável com as
+  funções reais) — portal mudava/cancelava sem checar regra nenhuma; voz
+  ignorava mesa cheia (reproduzido: 12 pessoas em 8 lugares); validador
+  lia horário em UTC e recusava a própria noite por fuso errado; Google
+  `CreateBooking` inseria sem `reservation_id` (coluna `NOT NULL`, sempre
+  falhava); webhook de parceiro procurava a chave numa `public.api_keys`
+  que não existe (403 sempre). **Zero reservas desses dois canais já
+  existiram em produção** — não é regressão, é "nunca funcionou".
+- **Regra única de reserva, por canal** (#328→#349, 11–16/11) —
+  `book_guest_reservation`/`mutate_guest_reservation` travam o restaurante
+  (`FOR UPDATE`) e checam horário, fuso, antecedência (unificada em 1h por
+  canal), limite de grupo e lugares de **todos os canais** antes de
+  inserir ou mudar. Google passa a reservar por essa função com chave de
+  idempotência; parceiro autentica por hash em `restaurant.api_keys` (a
+  tabela que faltava).
+- **Checagem de migração passa a comparar corpo de função SQL, não só
+  tabela** (#336, 14/11) — gatilho real: uma função de confirmação por
+  teclado foi mergeada e nunca aplicada em produção; só o smoke test pegou.
+- **ElevenLabs — limpeza de órfãos, só com prova** (#342–#347) — apagar
+  agente carrega as ferramentas; sincronização passa a comparar as 7
+  ferramentas reais, não só 3.
+- **Depósito de reserva: ciclo de vida completo via Stripe Connect**
+  (#356→#364, 18–20/11, ~240 arquivos) — cotação emitida pelo servidor,
+  autorização vinculada à reserva, captura única na confirmação de
+  no-show (nunca automática — dono confirma o valor), reembolso idempotente
+  com reversão de transfer Connect, fila de liberação em
+  cancelamento/mudança, reconciliação por webhook + revisão periódica de
+  autorizações expiradas. Onde antes só existiam três endpoints soltos da
+  Phase 10 do roadmap.
+- **Latência: funções movidas para `fra1`, ao lado do banco** (#365–#368,
+  21/11) — funções saem de `iad1` (Virgínia, default nunca fixado) para
+  Frankfurt, ao lado do Supabase (`eu-central-1`); ida ao banco cai de
+  ~90ms para ~2ms, medido antes/depois. Mesma leva: 5 chamadas que o
+  painel disparava e descartava, eliminadas; sobreposição de mesas no
+  salão (duas telas com `TABLE_VISUAL_SCALE` divergente) corrigida; menu
+  lateral de 13 itens reduzido a 5 (Hoje/Salão/Recepcionista/Clientes/
+  Ajustes) — **"Marketing" saiu do menu sem registro em
+  `settled`/`known_gaps`**, fica como pergunta no PR.
+- **Uma função: 162 → 1** (#372, 24/11) — toda a árvore `api/` move para
+  `api/_app/` (mantém o padrão `module.exports = async (req, res)`, soma
+  uma linha em `routes.js`); build de ~11 min para 74s. **Mudança
+  estrutural que invalida literalmente todo caminho `api/_lib/`,
+  `api/_services/`, `api/_voice-server/`, `api/cron/` citado em
+  `known_gaps`/`settled`/`BACKLOG.md` — ver "Divergências" abaixo.**
+- **Migração forçada para a API Realtime GA da OpenAI** (#373, 24/11) — em
+  teste de chamada real, a OpenAI fechava toda sessão com
+  `beta_api_shape_disabled`: o backend ainda usava o formato beta
+  (`gpt-4o-realtime-preview`, cabeçalho `OpenAI-Beta`). Agora `gpt-realtime`
+  sem cabeçalho beta, `session.update` em formato GA, transcrição
+  `gpt-4o-transcribe` — **fecha a metade do `known_gap`/DISCUTIR do
+  `whisper-1`** que tocava o caminho Realtime; o caminho REST
+  (`whatsapp-interactions.js`) continua em `whisper-1`. A saudação do
+  restaurante também nunca era usada antes desta correção — cliente ouvia
+  silêncio até falar.
+- **`VOICE_WS_URL` com quebra de linha — toda chamada OpenAI caía em erro
+  técnico, em produção, sem ninguém notar** (#374, 24/11) — variável da
+  Vercel terminava em `\n`; `new URL()` descartava a quebra ao analisar, o
+  roteador comparava o valor bruto, nunca batiam. Corrigido com `.trim()`
+  dos dois lados + teste.
+- **`end_call` no servidor de voz, e a IA espera o "sim" antes de reservar**
+  (#375, #377, #378, 24–26/11) — antes a chamada só terminava por silêncio
+  ou pelo cliente desligar; agora a IA desliga, mas só depois do áudio de
+  despedida tocar.
+- **Telefone discado vira E.164 no servidor Fly, como no ElevenLabs**
+  (#376, 25/11).
+- **Confirmação de WhatsApp entregue a um estranho — corrigido com leitura
+  de volta do valor real, não do que a IA entendeu** (#379, 28/11) —
+  ligação real de 27/11: cliente dita um número, IA lê de volta um número
+  diferente (mas válido), cliente confirma, reserva salva o número errado,
+  **o código de confirmação e os botões Confirmar/Cancelar saem para um
+  terceiro**. Agora `create_reservation` devolve `read_back` (valores que
+  serão salvos, telefone dígito a dígito) numa primeira chamada; só reserva
+  numa segunda chamada com `confirmed: true` e os mesmos valores.
 
 ## O que está em voo
 
-- **PR #140** (draft, aberto 06/09, mergeable): landing fotográfica em três
-  tempos (`PhotographicHero`/`LiveServiceCanvas`/`CinematicServiceStory`),
-  teste de envio de WhatsApp que não vira pesquisa, e uma lição registrada —
-  oito rodadas de crítica sem a nota mexer até resolver o laço estrutural
-  (artefato repetido, CTA preso num mock) em vez da lista item a item. Achado
-  lateral que vale registrar: o mock anterior repintava reservas planejadas
-  como se fossem o estado real da noite — sem nenhum no-show numa página que
-  vende exatamente a detecção disso.
-- **PR #90** (aberto desde 26/08, 12 dias, não-draft, `mergeable_state:
-  unknown` — base desatualizada, roda sobre `b33944b`, bem antes desta
-  janela): remove dois specs do Racha que faziam a suíte e2e inteira falhar
-  coleta (0 testes coletados) e que, sem configuração, disparavam contra o
-  ambiente de produção de **outro produto**. Correção pequena (42+/8-, 4
-  arquivos) e isolada; parece só esperando merge.
-- **4 PRs de dependabot** abertos nesta manhã (09-07): #141–#144, bumps de
-  rotina em `producao`/`desenvolvimento`, raiz e client.
-- **Eval do Manager AI** (20 casos, PR #99 de duas semanas atrás) — arnês
-  pronto, ainda não rodado; segue faltando `OPENROUTER_API_KEY` e login neste
-  ambiente.
-- **G5 — onboarding em conversa** segue como estava no `STATE.md` anterior:
-  fundação escrita, endpoint que liga (`api/onboarding/agent.js`) e promoção
-  atômica do demo ainda não existem. Nenhum commit desta janela tocou
-  `onboarding-agent.js`/`onboarding-draft.js`/`agent-loop.js`.
+- **A cadeia de intel represada — achado central desta rodada, não
+  resolvido por ela.** `#214`, `#218`, `#286`, `#350`, `#370` seguem
+  abertas, draft, sem merge. Recomendação mantida e agora urgente: fechar
+  as cinco sem merge quando esta rodada for revisada — ela herda e supera
+  todas.
+- **PR #169** (`codex/phone-tenant-safety`, draft, "do not merge") — segue
+  aberta; pode já estar resolvida por correções de telefone/tenant desta
+  janela (#219, shared-voice-binding) — não verificado por nenhuma rodada
+  desde setembro, vale conferir antes de represar de novo.
+- **PR #165** (`codex/platform-insights-redesign`, draft, `dirty`), **PR
+  #140** (herói fotográfico em React, 85+ dias aberto) — sem mudança de
+  estado detectada.
+- **PR #90** (`claude/e2e-racha-quebra-listagem`, não-draft) — candidata a
+  merge rápido há várias rodadas seguidas, sem bloqueio declarado.
+- **PR #380** (`claude/voz-telefone-ilegível`, aberta 28/11, não-draft) —
+  mais recente, fora desta janela de análise de conteúdo.
+- **Dependabot:** `#198`, `#206`, `#216`, `#369` seguem abertos sem merge;
+  vários outros da mesma fila foram fechados sem merge ao longo do
+  caminho (superados por bumps mais novos).
+- **Eval do Manager AI** (20 casos, PR #99) e **G5 — onboarding em
+  conversa** seguem intocados desde setembro.
+- **"Legacy-link cutover checks" do #359** — corpo do PR cita isso como
+  "tracked separately" sem PR/issue correspondente encontrado; TODO solto.
 
 ## O que morreu
 
-- Nada foi removido de propósito nesta janela — foi tudo correção de dado
-  errado, não descarte de feature. A exceção é a lista de conhecidos-ruins do
-  `audit:phantom-columns` (3 tabelas escritas à mão), substituída pelo
-  `schema-snapshot.json` gerado do banco real.
+- Três endpoints legados fechados com `410` na auditoria de 11–12/10:
+  `/api/revenue` (colunas inexistentes no schema atual), `customer-dna`
+  global (vazava DNA de cliente entre restaurantes por desenho), rota
+  legada de tendências LTV bienal.
+- **Não morreu, moveu:** toda a árvore `api/_lib/`, `api/_services/`,
+  `api/_voice-server/`, `api/cron/` etc. agora vive sob `api/_app/`
+  (#372, 24/11). Nenhum arquivo foi removido — todo caminho citado em
+  `known_gaps`/`settled`/`BACKLOG.md` de antes de 24/11 está um nível
+  abaixo do que o texto diz.
 
 ## Áreas quentes
 
-`api/_lib/audit/phantom-columns` (e o `schema-snapshot.json` que o alimenta),
-`api/_lib/prospecting/*` (regex de celular, caça ao JSON, dedup entre
-rodadas), `api/_crons/*` + `api/cron/run*.js` (a nova forma de todo cron), `.
-github/workflows/live-smoke.yml`, `.github/dependabot.yml`, `api/verify-
-session.js` (segurança — vale revisão extra no próximo toque).
+`api/_app/_lib/shared-voice-binding.js` + `platform-phone-policy.js` (linha
+de voz compartilhada entre restaurantes — desenho estruturalmente frágil,
+reforçado incrementalmente, não resolvido na raiz); as duas funções Postgres
+`book_guest_reservation`/`mutate_guest_reservation` (ponto único de verdade
+para toda reserva, de todo canal — qualquer regressão aqui regride
+simultaneamente voz, WhatsApp, portal, Google e parceiro); a cadeia de
+depósito Stripe Connect inteira (dinheiro do dono saindo errado é o pior
+caso); `api/_app/_voice-server/backends/openai-realtime.js` (GA ainda
+recente, 24/11, pouco tempo de produção); `api/index.js` + `api/_app/
+routes.js` (ponto único de roteamento de toda a API agora).
 
 ## Divergências com o config
 
-Nenhuma linha de `bets`, `known_gaps` ou `settled` foi tocada nesta janela por
-decisão de julgamento — o que segue é o que dá para aplicar sozinho, por ser
-o que o próprio texto do `known_gaps[6]` (customer_history) já previa:
+1. **Verificado e corrigido onde importava: `intel.config.json` já usa
+   `api/_app/` em todo `known_gap` que cita caminho de arquivo — alguém (uma
+   PR não-intel, provavelmente o próprio #372 fazendo find-replace em todo o
+   repo) já varreu o config. O que ficou atrás, e é esperado pelo formato
+   (`references/format.md` proíbe reescrever histórico): as âncoras `Toca:`
+   em `BACKLOG.md` e as citações de arquivo em `INTEL.md` seguem com
+   caminho pré-24/11 (`api/_lib/`, `api/_services/`, `api/_voice-server/`,
+   `api/cron/`, `api/square.js`, `api/events.js`, `api/event-checkout.js`
+   etc., sem `api/_app/`) em todo item escrito antes de #372 — confirmado
+   por grep, nenhum arquivo deixou de existir, só mudou de prefixo. Ao
+   promover ou revisitar qualquer um desses itens (`whatsapp-transbordo-
+   humano`, `elevenlabs-payload-snapshot`, `twilio-bulk-lembretes`,
+   `ucp-catalogo-legivel`, `identidade-reserva-externa`, `tool-evento-
+   privado`, e os DISCUTIR que citam `tool-handler.js`/`ai-client.js`/
+   `manager-agent.js`/`channels/*-adapter.js`), ler o caminho com
+   `api/_app/` na frente — não é reescrita do histórico, é tradução para
+   quem for implementar.
+2. **`fly.toml` apontando para caminho de build inexistente** — `known_gap`
+   desde agosto, **confirmado fechado** em #258 (08/11). Remover do
+   `known_gaps` na próxima edição.
+3. **Dois motores de voz divergindo em `gpt-4o-realtime-preview` hardcoded**
+   — atualizado pela metade: o motor OpenAI Realtime migrou para
+   `gpt-realtime` GA (forçado pela OpenAI, não por escolha) e transcrição
+   `gpt-4o-transcribe`, em #373 (24/11). O `known_gap` persiste só na
+   comparação ElevenLabs-vs-OpenAI em si (VAD ainda hardcoded do lado
+   OpenAI, instrumentação ainda zero) — atualizar o texto para refletir que
+   o modelo específico mudou.
+4. **`whisper-1` em dois lugares** (DISCUTIR 10/15 aberto) — confirmado: o
+   caminho Realtime fechou (`gpt-4o-transcribe`, via #373); o caminho REST
+   (`api/_app/_lib/whatsapp-interactions.js`, 3 consumidores) continua em
+   `whisper-1`, sem mudança. Reduz o item de dois caminhos para um.
+5. **`customer_history`/no-show ainda não repontado para `customer_ltv`** —
+   confirmado sem mudança (`grep` por `customer_ltv` em `_ml`/
+   `batch-predict.js` não acha nada); segue decisão de produto pendente,
+   não bug.
+6. **Resíduo CARTESIA** (`.env.example`, `PrivacyPolicy.tsx`) — confirmado
+   sem mudança.
+7. **Square descarta o catálogo** (`handleCatalogSync` grava só
+   `menu_items_synced` como contagem) — confirmado sem mudança; o spike
+   `ucp-catalogo-legivel` do `BACKLOG.md` permanece 100% válido e não
+   iniciado.
+8. **PersonaPlex não implementado** (`ws-server.js` lança o erro) —
+   confirmado sem mudança.
+9. **`CLAUDE.md`** — a seção "One serverless function (since 2026-11-24)"
+   e a estrutura `api/_app/` já descrevem corretamente o pós-#372; parece
+   ter sido atualizado junto com o PR. A tabela de cron jobs **ainda lista
+   caminhos diretos** (`/api/cron/check-late-reservations` etc.) — a
+   divergência registrada em setembro (crons já roteiam por `/api/cron/
+   run?job=` desde o #135) persiste, confirmado por grep nesta rodada.
 
-1. **`customer_history` — buraco documentado só em `CLAUDE.md`, faltava em
-   `known_gaps`; acrescentado agora, mecânico.** O `CLAUDE.md` já registrava
-   a tabela como morta ("erra 42P01 em silêncio"), mas o `intel.config.json`
-   não tinha essa entrada. PR #115 (2026-09-02) corrigiu metade do problema:
-   o erro agora sobe para quem chama, em vez de virar `null`/"cliente novo"
-   sem rastro, e a exclusão LGPD (`data-deletion.js`) passou a usar
-   `.schema('restaurant')` e parar de filtrar por uma coluna (`restaurant_id`)
-   que a tabela não tem. O que **não** mudou: o modelo de no-show ainda trata
-   todo cliente como novo — o mapeamento para `customer_ltv` está pronto
-   (`total_visits`, `last_visit_date`, `avg_party_size` existem lá) mas não
-   foi aplicado, por ser decisão de produto e não bug. Acrescentado ao
-   `known_gaps` do `intel.config.json` nesta passada — é adição de fato
-   verificável no git, não remoção nem alteração de entrada existente.
-2. **`CLAUDE.md` (fora do `intel.config.json`, registrado aqui por não ter
-   outro lugar):** a tabela de cron jobs ficou desatualizada pelo próprio
-   #135 desta janela — rotas mudaram de endpoint direto para `/api/cron/
-   run?job=`, e pelo menos três cadências mudaram (`sync-conversation-data`,
-   `validate-conversations`: `*/15`→hora em hora; `send-feedback`: 30min→hora
-   em hora) sem que a doc acompanhasse. Fora do escopo deste pipeline
-   (`docs/intel/` + `intel.config.json`) corrigir — só registrar que existe.
+**De julgamento, para o PR (nenhuma decidida sozinha):**
+1. A remoção de "Marketing" do menu lateral (#368, 21/11) — decisão
+   deliberada (campanhas migram para o Manager AI?) ou corte que precisa
+   de rota alternativa? Sem registro em `settled`/`known_gaps`.
+2. O "legacy-link cutover" do #359, sem PR/issue correspondente.
+3. **A cadeia de intel represada em si** — fechar #214/#218/#286/#350/#370
+   sem merge é a recomendação de nove rodadas seguidas; falta alguém
+   confirmar e executar.
